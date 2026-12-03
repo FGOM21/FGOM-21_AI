@@ -173,7 +173,7 @@ app.use(
   helmet({
     contentSecurityPolicy: false, // Prevents breaking inline previews and Vite assets
     crossOriginEmbedderPolicy: false,
-    frameguard: process.env.NODE_ENV === "production" ? { action: "sameorigin" } : false,
+    frameguard: { action: "sameorigin" },
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     hsts: {
       maxAge: 31536000,
@@ -182,6 +182,11 @@ app.use(
     },
   })
 );
+
+app.use((_req, res, next) => {
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 
 // 🛡️ Arcjet Security Engine Setup (Key: ajkey_01m5jbehn5enz834kme0xwq2t2)
 const ARCJET_KEY = process.env.ARCJET_KEY || "ajkey_01m5jbehn5enz834kme0xwq2t2";

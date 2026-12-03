@@ -188,9 +188,12 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
               <Compass className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-neutral-100 flex items-center gap-2">
-                <span>دليل أزرار المنصة (Platform Guide)</span>
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono">
+              <h2 className="text-sm sm:text-base font-bold text-neutral-100 flex items-center gap-2 flex-wrap">
+                <span>
+                  دليل أزرار المنصة{" "}
+                  <span dir="ltr" className="hidden sm:inline">(Platform Guide)</span>
+                </span>
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono whitespace-nowrap shrink-0">
                   {activeStep + 1} من {guideItems.length}
                 </span>
               </h2>
@@ -271,13 +274,13 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
         </div>
 
         {/* Footer Nav Controls */}
-        <div className="px-6 py-4 border-t border-neutral-800 bg-neutral-950/90 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-neutral-800 bg-neutral-950/90 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2">
             <button
               type="button"
               disabled={activeStep === 0}
               onClick={() => setActiveStep((prev) => Math.max(0, prev - 1))}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-750 disabled:opacity-40 text-xs text-neutral-200 transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-750 disabled:opacity-40 text-xs text-neutral-200 transition-colors cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
               <span>السابق</span>
@@ -287,7 +290,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
               type="button"
               disabled={activeStep === guideItems.length - 1}
               onClick={() => setActiveStep((prev) => Math.min(guideItems.length - 1, prev + 1))}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-750 disabled:opacity-40 text-xs text-neutral-200 transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-1 px-3 py-2 sm:py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-750 disabled:opacity-40 text-xs text-neutral-200 transition-colors cursor-pointer"
             >
               <span>التالي</span>
               <ChevronLeft className="w-4 h-4" />
@@ -297,9 +300,9 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
           <button
             type="button"
             onClick={handleFinish}
-            className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all shadow-md shadow-emerald-950/50 cursor-pointer"
+            className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-5 py-2.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all shadow-md shadow-emerald-950/50 cursor-pointer whitespace-nowrap"
           >
-            <CheckCircle2 className="w-4 h-4" />
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>فهمت، ابدأ العمل في المنصة!</span>
           </button>
         </div>
