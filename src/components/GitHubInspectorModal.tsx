@@ -114,7 +114,7 @@ export const GitHubInspectorModal: React.FC<GitHubInspectorModalProps> = ({
             <div>
               <h2 className="text-sm font-bold text-neutral-100 flex items-center gap-2">
                 <span>مستكشف ومحلل مستودعات GitHub (Repo Inspector & Chat)</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 font-mono">
+                <span className="hidden sm:inline-flex whitespace-nowrap shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 font-mono">
                   Live GitHub API
                 </span>
               </h2>
@@ -170,17 +170,18 @@ export const GitHubInspectorModal: React.FC<GitHubInspectorModalProps> = ({
           </form>
 
           {/* Quick presets */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-neutral-500 text-[11px]">مستودعات شائعة:</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-neutral-500 text-[11px] whitespace-nowrap">مستودعات شائعة:</span>
             <button
               type="button"
               onClick={() => {
                 setRepoInput("mohammedyousef8099/FGOM21-AI");
                 handleInspect("mohammedyousef8099/FGOM21-AI");
               }}
-              className="px-2.5 py-0.5 rounded-lg bg-neutral-900 border border-neutral-800 text-blue-400 hover:text-blue-300 text-[11px] font-mono transition-colors"
+              dir="ltr"
+              className="px-2.5 py-1 rounded-lg bg-neutral-900 border border-neutral-800 text-blue-400 hover:text-blue-300 text-[11px] font-mono whitespace-nowrap transition-colors"
             >
-              mohammedyousef8099/FGOM21-AI ⚡
+              ⚡ mohammedyousef8099/FGOM21-AI
             </button>
             <button
               type="button"

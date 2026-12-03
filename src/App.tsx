@@ -893,7 +893,7 @@ export default function App() {
             </div>
 
             {/* Display Active Model and registered API Key ONLY if the user entered an AI key */}
-            {enteredAIKeys.length > 0 && (
+            {false && enteredAIKeys.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-1 text-[11px] text-neutral-500 font-sans">
                 <span className="min-w-0 truncate max-w-full"><span className="hidden sm:inline">النموذج النشط: </span>
                   <strong className="text-neutral-200">

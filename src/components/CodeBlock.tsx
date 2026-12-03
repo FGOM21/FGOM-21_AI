@@ -66,27 +66,27 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   return (
     <div id="code-block-container" className="my-4 rounded-xl overflow-hidden border border-neutral-800 bg-neutral-950 text-neutral-200 shadow-xl">
       {/* Code Header */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-neutral-900/90 border-b border-neutral-800/80 text-xs text-neutral-400">
-        <div className="flex items-center gap-2 font-mono">
-          <Code2 className="w-4 h-4 text-emerald-400" />
-          <span className="font-semibold uppercase tracking-wider text-neutral-300">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-neutral-900/90 border-b border-neutral-800/80 text-xs text-neutral-400">
+        <div className="flex items-center gap-1.5 sm:gap-2 font-mono">
+          <Code2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
+          <span className="font-semibold uppercase tracking-wider text-neutral-300 text-[11px] sm:text-xs">
             {cleanLang}
           </span>
-          <span className="text-neutral-600">•</span>
-          <span className="text-neutral-500 font-sans">{lines.length} سطر</span>
+          <span className="hidden sm:inline text-neutral-600">•</span>
+          <span className="hidden sm:inline text-neutral-500 font-sans">{lines.length} سطر</span>
         </div>
 
-        <div className="flex items-center gap-1.5" dir="ltr">
+        <div className="flex items-center gap-1.5 flex-wrap" dir="ltr">
           {/* Live Runner Button */}
           {isRunnable && onRunInSandbox && (
             <button
               type="button"
               onClick={() => onRunInSandbox(value, cleanLang)}
               title="تشغيل وتجربة الكود في استوديو الأكواد الحي"
-              className="flex items-center gap-1 px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/40 text-emerald-300 rounded-md transition-colors font-sans text-xs cursor-pointer"
+              className="flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/40 text-emerald-300 rounded-md transition-colors font-sans text-[11px] sm:text-xs cursor-pointer whitespace-nowrap"
             >
               <Play className="w-3 h-3 fill-current" />
-              <span>تشغيل الكود</span>
+              <span>تشغيل</span>
             </button>
           )}
 
@@ -96,7 +96,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
               type="button"
               onClick={() => onAuditSecurity(value, cleanLang)}
               title="فحص أمان وثغرات هذا الكود (OWASP Scanner)"
-              className="flex items-center gap-1 px-2.5 py-1 bg-red-950/40 hover:bg-red-900/40 border border-red-500/30 text-red-300 rounded-md transition-colors font-sans text-xs cursor-pointer"
+              className="flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-red-950/40 hover:bg-red-900/40 border border-red-500/30 text-red-300 rounded-md transition-colors font-sans text-[11px] sm:text-xs cursor-pointer whitespace-nowrap"
             >
               <ShieldAlert className="w-3 h-3" />
               <span>فحص الأمان</span>
@@ -114,7 +114,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
           <button
             id="copy-code-btn"
             onClick={handleCopy}
-            className="flex items-center gap-1.5 px-2.5 py-1 bg-neutral-800/80 hover:bg-neutral-700/80 text-neutral-200 rounded-md transition-colors font-sans text-xs cursor-pointer"
+            className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 bg-neutral-800/80 hover:bg-neutral-700/80 text-neutral-200 rounded-md transition-colors font-sans text-[11px] sm:text-xs cursor-pointer whitespace-nowrap"
           >
             {copied ? (
               <>
@@ -124,7 +124,8 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5 text-neutral-400" />
-                <span>نسخ الكود</span>
+                <span className="sm:hidden">نسخ</span>
+                <span className="hidden sm:inline">نسخ الكود</span>
               </>
             )}
           </button>
@@ -133,24 +134,24 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
 
       {/* Code Content in Strict LTR */}
       <div
-        className={`overflow-x-auto p-4 sm:p-5 font-mono leading-relaxed bg-neutral-950/95 ${
+        className={`overflow-x-auto p-3 sm:p-5 font-mono leading-relaxed bg-neutral-950/95 ${
           fontSize === "xlarge"
-            ? "text-base sm:text-lg"
+            ? "text-xs sm:text-lg"
             : fontSize === "large"
-            ? "text-sm sm:text-base"
-            : "text-xs sm:text-sm"
+            ? "text-xs sm:text-base"
+            : "text-[11px] sm:text-sm"
         }`}
         dir="ltr"
       >
-        <pre className="flex">
-          {/* Line Numbers */}
-          <div className="select-none pr-4 mr-4 border-r border-neutral-800 text-neutral-600 text-right min-w-[2.5rem]">
+        <pre className="flex m-0">
+          {/* Line Numbers (Desktop only so mobile gets full code width) */}
+          <div className="hidden sm:block select-none pr-4 mr-4 border-r border-neutral-800 text-neutral-600 text-right min-w-[2.5rem]">
             {lines.map((_, i) => (
               <div key={i}>{i + 1}</div>
             ))}
           </div>
-          {/* Actual Code Text */}
-          <code className="text-neutral-100 flex-1 whitespace-pre tab-4">
+          {/* Actual Code Text: wraps cleanly on mobile so full code is visible */}
+          <code className="text-neutral-100 flex-1 whitespace-pre-wrap break-words sm:whitespace-pre sm:break-normal tab-4">
             {value}
           </code>
         </pre>

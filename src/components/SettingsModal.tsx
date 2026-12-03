@@ -400,9 +400,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
-        {/* Tab Navigation - Fully Responsive Horizontal Scrollable Container */}
-        <div className="px-2 sm:px-6 py-2 border-b border-neutral-800/80 bg-neutral-950/60 shrink-0">
-          <div className="flex items-center gap-1 p-1 bg-neutral-950 rounded-xl border border-neutral-800/90 text-xs overflow-x-auto no-scrollbar max-w-full">
+        {/* Tab Navigation - Crisp Grid on Mobile, Horizontal Bar on Desktop */}
+        <div className="px-3 sm:px-6 py-2 border-b border-neutral-800/80 bg-neutral-950/60 shrink-0">
+          <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-1 p-1 bg-neutral-950 rounded-xl border border-neutral-800/90 text-xs max-w-full">
             {modalTabs.map((tab) => {
               const TabIcon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -411,14 +411,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex-1 min-w-max shrink-0 flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-2.5 sm:px-3 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap select-none ${
+                  className={`sm:flex-1 flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-1.5 sm:px-3 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap select-none ${
                     isActive
                       ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-xs"
                       : "text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900 border border-transparent"
                   }`}
                 >
                   <TabIcon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isActive ? "text-emerald-400" : "text-neutral-400"}`} />
-                  <span className="whitespace-nowrap font-bold text-[10px] sm:text-xs md:text-sm leading-none">{tab.label}</span>
+                  <span className="whitespace-nowrap font-bold text-[10px] sm:text-xs md:text-sm leading-none truncate">{tab.label}</span>
                 </button>
               );
             })}
@@ -440,8 +440,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </span>
             </div>
 
-            {/* Responsive AI Providers Grid: Single column on Mobile for crystal-clear readability, 2-Column Grid on Desktop */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3" dir="rtl">
+            {/* Responsive AI Providers Grid: Clean 2-Column Grid on Mobile & Desktop */}
+            <div className="grid grid-cols-2 gap-2 sm:gap-3" dir="rtl">
               {AI_PROVIDERS.map((provider) => {
                 const isSelected = selectedProvider === provider.id;
                 const isBuiltin = provider.id === "builtin";
@@ -465,7 +465,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setActiveCustomModel(provider.defaultModel);
                       setTestResult(null);
                     }}
-                    className={`text-right p-3 sm:p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-2 relative cursor-pointer ${
+                    className={`text-right p-2.5 sm:p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 sm:gap-2 relative cursor-pointer active:scale-[0.98] ${
                       isBuiltin ? "col-span-1 sm:col-span-2 shadow-xs" : "col-span-1"
                     } ${
                       isSelected
@@ -474,27 +474,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                     dir="rtl"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        {renderProviderIcon(provider.icon)}
-                        <span className="font-extrabold text-xs text-neutral-100 font-sans">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 w-full">
+                      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                        <span className="shrink-0">{renderProviderIcon(provider.icon)}</span>
+                        <span className="font-extrabold text-[11px] sm:text-xs text-neutral-100 font-sans truncate">
                           {provider.name}
                         </span>
                       </div>
 
                       {hasKeySaved ? (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#00E676] font-bold flex items-center gap-1 shrink-0 border border-emerald-500/30">
+                        <span className="w-fit text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#00E676] font-bold flex items-center gap-1 shrink-0 border border-emerald-500/30">
                           <Check className="w-2.5 h-2.5" />
                           {isBuiltin ? "مدمج ✓" : "مفعّل"}
                         </span>
                       ) : (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 font-sans shrink-0">
+                        <span className="w-fit text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 font-sans shrink-0 truncate max-w-full">
                           {provider.badge}
                         </span>
                       )}
                     </div>
 
-                    <p className="text-xs text-neutral-400 leading-relaxed break-words text-right mt-0.5">
+                    <p className="hidden sm:block text-xs text-neutral-400 leading-relaxed break-words text-right mt-0.5">
                       {provider.description}
                     </p>
                   </button>
@@ -505,9 +505,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* Section 2: Enter API Key for the chosen AI */}
           <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Key className="w-4 h-4 text-emerald-400" />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Key className="w-4 h-4 text-emerald-400 shrink-0" />
                 <h3 className="font-bold text-xs sm:text-sm text-neutral-100">
                   {selectedProvider === "builtin"
                     ? "المحرك السحابي المدمج (FGOM21 AI)"
@@ -516,9 +516,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {isCustomKeyActive && selectedProvider !== "builtin" && (
-                <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 font-medium flex items-center gap-1.5 border border-emerald-500/30">
+                <span className="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 font-medium flex items-center gap-1.5 border border-emerald-500/30 whitespace-nowrap shrink-0">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  مفتاح الربط مفعّل وشغال مع ذكاءك
+                  <span className="sm:hidden">مفعّل وشغال</span>
+                  <span className="hidden sm:inline">مفتاح الربط مفعّل وشغال مع ذكاءك</span>
                 </span>
               )}
             </div>
@@ -649,21 +650,49 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
 
                 {/* Select Specific Model for this provider */}
-                <div className="space-y-1.5 pt-2 border-t border-neutral-800/80">
+                <div className="space-y-2 pt-2.5 border-t border-neutral-800/80">
                   <label className="block text-xs font-semibold text-neutral-300">
                     النموذج المفضل لهذا المزود:
                   </label>
-                  <select
-                    value={activeCustomModel || currentProviderDef.defaultModel}
-                    onChange={(e) => setActiveCustomModel(e.target.value)}
-                    className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-neutral-200 focus:outline-none focus:border-emerald-500/70 font-mono"
-                  >
-                    {currentProviderDef.availableModels.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} {m.tag ? `[${m.tag}]` : ""}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="grid grid-cols-1 gap-2" dir="rtl">
+                    {currentProviderDef.availableModels.map((m) => {
+                      const isSelectedModel = (activeCustomModel || currentProviderDef.defaultModel) === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setActiveCustomModel(m.id)}
+                          className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border text-right transition-all cursor-pointer active:scale-[0.99] ${
+                            isSelectedModel
+                              ? "bg-emerald-500/12 border-emerald-500/60 text-neutral-100 shadow-xs shadow-emerald-950/40"
+                              : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                                isSelectedModel ? "border-emerald-400 bg-emerald-500/20" : "border-neutral-600"
+                              }`}
+                            >
+                              {isSelectedModel && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
+                            </span>
+                            <span className="text-xs font-bold truncate font-sans">{m.name}</span>
+                          </div>
+                          {m.tag && (
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 whitespace-nowrap ${
+                                isSelectedModel
+                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                  : "bg-neutral-800 text-neutral-400"
+                              }`}
+                            >
+                              {m.tag}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}
@@ -799,17 +828,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-medium text-neutral-300 mb-1">نوع التذكرة / الموضوع:</label>
-                    <select
-                      value={ticketSubject}
-                      onChange={(e) => setTicketSubject(e.target.value)}
-                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl py-2.5 px-3.5 text-xs text-neutral-100 focus:outline-none focus:border-emerald-500 font-sans cursor-pointer text-right"
-                      dir="rtl"
-                    >
-                      <option value="مشكلة تقنية في تشغيل الكود">مشكلة تقنية في تشغيل الكود</option>
-                      <option value="استفسار حول مفاتيح الذكاء الاصطناعي">استفسار حول مفاتيح الذكاء الاصطناعي</option>
-                      <option value="اقتراح ميزة أو أداة جديدة">اقتراح ميزة أو أداة جديدة</option>
-                      <option value="استفسار برمجي عام">استفسار برمجي عام</option>
-                    </select>
+                    <div className="grid grid-cols-2 gap-2" dir="rtl">
+                      {[
+                        { value: "مشكلة تقنية في تشغيل الكود", label: "مشكلة تقنية بالكود", icon: "🛠️" },
+                        { value: "استفسار حول مفاتيح الذكاء الاصطناعي", label: "مفاتيح الذكاء AI", icon: "🔑" },
+                        { value: "اقتراح ميزة أو أداة جديدة", label: "اقتراح ميزة جديدة", icon: "✨" },
+                        { value: "استفسار برمجي عام", label: "استفسار برمجي عام", icon: "💬" },
+                      ].map((opt) => {
+                        const active = ticketSubject === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setTicketSubject(opt.value)}
+                            className={`flex items-center gap-2 p-2.5 rounded-xl border text-right text-[11px] sm:text-xs font-bold transition-all cursor-pointer active:scale-[0.98] ${
+                              active
+                                ? "bg-emerald-500/15 border-emerald-500/60 text-emerald-300 shadow-xs shadow-emerald-950/40"
+                                : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200"
+                            }`}
+                          >
+                            <span className="text-sm shrink-0">{opt.icon}</span>
+                            <span className="truncate">{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 

@@ -685,39 +685,39 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
         </header>
 
         {!isExpanded && (
-        <div className="grid shrink-0 gap-3 border-b border-neutral-800 bg-neutral-900/30 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-3">
+        <div className="grid shrink-0 gap-2.5 sm:gap-3 border-b border-neutral-800 bg-neutral-900/30 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="space-y-2.5 sm:space-y-3">
             <label className="block text-xs font-bold text-neutral-300">
-              اكتب فكرة الموقع أو التطبيق
+              <div className="flex items-center justify-between">
+                <span>اكتب فكرة الموقع أو التطبيق</span>
+                <span className="text-[10px] font-normal text-neutral-500">{idea.length}/1800</span>
+              </div>
               <textarea
                 value={idea}
                 onChange={(event) => setIdea(event.target.value)}
                 rows={2}
                 maxLength={1800}
                 placeholder="مثال: منصة حجز مواعيد لعيادة، من اختيار الطبيب والموعد إلى التأكيد والتذكير..."
-                className="mt-1.5 w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-sm leading-6 text-white outline-none placeholder:text-neutral-600 focus:border-indigo-400"
+                className="mt-1.5 w-full resize-none sm:resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm leading-6 text-white outline-none placeholder:text-neutral-600 focus:border-indigo-400"
               />
             </label>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-2">
-                {FLOW_MODES.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setMode(item.id)}
-                    title={item.description}
-                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${mode === item.id ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-200" : "border-neutral-800 bg-neutral-950 text-neutral-400 hover:text-neutral-200"}`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-              <span className="text-[11px] text-neutral-500">{idea.length}/1800</span>
+            <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+              {FLOW_MODES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setMode(item.id)}
+                  title={item.description}
+                  className={`rounded-xl border px-2 py-2 sm:px-3 text-[11px] sm:text-xs font-semibold text-center whitespace-nowrap transition ${mode === item.id ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-200" : "border-neutral-800 bg-neutral-950 text-neutral-400 hover:text-neutral-200"}`}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-3">
-            <div className="rounded-xl border border-indigo-500/15 bg-indigo-500/[0.04] p-3 text-xs leading-6 text-neutral-300">
+          <div className="flex flex-col justify-between gap-2.5 sm:gap-3">
+            <div className="hidden lg:block rounded-xl border border-indigo-500/15 bg-indigo-500/[0.04] p-3 text-xs leading-6 text-neutral-300">
               <div className="mb-1 flex items-center gap-2 font-bold text-indigo-200">
                 <Sparkles className="h-4 w-4" /> ماذا سيظهر؟
               </div>
@@ -768,7 +768,7 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
                   <span className="hidden items-center gap-1 text-xs text-neutral-500 sm:flex">
                     <MousePointer2 className="h-3.5 w-3.5" /> اختر خطوة لعرض تفاصيلها
                   </span>
-                  <div className="flex items-center rounded-xl border border-neutral-800 bg-neutral-900">
+                  <div className="hidden md:flex items-center rounded-xl border border-neutral-800 bg-neutral-900">
                     <button type="button" onClick={() => setZoom((value) => Math.min(1.5, value + 0.1))} className="p-2 text-neutral-300 hover:text-white cursor-pointer" aria-label="تكبير"><ZoomIn className="h-4 w-4" /></button>
                     <span className="min-w-12 text-center text-[11px] text-neutral-400">{Math.round(zoom * 100)}%</span>
                     <button type="button" onClick={() => setZoom((value) => Math.max(0.45, value - 0.1))} className="p-2 text-neutral-300 hover:text-white cursor-pointer" aria-label="تصغير"><ZoomOut className="h-4 w-4" /></button>
@@ -807,8 +807,65 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
 
               <div className="relative min-h-0 flex-1 overflow-auto bg-[#090b10]">
                 <div className="pointer-events-none absolute inset-0 opacity-[0.12]" style={{ backgroundImage: "radial-gradient(#64748b 1px, transparent 1px)", backgroundSize: "22px 22px" }} />
+
+                {/* 📱 Mobile-Native Vertical Interactive Flow Timeline */}
+                <div className="md:hidden relative z-10 p-3.5 space-y-2.5" dir="rtl">
+                  {flowMap.nodes.map((node, index) => {
+                    const style = NODE_STYLES[node.kind];
+                    const selected = node.id === selectedNodeId;
+                    const isLast = index === flowMap.nodes.length - 1;
+                    return (
+                      <div key={node.id} className="flex flex-col items-center">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedNodeId(node.id)}
+                          className={`w-full rounded-2xl border p-3.5 text-right transition-all ${style.className} ${
+                            selected ? "ring-2 ring-indigo-400/70 shadow-lg shadow-indigo-950/40" : "opacity-95"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="rounded-md bg-black/30 px-2 py-0.5 text-[10px] font-mono font-bold text-white/80">
+                                {String(index + 1).padStart(2, "0")}
+                              </span>
+                              <span className="rounded-md border border-white/10 bg-black/20 px-2 py-0.5 text-[10px] font-semibold">
+                                {style.label}
+                              </span>
+                            </div>
+                            <span className="flex items-center gap-1 text-[10px] text-white/60">
+                              <Layers3 className="h-3 w-3" /> {node.actor}
+                            </span>
+                          </div>
+
+                          <h4 className="text-sm font-bold text-white leading-snug">{node.title}</h4>
+                          <p className="mt-1 text-xs leading-relaxed text-neutral-300">{node.description}</p>
+
+                          {selected && node.details.length > 0 && (
+                            <ul className="mt-2.5 pt-2.5 border-t border-white/10 space-y-1.5 text-[11px] text-neutral-200">
+                              {node.details.map((detail) => (
+                                <li key={detail} className="flex items-start gap-1.5">
+                                  <ArrowDownLeft className="h-3.5 w-3.5 text-indigo-300 shrink-0 mt-0.5" />
+                                  <span>{detail}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </button>
+
+                        {!isLast && (
+                          <div className="flex flex-col items-center py-1 text-indigo-400/80" aria-hidden="true">
+                            <div className="w-0.5 h-3.5 bg-indigo-500/40 rounded-full" />
+                            <span className="text-[10px] leading-none -mt-0.5">▼</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* 💻 Desktop Interactive Horizontal SVG Canvas */}
                 <div
-                  className="relative"
+                  className="hidden md:block relative"
                   style={{
                     width: mapSize.width * zoom,
                     height: mapSize.height * zoom,
@@ -886,7 +943,7 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
               </div>
 
               {selectedNode && (
-                <aside className="shrink-0 border-t border-neutral-800 bg-neutral-900/70 px-4 py-3 sm:px-6">
+                <aside className="hidden md:block shrink-0 border-t border-neutral-800 bg-neutral-900/70 px-4 py-3 sm:px-6">
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -930,9 +987,9 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
                   : "اكتب وصفاً بسيطاً واختر نوع التدفق. ستظهر الخطوات كبطاقات موصولة؛ اضغط أي بطاقة لاستكشاف دورها وما يحدث بعدها."}
               </p>
               {!isGenerating && (
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <div className="mt-4 sm:mt-5 grid grid-cols-3 gap-1.5 w-full max-w-sm sm:max-w-none sm:w-auto sm:flex sm:flex-wrap sm:justify-center sm:gap-2">
                   {["متجر إلكتروني", "منصة حجز مواعيد", "تطبيق توصيل"].map((example) => (
-                    <button key={example} type="button" onClick={() => setIdea(`موقع ${example}: وضّح رحلة المستخدم وآلية عمل الموقع من البداية إلى إتمام الطلب، مع حالات النجاح والخطأ.`)} className="rounded-full border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-xs text-neutral-400 hover:border-indigo-500/40 hover:text-indigo-200">
+                    <button key={example} type="button" onClick={() => setIdea(`موقع ${example}: وضّح رحلة المستخدم وآلية عمل الموقع من البداية إلى إتمام الطلب، مع حالات النجاح والخطأ.`)} className="rounded-xl sm:rounded-full border border-neutral-800 bg-neutral-900 px-2 py-2 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs text-neutral-300 hover:border-indigo-500/40 hover:text-indigo-200 text-center transition-colors">
                       {example}
                     </button>
                   ))}

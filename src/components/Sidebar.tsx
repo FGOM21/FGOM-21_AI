@@ -445,7 +445,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClearAll(true)}
-                className="w-full text-center py-1 text-[11px] text-neutral-500 hover:text-red-400 transition-colors cursor-pointer"
+                className="hidden w-full text-center py-1 text-[11px] text-neutral-500 hover:text-red-400 transition-colors cursor-pointer"
               >
                 مسح سجل المحادثات بالكامل
               </button>

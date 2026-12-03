@@ -118,7 +118,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                 {isAssistant ? "FGOM21 AI" : "أنت"}
               </span>
 
-              {isAssistant && message.modelUsed && (
+              {false && isAssistant && message.modelUsed && (
                 <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-neutral-800/90 border border-neutral-700/70 text-neutral-200 font-mono">
                   <Cpu className="w-3.5 h-3.5 text-emerald-400" />
                   {message.modelUsed}

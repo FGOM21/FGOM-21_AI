@@ -178,7 +178,7 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
             <div>
               <h2 className="text-sm font-bold text-neutral-100 flex items-center gap-2">
                 <span>فاحص الأمان والثغرات البرمجية (AI Security & Bug Scanner)</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 font-mono">
+                <span className="hidden sm:inline-flex whitespace-nowrap shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 font-mono">
                   OWASP Audit
                 </span>
               </h2>

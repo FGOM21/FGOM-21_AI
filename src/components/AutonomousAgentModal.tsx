@@ -534,7 +534,7 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
                 <Layers className="w-3.5 h-3.5 text-neutral-500" />
                 <span>قوالب مشاريع احترافية جاهزة</span>
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {PRESET_TASKS.map((preset) => {
                   const Icon = preset.icon;
                   const isSelected = selectedPresetId === preset.id;
@@ -716,7 +716,7 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full max-w-lg pt-2">
+                <div className="grid grid-cols-3 gap-2 sm:gap-2.5 w-full max-w-lg pt-2">
                   {[
                     { icon: Zap, title: "بث مباشر سريع", desc: "توليد متدفق مع متابعة حية" },
                     { icon: ShieldCheck, title: "كود إنتاجي متكامل", desc: "ملفات HTML / CSS / JS كاملة" },
@@ -724,11 +724,11 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
                   ].map((item, i) => (
                     <div
                       key={i}
-                      className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] text-center space-y-1"
+                      className="p-2 sm:p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] text-center space-y-1"
                     >
                       <item.icon className="w-4 h-4 text-teal-400 mx-auto" />
-                      <div className="text-[11px] font-bold text-neutral-200">{item.title}</div>
-                      <div className="text-[10px] text-neutral-500">{item.desc}</div>
+                      <div className="text-[10px] sm:text-[11px] font-bold text-neutral-200 leading-tight">{item.title}</div>
+                      <div className="hidden sm:block text-[10px] text-neutral-500">{item.desc}</div>
                     </div>
                   ))}
                 </div>

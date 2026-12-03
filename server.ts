@@ -173,6 +173,7 @@ app.use(
   helmet({
     contentSecurityPolicy: false, // Prevents breaking inline previews and Vite assets
     crossOriginEmbedderPolicy: false,
+    frameguard: process.env.NODE_ENV === "production" ? { action: "sameorigin" } : false,
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     hsts: {
       maxAge: 31536000,

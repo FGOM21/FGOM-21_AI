@@ -254,7 +254,9 @@ export const CodeSandboxModal: React.FC<CodeSandboxModalProps> = ({
   const [activeFileId, setActiveFileId] = useState<string>("f-html");
 
   // 🤖 Right AI Side Drawer State
-  const [showAiDrawer, setShowAiDrawer] = useState(true);
+  const [showAiDrawer, setShowAiDrawer] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true
+  );
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiMessages, setAiMessages] = useState<Array<{
     role: "user" | "assistant";
@@ -270,6 +272,7 @@ export const CodeSandboxModal: React.FC<CodeSandboxModalProps> = ({
   const [isAiGenerating, setIsAiGenerating] = useState(false);
 
   const [showPreviewPane, setShowPreviewPane] = useState(true);
+  const [mobileStudioTab, setMobileStudioTab] = useState<"code" | "preview">("code");
   const [wordWrap, setWordWrap] = useState(false);
   const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
   const lineGutterRef = useRef<HTMLDivElement>(null);
@@ -813,17 +816,18 @@ export const CodeSandboxModal: React.FC<CodeSandboxModalProps> = ({
         <div className="h-9 bg-[#1e1e1e] border-b border-[#2b2b2b] px-3 flex items-center justify-between select-none shrink-0" dir="ltr">
           {/* Left: Window Controls & Studio Badge */}
           <div className="flex items-center gap-2 text-xs">
-            <div className="flex items-center gap-1.5 mr-2">
+            <div className="hidden sm:flex items-center gap-1.5 mr-2">
               <span className="w-3 h-3 rounded-full bg-[#ff5f56] inline-block cursor-pointer hover:opacity-80" onClick={onClose} title="إغلاق" />
               <span className="w-3 h-3 rounded-full bg-[#ffbd2e] inline-block cursor-pointer hover:opacity-80" onClick={() => setIsFullScreen(!isFullScreen)} title="تكبير" />
               <span className="w-3 h-3 rounded-full bg-[#27c93f] inline-block cursor-pointer hover:opacity-80" onClick={handleRun} title="تشغيل" />
             </div>
 
-            <div className="flex items-center gap-2 text-[#cccccc] font-medium text-[11px] sm:text-xs">
-              <Code2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="font-semibold text-neutral-100">FGOM21 Code Studio (VS Code)</span>
-              <span className="text-neutral-500">•</span>
-              <span className="text-emerald-400 font-mono hidden sm:inline">{activeFile.name}</span>
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[#cccccc] font-medium text-[11px] sm:text-xs min-w-0">
+              <Code2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="font-semibold text-neutral-100 hidden md:inline whitespace-nowrap">FGOM21 Code Studio (VS Code)</span>
+              <span className="font-semibold text-neutral-100 md:hidden whitespace-nowrap">Studio</span>
+              <span className="text-neutral-500 hidden sm:inline">•</span>
+              <span className="text-emerald-400 font-mono hidden sm:inline truncate">{activeFile.name}</span>
             </div>
           </div>
 
@@ -1066,15 +1070,46 @@ export const CodeSandboxModal: React.FC<CodeSandboxModalProps> = ({
               </div>
             </div>
 
+            {/* 📱 Mobile-only Switcher Bar: Full-Screen Code vs Full-Screen Live Preview */}
+            <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1.5 bg-[#181818] border-b border-[#2b2b2b] shrink-0" dir="rtl">
+              <button
+                type="button"
+                onClick={() => setMobileStudioTab("code")}
+                className={`py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  mobileStudioTab === "code"
+                    ? "bg-emerald-500/20 text-[#00E676] border border-emerald-500/40"
+                    : "bg-[#252526] text-neutral-400 border border-transparent hover:text-neutral-200"
+                }`}
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                <span>الكود (VS Code)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPreviewPane(true);
+                  setMobileStudioTab("preview");
+                }}
+                className={`py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  mobileStudioTab === "preview"
+                    ? "bg-emerald-500/20 text-[#00E676] border border-emerald-500/40"
+                    : "bg-[#252526] text-neutral-400 border border-transparent hover:text-neutral-200"
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>المعاينة الحية (Live)</span>
+              </button>
+            </div>
+
             {/* Editor Workspace & Split Preview */}
             <div
               className={`flex-1 min-h-0 grid grid-cols-1 ${
                 showPreviewPane ? "lg:grid-cols-2 lg:divide-x" : "lg:grid-cols-1"
-              } divide-y lg:divide-y-0 divide-[#2b2b2b] relative overflow-hidden`}
+              } divide-[#2b2b2b] relative overflow-hidden`}
               dir="ltr"
             >
               {/* Code Editor Panel */}
-              <div className="flex flex-col min-h-0 bg-[#1e1e1e] relative overflow-hidden">
+              <div className={`${mobileStudioTab === "code" ? "flex" : "hidden lg:flex"} flex-col min-h-0 bg-[#1e1e1e] relative overflow-hidden`}>
                 <div className="h-7 px-3 bg-[#252526] border-b border-[#181818] flex items-center justify-between text-[11px] text-neutral-400 shrink-0">
                   <div className="flex items-center gap-2 font-mono">
                     <span className="text-neutral-200">{activeFile.name}</span>
@@ -1194,7 +1229,7 @@ export const CodeSandboxModal: React.FC<CodeSandboxModalProps> = ({
 
               {/* Live Preview Panel */}
               {showPreviewPane && (
-                <div className="flex flex-col min-h-0 bg-white">
+                <div className={`${mobileStudioTab === "preview" ? "flex" : "hidden lg:flex"} flex-col min-h-0 bg-white`}>
                   <div className="h-7 bg-[#252526] border-b border-[#181818] px-3 flex items-center justify-between text-neutral-400 text-xs">
                     <div className="flex items-center gap-1.5">
                       <Eye className="w-3.5 h-3.5 text-emerald-400" />
@@ -1222,9 +1257,9 @@ export const CodeSandboxModal: React.FC<CodeSandboxModalProps> = ({
             </div>
           </div>
 
-          {/* 🤖 4. AI Assistant Drawer on the Right Side */}
+          {/* 🤖 4. AI Assistant Drawer on the Right Side (Full Overlay on Mobile, Side Drawer on Desktop) */}
           {showAiDrawer && (
-            <div className="w-80 sm:w-96 bg-[#1e1e1e] border-r border-[#2b2b2b] flex flex-col shrink-0 font-sans" dir="rtl">
+            <div className="absolute inset-0 z-40 w-full md:static md:inset-auto md:z-auto md:w-96 bg-[#1e1e1e] border-r border-[#2b2b2b] flex flex-col shrink-0 font-sans" dir="rtl">
               {/* Drawer Title Header */}
               <div className="h-9 px-3 bg-[#252526] border-b border-[#2b2b2b] flex items-center justify-between select-none shrink-0">
                 <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">

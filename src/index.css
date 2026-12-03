@@ -119,6 +119,19 @@
   scrollbar-width: none;
 }
 
+/* إخفاء شريط التمرير بالكامل على الجوال لمظهر نظيف واحترافي */
+@media (max-width: 767px) {
+  *, *::before, *::after {
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
+  }
+  *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}
+
 /* =============================================================
    6. Custom Styled Dark Select & Dropdown Elements (Fixed Mobile Overflow)
    ============================================================= */
