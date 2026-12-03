@@ -123,7 +123,7 @@ export const PromptSuggestions: React.FC<PromptSuggestionsProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 2xl:gap-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 2xl:gap-4">
         {suggestions.map((item) => (
           <button
             key={item.title}
@@ -137,20 +137,20 @@ export const PromptSuggestions: React.FC<PromptSuggestionsProps> = ({
                 onSelectPrompt(item.prompt);
               }
             }}
-            className={`group flex min-h-36 flex-col rounded-2xl border border-neutral-800/90 bg-neutral-900/55 p-4 text-right text-neutral-200 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950 sm:p-5 2xl:min-h-40 ${item.accent}`}
+            className={`group flex min-h-[104px] sm:min-h-36 flex-col items-center sm:items-stretch justify-center sm:justify-start rounded-2xl border border-neutral-800/90 bg-neutral-900/55 p-2.5 text-center sm:text-right active:scale-95 text-neutral-200 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950 sm:p-5 2xl:min-h-40 ${item.accent}`}
           >
-            <div className="mb-3 flex w-full min-w-0 items-start gap-3">
+            <div className="flex w-full min-w-0 flex-col sm:flex-row items-center sm:items-start gap-2 sm:gap-3 sm:mb-3">
               <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.04] transition-colors ${item.iconBackground}`}>
                 {item.icon}
               </div>
-              <div className="min-w-0 flex-1 break-words text-sm font-bold leading-6 text-neutral-100 transition-colors group-hover:text-white sm:text-base">
+              <div className="min-w-0 flex-1 break-words text-[11px] leading-[1.45] font-bold sm:leading-6 sm:text-sm line-clamp-2 sm:line-clamp-none text-neutral-100 transition-colors group-hover:text-white sm:text-base">
                 {item.title}
               </div>
             </div>
-            <p className="mb-4 text-xs leading-6 text-neutral-400 sm:text-sm">
+            <p className="hidden sm:block mb-4 text-xs leading-6 text-neutral-400 sm:text-sm">
               {item.desc}
             </p>
-            <span className="mt-auto flex items-center gap-1.5 text-xs font-semibold text-neutral-500 transition-colors group-hover:text-emerald-300">
+            <span className="mt-auto hidden sm:flex items-center gap-1.5 text-xs font-semibold text-neutral-500 transition-colors group-hover:text-emerald-300">
               {"path" in item || "flowMap" in item ? "افتح هذا المسار" : "أضف القالب إلى المحرر"}
               <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
             </span>

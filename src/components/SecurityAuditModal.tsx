@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
+import { loadSettings } from "../utils/storage";
 import {
   X,
   ShieldCheck,
@@ -84,6 +85,26 @@ app.get('/download', (req, res) => {
   },
 ];
 
+function detectCodeLanguage(code: string): { id: string; label: string } {
+  const src = code.trim();
+  if (!src) return { id: "auto", label: "اكتشاف تلقائي" };
+  if (/<\?php\b|\$_(GET|POST|REQUEST|SERVER)\b/i.test(src)) return { id: "php", label: "PHP" };
+  if (/<!DOCTYPE\s+html|<html[\s>]|<head[\s>]|<body[\s>]/i.test(src)) return { id: "html", label: "HTML / CSS" };
+  if (/^\s*(SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE)\b/im.test(src) && !/\b(const|let|var|def|function)\b/.test(src)) {
+    return { id: "sql", label: "SQL" };
+  }
+  if (/\b(def\s+\w+\s*\(|import\s+\w+|from\s+\w+\s+import|print\s*\(|elif\s+)/.test(src) && !/\b(const|let|function|=>)\b/.test(src)) {
+    return { id: "python", label: "Python" };
+  }
+  if (/\b(package\s+main|func\s+\w+\s*\(|fmt\.)/.test(src)) return { id: "go", label: "Go" };
+  if (/\b(public\s+class\s+|System\.out\.println|private\s+static\s+)/.test(src)) return { id: "java", label: "Java" };
+  if (/\b(interface\s+\w+|type\s+\w+\s*=|:\s*(string|number|boolean|any)\b)/.test(src)) {
+    return { id: "typescript", label: "TypeScript" };
+  }
+  if (/<[A-Z]\w*[\s/>]|className=/.test(src)) return { id: "react", label: "React / JSX" };
+  return { id: "javascript", label: "JavaScript / Node.js" };
+}
+
 export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
   isOpen,
   onClose,
@@ -91,7 +112,7 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
   onOpenSandboxWithCode,
 }) => {
   const [code, setCode] = useState(SAMPLE_CODES[0].code);
-  const [language, setLanguage] = useState(SAMPLE_CODES[0].lang);
+  const detectedLang = useMemo(() => detectCodeLanguage(code), [code]);
   const [isAuditing, setIsAuditing] = useState(false);
   const [auditResult, setAuditResult] = useState<AuditResult | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
@@ -105,10 +126,12 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
     setIsAuditing(true);
     setErrorMessage("");
     try {
+      const settings = loadSettings();
+      const userGeminiKey = (settings.apiKeys?.gemini || "").trim();
       const res = await fetch("/api/security/audit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, language }),
+        body: JSON.stringify({ code, language: detectedLang.id, apiKey: userGeminiKey }),
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
@@ -180,19 +203,10 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
             {/* Input Toolbar */}
             <div className="p-3 border-b border-neutral-800/80 bg-neutral-900/40 flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2">
-                <span className="text-xs text-neutral-400 font-medium">اللغة:</span>
-                <select
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  className="bg-neutral-900 border border-neutral-800 rounded-lg px-2.5 py-1 text-xs text-neutral-200 focus:outline-none"
-                >
-                  <option value="javascript">JavaScript / Node.js</option>
-                  <option value="typescript">TypeScript</option>
-                  <option value="python">Python</option>
-                  <option value="php">PHP</option>
-                  <option value="sql">SQL / Database</option>
-                  <option value="html">HTML / Web</option>
-                </select>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-300 font-mono">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>اللغة (تلقائي): {detectedLang.label}</span>
+                </span>
               </div>
 
               {/* Sample vulnerability presets */}
@@ -204,7 +218,6 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                     type="button"
                     onClick={() => {
                       setCode(sample.code);
-                      setLanguage(sample.lang);
                       setAuditResult(null);
                     }}
                     className="px-2 py-0.5 rounded bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-[10px] text-neutral-300 whitespace-nowrap transition-colors"

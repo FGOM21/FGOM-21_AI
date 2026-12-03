@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from "react";
 import {
   Send,
   Loader2,
@@ -31,20 +31,20 @@ import { Sidebar } from "./components/Sidebar";
 import { Header } from "./components/Header";
 import { ChatMessage } from "./components/ChatMessage";
 import { FileUploadArea } from "./components/FileUploadArea";
-import { FileViewerModal } from "./components/FileViewerModal";
 import { PromptSuggestions } from "./components/PromptSuggestions";
-import { SettingsModal } from "./components/SettingsModal";
-import { CodeSandboxModal } from "./components/CodeSandboxModal";
-import { AutonomousAgentModal } from "./components/AutonomousAgentModal";
-import { SecurityAuditModal } from "./components/SecurityAuditModal";
-import { GitHubInspectorModal } from "./components/GitHubInspectorModal";
-import { DatabaseConnectorModal } from "./components/DatabaseConnectorModal";
-import { HostingPublisherModal } from "./components/HostingPublisherModal";
-import { InteractiveFlowMapModal } from "./components/InteractiveFlowMapModal";
-import { DeploymentHubModal } from "./components/DeploymentHubModal";
 import { SplashScreen } from "./components/SplashScreen";
-import { OnboardingGuideModal } from "./components/OnboardingGuideModal";
 import { AI_PROVIDERS } from "./data/providers";
+
+// Lazy-loaded heavy modals for fast initial load & better SEO / Core Web Vitals
+const FileViewerModal = lazy(() => import("./components/FileViewerModal").then((m) => ({ default: m.FileViewerModal })));
+const SettingsModal = lazy(() => import("./components/SettingsModal").then((m) => ({ default: m.SettingsModal })));
+const CodeSandboxModal = lazy(() => import("./components/CodeSandboxModal").then((m) => ({ default: m.CodeSandboxModal })));
+const AutonomousAgentModal = lazy(() => import("./components/AutonomousAgentModal").then((m) => ({ default: m.AutonomousAgentModal })));
+const SecurityAuditModal = lazy(() => import("./components/SecurityAuditModal").then((m) => ({ default: m.SecurityAuditModal })));
+const GitHubInspectorModal = lazy(() => import("./components/GitHubInspectorModal").then((m) => ({ default: m.GitHubInspectorModal })));
+const InteractiveFlowMapModal = lazy(() => import("./components/InteractiveFlowMapModal").then((m) => ({ default: m.InteractiveFlowMapModal })));
+const DeploymentHubModal = lazy(() => import("./components/DeploymentHubModal").then((m) => ({ default: m.DeploymentHubModal })));
+const OnboardingGuideModal = lazy(() => import("./components/OnboardingGuideModal").then((m) => ({ default: m.OnboardingGuideModal })));
 
 const DEFAULT_MODELS: ModelInfo[] = [
   {
@@ -406,6 +406,8 @@ export default function App() {
         name: f.name,
         size: f.size,
         language: f.language,
+        isImage: f.isImage,
+        dataUrl: f.dataUrl,
       })),
     };
 
@@ -837,8 +839,8 @@ export default function App() {
                 rows={1}
                 placeholder={
                   developerMode
-                    ? "اكتب استفسارك البرمجي (وضع المطور نشط: تحليل أمني، معماري، كفاءة)..."
-                    : "اطرح سؤالك البرمجي، اطلب كتابة كود، أو الصق دوال لتحليلها..."
+                    ? "اكتب سؤالك (وضع المطور نشط)..."
+                    : "اكتب سؤالك البرمجي هنا..."
                 }
                 value={inputPrompt}
                 onChange={(e) => setInputPrompt(e.target.value)}
@@ -849,17 +851,18 @@ export default function App() {
                   }
                 }}
                 disabled={isLoading}
-                className={`w-full bg-transparent px-4 pr-4 pl-14 text-neutral-100 placeholder-neutral-500 focus:outline-none resize-none leading-relaxed transition-all lg:py-2 ${
+                dir="rtl"
+                className={`block w-full min-h-[52px] max-h-40 bg-transparent pr-4 pl-14 text-right align-middle text-neutral-100 placeholder:text-neutral-500 placeholder:text-right focus:outline-none resize-none leading-7 transition-all ${
                   fontSize === "xlarge"
                     ? "text-lg sm:text-xl py-4"
                     : fontSize === "large"
                     ? "text-base sm:text-lg py-3.5"
-                    : "text-sm sm:text-base py-3"
+                    : "text-[13px] sm:text-base py-3.5"
                 }`}
               />
 
               {/* Action Buttons inside Textarea */}
-              <div className="absolute left-2.5 bottom-2.5 flex items-center gap-1.5" dir="ltr">
+              <div className="absolute left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5" dir="ltr">
                 {isLoading ? (
                   <button
                     type="button"
@@ -891,15 +894,14 @@ export default function App() {
 
             {/* Display Active Model and registered API Key ONLY if the user entered an AI key */}
             {enteredAIKeys.length > 0 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] text-neutral-500 font-sans">
-                <span className="shrink-0">
-                  النموذج النشط:{" "}
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-1 text-[11px] text-neutral-500 font-sans">
+                <span className="min-w-0 truncate max-w-full"><span className="hidden sm:inline">النموذج النشط: </span>
                   <strong className="text-neutral-200">
                     {models.find((m) => m.id === activeModel)?.name || activeModel}
                   </strong>
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-neutral-400 flex items-center gap-1 text-[11px]">
+                  <span className="text-neutral-400 hidden sm:flex items-center gap-1 text-[11px]">
                     <Key className="w-3 h-3 text-emerald-400 shrink-0" />
                     مفتاح الذكاء الاصطناعي المسجل:
                   </span>
@@ -918,12 +920,12 @@ export default function App() {
                         }`}
                       />
                       <span className="font-sans">{item.providerName}:</span>
-                      <code className="font-mono text-[10px] px-1 py-0.5 bg-black/40 rounded text-neutral-200 dir-ltr">
+                      <code dir="ltr" className="hidden sm:inline font-mono text-[10px] px-1 py-0.5 bg-black/40 rounded text-neutral-200">
                         {item.keyMask}
                       </code>
                       {item.isCurrent ? (
                         <span className="text-emerald-400 text-[10px] font-bold mr-0.5">
-                          (المفعّل الآن ✓)
+                          ✓
                         </span>
                       ) : (
                         <button
@@ -948,7 +950,7 @@ export default function App() {
                     className="text-[11px] text-emerald-400 hover:text-emerald-300 underline cursor-pointer font-sans mr-1"
                     title="إدارة مفاتيح الذكاء الاصطناعي"
                   >
-                    إدارة أو تغيير ⚙️
+                    ⚙️ إدارة
                   </button>
                 </div>
               </div>
@@ -957,103 +959,123 @@ export default function App() {
         </div>
       </main>
 
-      {/* File Content Preview Modal */}
-      <FileViewerModal
-        file={previewModalFile}
-        onClose={() => setPreviewModalFile(null)}
-      />
+      <Suspense fallback={null}>
+        {/* File Content Preview Modal */}
+        {previewModalFile && (
+          <FileViewerModal
+            file={previewModalFile}
+            onClose={() => setPreviewModalFile(null)}
+          />
+        )}
 
-      {/* Settings Modal */}
-      <SettingsModal
-        isOpen={settingsModalOpen}
-        onClose={() => setSettingsModalOpen(false)}
-        settings={settings}
-        onSaveSettings={handleSaveSettings}
-        models={models}
-        healthStatus={healthStatus}
-      />
+        {/* Settings Modal */}
+        {settingsModalOpen && (
+          <SettingsModal
+            isOpen={settingsModalOpen}
+            onClose={() => setSettingsModalOpen(false)}
+            settings={settings}
+            onSaveSettings={handleSaveSettings}
+            models={models}
+            healthStatus={healthStatus}
+          />
+        )}
 
-      {/* 1. ⚡ Live Code Sandbox & VS Code Runner Studio (Option 1) */}
-      <CodeSandboxModal
-        isOpen={sandboxOpen}
-        onClose={() => setSandboxOpen(false)}
-        initialHtml={sandboxInitialCode.html}
-        initialCss={sandboxInitialCode.css}
-        initialJs={sandboxInitialCode.js}
-        onSendToChat={(prompt) => {
-          handleSendMessage(prompt);
-        }}
-      />
+        {/* 1. ⚡ Live Code Sandbox & VS Code Runner Studio (Option 1) */}
+        {sandboxOpen && (
+          <CodeSandboxModal
+            isOpen={sandboxOpen}
+            onClose={() => setSandboxOpen(false)}
+            initialHtml={sandboxInitialCode.html}
+            initialCss={sandboxInitialCode.css}
+            initialJs={sandboxInitialCode.js}
+            onSendToChat={(prompt) => {
+              handleSendMessage(prompt);
+            }}
+          />
+        )}
 
-      {/* 2. 🤖 Autonomous AI Coding Agent Modal */}
-      <AutonomousAgentModal
-        isOpen={agentModalOpen}
-        onClose={() => setAgentModalOpen(false)}
-        onOpenInSandbox={(html, css, js) => {
-          setSandboxInitialCode({ html, css, js });
-          setSandboxOpen(true);
-        }}
-        onSendToChat={(prompt) => {
-          handleSendMessage(prompt);
-        }}
-      />
+        {/* 2. 🤖 Autonomous AI Coding Agent Modal */}
+        {agentModalOpen && (
+          <AutonomousAgentModal
+            isOpen={agentModalOpen}
+            onClose={() => setAgentModalOpen(false)}
+            onOpenInSandbox={(html, css, js) => {
+              setSandboxInitialCode({ html, css, js });
+              setSandboxOpen(true);
+            }}
+            onSendToChat={(prompt) => {
+              handleSendMessage(prompt);
+            }}
+          />
+        )}
 
-      {/* 3. 🛡️ AI Security Audit & Bug Scanner Modal */}
-      <SecurityAuditModal
-        isOpen={securityModalOpen}
-        onClose={() => setSecurityModalOpen(false)}
-        onApplyFixedCode={(code) => {
-          setInputPrompt((prev) => (prev ? `${prev}\n\n${code}` : code));
-        }}
-        onOpenSandboxWithCode={(code) => {
-          setSandboxInitialCode({ html: code });
-          setSandboxOpen(true);
-        }}
-      />
+        {/* 3. 🛡️ AI Security Audit & Bug Scanner Modal */}
+        {securityModalOpen && (
+          <SecurityAuditModal
+            isOpen={securityModalOpen}
+            onClose={() => setSecurityModalOpen(false)}
+            onApplyFixedCode={(code) => {
+              setInputPrompt((prev) => (prev ? `${prev}\n\n${code}` : code));
+            }}
+            onOpenSandboxWithCode={(code) => {
+              setSandboxInitialCode({ html: code });
+              setSandboxOpen(true);
+            }}
+          />
+        )}
 
-      {/* 4. 🐙 GitHub Repository Inspector & Chat Modal */}
-      <GitHubInspectorModal
-        isOpen={githubModalOpen}
-        onClose={() => setGithubModalOpen(false)}
-        onStartRepoChat={(repo, prompt) => {
-          handleSendMessage(prompt);
-        }}
-      />
+        {/* 4. 🐙 GitHub Repository Inspector & Chat Modal */}
+        {githubModalOpen && (
+          <GitHubInspectorModal
+            isOpen={githubModalOpen}
+            onClose={() => setGithubModalOpen(false)}
+            onStartRepoChat={(repo, prompt) => {
+              handleSendMessage(prompt);
+            }}
+          />
+        )}
 
-      <DeploymentHubModal
-        isOpen={deploymentHubOpen}
-        onClose={() => setDeploymentHubOpen(false)}
-        initialPath={deploymentHubPath}
-        settings={settings}
-        model={activeModel}
-        onOpenSettings={() => {
-          setDeploymentHubOpen(false);
-          setSettingsModalOpen(true);
-        }}
-      />
+        {deploymentHubOpen && (
+          <DeploymentHubModal
+            isOpen={deploymentHubOpen}
+            onClose={() => setDeploymentHubOpen(false)}
+            initialPath={deploymentHubPath}
+            settings={settings}
+            model={activeModel}
+            onOpenSettings={() => {
+              setDeploymentHubOpen(false);
+              setSettingsModalOpen(true);
+            }}
+          />
+        )}
 
-      <InteractiveFlowMapModal
-        isOpen={flowMapOpen}
-        onClose={() => setFlowMapOpen(false)}
-        settings={settings}
-        model={activeModel}
-        onOpenSettings={() => {
-          setFlowMapOpen(false);
-          setSettingsModalOpen(true);
-        }}
-      />
+        {flowMapOpen && (
+          <InteractiveFlowMapModal
+            isOpen={flowMapOpen}
+            onClose={() => setFlowMapOpen(false)}
+            settings={settings}
+            model={activeModel}
+            onOpenSettings={() => {
+              setFlowMapOpen(false);
+              setSettingsModalOpen(true);
+            }}
+          />
+        )}
 
-      {/* 5. 🧭 Onboarding Guide Modal (Explaining What Every Button Does) */}
-      <OnboardingGuideModal
-        isOpen={guideModalOpen}
-        onClose={() => setGuideModalOpen(false)}
-        onOpenSandbox={() => setSandboxOpen(true)}
-        onOpenAgent={() => setAgentModalOpen(true)}
-        onOpenSecurity={() => setSecurityModalOpen(true)}
-        onOpenGitHub={() => setGithubModalOpen(true)}
-        onOpenDeployments={() => setDeploymentHubOpen(true)}
-        onOpenSettings={() => setSettingsModalOpen(true)}
-      />
+        {/* 5. 🧭 Onboarding Guide Modal (Explaining What Every Button Does) */}
+        {guideModalOpen && (
+          <OnboardingGuideModal
+            isOpen={guideModalOpen}
+            onClose={() => setGuideModalOpen(false)}
+            onOpenSandbox={() => setSandboxOpen(true)}
+            onOpenAgent={() => setAgentModalOpen(true)}
+            onOpenSecurity={() => setSecurityModalOpen(true)}
+            onOpenGitHub={() => setGithubModalOpen(true)}
+            onOpenDeployments={() => setDeploymentHubOpen(true)}
+            onOpenSettings={() => setSettingsModalOpen(true)}
+          />
+        )}
+      </Suspense>
 
       {/* 6. 🚀 Cyber Splash Screen Loader */}
       {showSplash && (

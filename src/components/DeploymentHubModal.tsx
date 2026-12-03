@@ -381,7 +381,7 @@ export const DeploymentHubModal: React.FC<DeploymentHubModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6" dir="rtl">
-      <section className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-950 shadow-2xl">
+      <section className="flex max-h-[95vh] w-full max-w-7xl flex-col overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-950 shadow-2xl">
         <header className="flex items-center justify-between border-b border-neutral-800 px-5 py-4 sm:px-7">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300">
@@ -397,7 +397,7 @@ export const DeploymentHubModal: React.FC<DeploymentHubModalProps> = ({
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-7 2xl:p-9">
           <nav className="mb-5 flex flex-wrap gap-2 border-b border-neutral-800 pb-3">
             <button type="button" onClick={() => setWorkspaceMode("hosting")} className={`rounded-xl px-4 py-2 text-sm font-semibold ${workspaceMode === "hosting" ? "bg-violet-500/15 text-violet-200" : "text-neutral-400 hover:bg-neutral-900 hover:text-white"}`}>نشر واستضافة المشاريع</button>
             <button type="button" onClick={() => setWorkspaceMode("assistant")} className={`rounded-xl px-4 py-2 text-sm font-semibold ${workspaceMode === "assistant" ? "bg-cyan-500/15 text-cyan-200" : "text-neutral-400 hover:bg-neutral-900 hover:text-white"}`}>مساعد قواعد البيانات</button>

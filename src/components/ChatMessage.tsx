@@ -1,7 +1,19 @@
 import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Copy, Check, Terminal, User, FileCode, RotateCcw, Cpu, ShieldCheck } from "lucide-react";
+import {
+  Copy,
+  Check,
+  User,
+  FileCode,
+  RotateCcw,
+  Cpu,
+  ShieldCheck,
+  Image as ImageIcon,
+  Maximize2,
+  X,
+  Download,
+} from "lucide-react";
 import { ChatMessage as ChatMessageType, ChatFontSize } from "../types";
 import { CodeBlock } from "./CodeBlock";
 import { BrandLogo } from "./BrandLogo";
@@ -22,6 +34,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   onAuditSecurity,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<{ src: string; name: string } | null>(null);
   const isAssistant = message.role === "assistant";
 
   const handleCopyAll = async () => {
@@ -128,21 +141,110 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             </span>
           </div>
 
-          {/* Attached files badges in user message */}
+          {/* Attached images & files in user message */}
           {message.files && message.files.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-1 pb-2">
-              {message.files.map((file, idx) => (
-                <span
-                  key={idx}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-800/90 border border-neutral-700/80 text-xs sm:text-sm text-neutral-200 font-mono"
-                >
-                  <FileCode className="w-4 h-4 text-emerald-400" />
-                  {file.name}
-                  <span className="text-neutral-400 text-xs">
-                    ({file.language.toUpperCase()})
+            <div className="space-y-2.5 pt-1 pb-2">
+              {/* Image Attachments Preview */}
+              {message.files.some((f) => f.isImage && f.dataUrl) && (
+                <div className="flex flex-wrap gap-3">
+                  {message.files
+                    .filter((f) => f.isImage && f.dataUrl)
+                    .map((file, idx) => (
+                      <div
+                        key={`img-${idx}`}
+                        onClick={() => setLightboxImage({ src: file.dataUrl!, name: file.name })}
+                        className="group relative rounded-2xl overflow-hidden bg-neutral-900 border border-white/[0.1] hover:border-emerald-500/50 shadow-lg shadow-black/40 transition-all cursor-pointer max-w-[260px] sm:max-w-[320px]"
+                      >
+                        <img
+                          src={file.dataUrl}
+                          alt={file.name}
+                          className="w-full max-h-60 object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 border border-white/15 text-xs font-medium text-white backdrop-blur-sm">
+                            <Maximize2 className="w-3.5 h-3.5 text-emerald-400" />
+                            تكبير الصورة
+                          </span>
+                        </div>
+                        <div className="px-3 py-2 bg-neutral-950/90 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
+                          <span className="flex items-center gap-1.5 text-neutral-200 truncate font-medium">
+                            <ImageIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <span className="truncate">{file.name}</span>
+                          </span>
+                          <span className="text-neutral-500 font-mono shrink-0">
+                            {(file.size / 1024).toFixed(0)} KB
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {/* Non-Image File Pills */}
+              {message.files.some((f) => !(f.isImage && f.dataUrl)) && (
+                <div className="flex flex-wrap gap-2">
+                  {message.files
+                    .filter((f) => !(f.isImage && f.dataUrl))
+                    .map((file, idx) => (
+                      <span
+                        key={`file-${idx}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-800/90 border border-neutral-700/80 text-xs sm:text-sm text-neutral-200 font-mono"
+                      >
+                        {file.isImage ? (
+                          <ImageIcon className="w-4 h-4 text-emerald-400" />
+                        ) : (
+                          <FileCode className="w-4 h-4 text-emerald-400" />
+                        )}
+                        {file.name}
+                        <span className="text-neutral-400 text-xs">
+                          ({file.language.toUpperCase()})
+                        </span>
+                      </span>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Fullscreen Image Lightbox */}
+          {lightboxImage && (
+            <div
+              onClick={() => setLightboxImage(null)}
+              className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative max-w-4xl w-full max-h-[90vh] flex flex-col items-center gap-3"
+              >
+                <div className="w-full flex items-center justify-between px-2">
+                  <span className="text-sm font-medium text-neutral-200 flex items-center gap-2 truncate">
+                    <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="truncate">{lightboxImage.name}</span>
                   </span>
-                </span>
-              ))}
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={lightboxImage.src}
+                      download={lightboxImage.name}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      تحميل
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImage(null)}
+                      className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+                <img
+                  src={lightboxImage.src}
+                  alt={lightboxImage.name}
+                  className="max-h-[80vh] max-w-full rounded-2xl border border-white/10 shadow-2xl object-contain"
+                />
+              </div>
             </div>
           )}
 
@@ -273,4 +375,3 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     </div>
   );
 };
-

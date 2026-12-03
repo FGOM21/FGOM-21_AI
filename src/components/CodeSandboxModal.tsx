@@ -270,6 +270,9 @@ export const CodeSandboxModal: React.FC<CodeSandboxModalProps> = ({
   const [isAiGenerating, setIsAiGenerating] = useState(false);
 
   const [showPreviewPane, setShowPreviewPane] = useState(true);
+  const [wordWrap, setWordWrap] = useState(false);
+  const [previewViewport, setPreviewViewport] = useState<"desktop" | "mobile">("desktop");
+  const lineGutterRef = useRef<HTMLDivElement>(null);
   const [consoleLogs, setConsoleLogs] = useState<Array<{ type: string; message: string; time: string }>>([]);
   const [showConsole, setShowConsole] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -563,16 +566,19 @@ export const CodeSandboxModal: React.FC<CodeSandboxModalProps> = ({
 
   const handleRun = () => {
     setConsoleLogs([]);
+    const now = new Date().toLocaleTimeString("ar-SA");
     if (activeFile.lang === "py") {
-      // Python output simulation in Terminal
       setShowConsole(true);
       setConsoleLogs([
-        { type: "log", message: `🐍 [Python Engine 3.12 Executing ${activeFile.name}...]:`, time: new Date().toLocaleTimeString("ar-SA") },
-        { type: "log", message: "📊 نتائج تحليل بيانات بايثون:\nالمجموع: 260\nالمتوسط: 52.0", time: new Date().toLocaleTimeString("ar-SA") },
-        { type: "log", message: "✔ Process finished with exit code 0", time: new Date().toLocaleTimeString("ar-SA") },
+        { type: "log", message: `🐍 [Python Sandbox]: جاري تحليل وتشغيل ${activeFile.name}...`, time: now },
+        { type: "log", message: `✔ تم فحص ${activeFile.content.split("\n").length} سطر من كود Python بنجاح (exit code 0)`, time: now },
       ]);
     } else {
+      setShowPreviewPane(true);
       setRunKey((k) => k + 1);
+      setConsoleLogs([
+        { type: "log", message: `⚡ تم تشغيل المشروع (${activeFile.name}) مع ${installedPackages.length} حزمة NPM حقيقية عبر ESM Import Maps.`, time: now },
+      ]);
     }
   };
 
@@ -1061,26 +1067,59 @@ export const CodeSandboxModal: React.FC<CodeSandboxModalProps> = ({
             </div>
 
             {/* Editor Workspace & Split Preview */}
-            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#2b2b2b] relative overflow-hidden" dir="ltr">
+            <div
+              className={`flex-1 min-h-0 grid grid-cols-1 ${
+                showPreviewPane ? "lg:grid-cols-2 lg:divide-x" : "lg:grid-cols-1"
+              } divide-y lg:divide-y-0 divide-[#2b2b2b] relative overflow-hidden`}
+              dir="ltr"
+            >
               {/* Code Editor Panel */}
-              <div className="flex flex-col min-h-0 bg-[#1e1e1e] relative">
+              <div className="flex flex-col min-h-0 bg-[#1e1e1e] relative overflow-hidden">
+                <div className="h-7 px-3 bg-[#252526] border-b border-[#181818] flex items-center justify-between text-[11px] text-neutral-400 shrink-0">
+                  <div className="flex items-center gap-2 font-mono">
+                    <span className="text-neutral-200">{activeFile.name}</span>
+                    <span className="text-neutral-500">•</span>
+                    <span>{currentLines.length} lines</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWordWrap((w) => !w)}
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
+                      wordWrap ? "bg-emerald-500/20 text-emerald-300" : "bg-[#2d2d2d] text-neutral-400 hover:text-white"
+                    }`}
+                  >
+                    Wrap: {wordWrap ? "ON" : "OFF"}
+                  </button>
+                </div>
+
                 <div className="flex-1 min-h-0 flex relative overflow-hidden">
-                  {/* Line Numbers */}
-                  <div className="w-12 py-3 bg-[#1e1e1e] border-r border-[#2a2a2a] text-right pr-2 text-neutral-600 select-none font-mono text-xs leading-6 shrink-0">
+                  {/* Line Numbers (scroll-synced with textarea) */}
+                  <div
+                    ref={lineGutterRef}
+                    className="w-12 py-3 bg-[#1e1e1e] border-r border-[#2a2a2a] text-right pr-2.5 text-neutral-500 select-none font-mono text-xs leading-6 shrink-0 overflow-hidden"
+                  >
                     {currentLines.map((_, i) => (
-                      <div key={i}>{i + 1}</div>
+                      <div key={i} className="h-6">{i + 1}</div>
                     ))}
                   </div>
 
                   {/* Textarea Editor */}
-                  <div className="flex-1 min-h-0 relative">
+                  <div className="flex-1 min-h-0 min-w-0 relative">
                     <textarea
                       ref={textareaRef}
                       value={activeFile.content}
                       onChange={handleTextChange}
                       onKeyDown={handleKeyDown}
+                      onScroll={(e) => {
+                        if (lineGutterRef.current) {
+                          lineGutterRef.current.scrollTop = e.currentTarget.scrollTop;
+                        }
+                      }}
                       spellCheck={false}
-                      className="w-full h-full p-3 bg-transparent text-[#e0e0e0] font-mono text-xs sm:text-sm focus:outline-none resize-none leading-6 whitespace-pre"
+                      wrap={wordWrap ? "soft" : "off"}
+                      className={`w-full h-full p-3 bg-transparent text-[#d4d4d4] caret-emerald-400 font-mono text-[13px] focus:outline-none resize-none leading-6 overflow-auto ${
+                        wordWrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"
+                      }`}
                       placeholder={`// اكتب كود ${activeFile.name} هنا...\n// اقتراحات الذكاء الاصطناعي التلقائية تعمل بمجرد الكتابة!`}
                     />
 

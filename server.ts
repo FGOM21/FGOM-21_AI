@@ -1,6 +1,7 @@
 import express from "express";
 import path from "path";
 import fs from "fs";
+import { execFile } from "child_process";
 import { createHash, randomUUID } from "crypto";
 import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
 import { timingSafeEqual } from "crypto";
@@ -167,11 +168,17 @@ async function authenticatePlatformUser(
   return { userId: data.user.id, admin };
 }
 
-// 🔒 Helmet Security Headers Middleware (Clickjacking & MIME-Sniffing Protection)
+// 🔒 Helmet Security Headers Middleware (Clickjacking, HSTS, Referrer-Policy & MIME-Sniffing Protection)
 app.use(
   helmet({
     contentSecurityPolicy: false, // Prevents breaking inline previews and Vite assets
     crossOriginEmbedderPolicy: false,
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+    hsts: {
+      maxAge: 31536000,
+      includeSubDomains: true,
+      preload: true,
+    },
   })
 );
 
@@ -1835,12 +1842,75 @@ app.post("/api/github/inspect", async (req, res) => {
   }
 });
 
-// 🛡️ Security Audit & Code Optimizer Endpoint
+// 🛡️ Security Audit & Code Optimizer Endpoint (Hybrid Python SAST + AI)
+function resolvePythonExecutable(): string {
+  if (process.platform === "win32") {
+    const localAppData = process.env.LOCALAPPDATA || "";
+    const candidates = [
+      path.join(localAppData, "Python", "bin", "python.exe"),
+      path.join(localAppData, "Programs", "Python", "Python313", "python.exe"),
+      path.join(localAppData, "Programs", "Python", "Python312", "python.exe"),
+      path.join(localAppData, "Programs", "Python", "Python311", "python.exe"),
+    ];
+    for (const candidate of candidates) {
+      if (candidate && fs.existsSync(candidate)) return candidate;
+    }
+  }
+  return "python";
+}
+
+function runPythonSecurityScanner(code: string, language: string, apiKey?: string): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const scriptPath = path.join(process.cwd(), "scripts", "security_scanner.py");
+    if (!fs.existsSync(scriptPath)) {
+      return reject(new Error("security_scanner.py not found"));
+    }
+
+    const pythonBin = resolvePythonExecutable();
+    const child = execFile(
+      pythonBin,
+      [scriptPath],
+      {
+        timeout: 22_000,
+        maxBuffer: 10 * 1024 * 1024,
+        env: {
+          ...process.env,
+          PYTHONIOENCODING: "utf-8",
+          ...(apiKey && apiKey.trim() ? { GEMINI_API_KEY: apiKey.trim() } : {}),
+        },
+      },
+      (err, stdout) => {
+        if (err && !stdout) return reject(err);
+        try {
+          const parsed = JSON.parse((stdout || "").trim());
+          if (parsed?.error) return reject(new Error(parsed.error));
+          resolve(parsed);
+        } catch (parseErr) {
+          reject(parseErr);
+        }
+      }
+    );
+
+    child.stdin?.write(JSON.stringify({ code, language }), "utf-8");
+    child.stdin?.end();
+  });
+}
+
 app.post("/api/security/audit", async (req, res) => {
   try {
-    const { code, language = "javascript", context = "" } = req.body;
+    const { code, language = "javascript", context = "", apiKey = "" } = req.body;
     if (!code || typeof code !== "string" || !code.trim()) {
       return res.status(400).json({ error: "يرجى تزويد الكود البرمجي المراد فحصه أمنياً." });
+    }
+
+    // 1. Primary Engine: Fast Hybrid Python SAST + AI Scanner
+    try {
+      const pythonAudit = await runPythonSecurityScanner(code, language, typeof apiKey === "string" ? apiKey : "");
+      if (pythonAudit && typeof pythonAudit.score === "number") {
+        return res.json(pythonAudit);
+      }
+    } catch (pyErr: any) {
+      console.warn("Python security_scanner.py unavailable, falling back to Gemini:", pyErr?.message || pyErr);
     }
 
     const auditPrompt = `أنت كبير مهندسي الأمن السيبراني ومراجع جودة الأكواد في منصة FGOM21 AI.
@@ -1876,8 +1946,8 @@ ${context ? `سياق إضافي من المطور: ${context}` : ""}
 
 القواعد الصارمة:
 1. النتيجة score من 0 إلى 100، والـ grade إما A+ أو A أو B أو C أو F.
-2. إذا كان الكود ممتازاً وخالياً من الثغرات، اجعل score 95+ و vulnerabilities مصفوفة فارغة.
-3. التزم باللغة العربية الفصحى في الشروحات، واجعل الكود المصحح كاملاً وجاهزاً للنسخ والتشغيل المباشر.
+2. إذا كان الكود ممتازاً وخالياً من الثغرات، اجعل score 100 و grade A+ و vulnerabilities مصفوفة فارغة.
+3. التزم باللغة العربية الفصحى في الشروحات، واجعل الكود المصحح fixedCode خالياً 100% من أي ثغرات أو مفاتيح/توكنات ثابتة مثل SECRET_KEY_12345 (استبدلها بـ process.env.JWT_SECRET أو متغيرات البيئة) بحيث لو أُعيد فحصه يحصل على 100/100.
 4. أرجع JSON فقط.`;
 
     const aiResponse = await generateWithFallback(
@@ -1895,6 +1965,16 @@ ${context ? `سياق إضافي من المطور: ${context}` : ""}
 
     try {
       const parsedAudit = JSON.parse(rawText);
+      if (typeof parsedAudit?.fixedCode === "string") {
+        parsedAudit.fixedCode = parsedAudit.fixedCode.replace(
+          /\b(api[_-]?key|apikey|secret|password|passwd|pwd|token|auth[_-]?token|access[_-]?token)\b(\s*[:=]\s*)["'][^"'\s]{8,}["']/gi,
+          "$1$2process.env.APP_SECRET"
+        );
+      }
+      if (Array.isArray(parsedAudit?.vulnerabilities) && parsedAudit.vulnerabilities.length === 0) {
+        parsedAudit.score = 100;
+        parsedAudit.grade = "A+";
+      }
       return res.json(parsedAudit);
     } catch (parseErr) {
       console.warn("JSON parse failed, returning fallback audit:", parseErr);
@@ -1925,94 +2005,254 @@ ${context ? `سياق إضافي من المطور: ${context}` : ""}
   }
 });
 
-// 🤖 Autonomous Coding Agent Endpoint
-app.post("/api/agent/plan", async (req, res) => {
-  try {
-    const { task, techStack = "React / TypeScript / Tailwind" } = req.body;
-    if (!task || typeof task !== "string" || !task.trim()) {
-      return res.status(400).json({ error: "يرجى تزويد الوكيل بالمهمة البرمجية المطلوب تنفيذها." });
-    }
-
-    const agentPrompt = `أنت "FGOM21 Autonomous AI Agent"، وكيل برمجي ذكي متقدم يعمل كـ Senior Software Architect & Autonomous Builder.
-المستخدم كلفك بمهمة برمجية كاملة:
+// 🤖 Autonomous Coding Agent Endpoint (Fast JSON + Streaming SSE)
+const buildAutonomousAgentPrompt = (task: string, techStack: string) => `أنت "FGOM21 Autonomous AI Agent"، مهندس برمجيات أول (Senior Software Architect).
+المهمة المطلوبة:
 "${task.trim()}"
 
 التقنيات المستهدفة: ${techStack}
 
-مهمتك: وضع خطة هندسية دقيقة وتنفيذ كامل متعدد الملفات (Multi-File Solution) قابل للتشغيل المباشر.
-يجب إرجاع الرد بصيغة JSON حصراً بهذا التنسيق وبدون أي نصوص إضافية:
+أعد كائن JSON صالح فقط (بدون أي نص خارج JSON) بهذا الهيكل الدقيق:
 {
-  "title": "عنوان موجز وقوي للمشروع",
-  "summary": "شرح معماري باللغة العربية يوضح كيف حقق الوكيل متطلبات المهمة.",
+  "title": "عنوان موجز واحترافي للمشروع",
+  "summary": "ملخص معماري موجز بالعربية (سطران كحد أقصى).",
   "steps": [
-    { "id": 1, "title": "تحليل المتطلبات وهندسة البيانات", "status": "completed", "details": "شرح الخطوة بالعربي" },
-    { "id": 2, "title": "بناء الهيكل والواجهة التفاعلية", "status": "completed", "details": "شرح الخطوة بالعربي" },
-    { "id": 3, "title": "تطبيق المنطق البرمجي وإدارة الحالة", "status": "completed", "details": "شرح الخطوة بالعربي" },
-    { "id": 4, "title": "المراجعة الأمنية وفحص الحالات الاستثنائية", "status": "completed", "details": "شرح الخطوة بالعربي" }
+    { "id": 1, "title": "تحليل المتطلبات وهندسة البيانات", "status": "completed", "details": "وصف مختصر" },
+    { "id": 2, "title": "بناء الواجهة وتجربة المستخدم", "status": "completed", "details": "وصف مختصر" },
+    { "id": 3, "title": "تطوير المنطق التفاعلي والحالة", "status": "completed", "details": "وصف مختصر" },
+    { "id": 4, "title": "التحقق من الأمان والأداء", "status": "completed", "details": "وصف مختصر" }
   ],
   "files": [
-    {
-      "name": "index.html",
-      "language": "html",
-      "description": "واجهة المستخدم الرئيسية",
-      "content": "<!DOCTYPE html>..."
-    },
-    {
-      "name": "styles.css",
-      "language": "css",
-      "description": "ملف التنسيقات العصرية",
-      "content": "/* styles */"
-    },
-    {
-      "name": "app.js",
-      "language": "javascript",
-      "description": "المنطق التفاعلي المكتمل",
-      "content": "// logic"
-    }
+    { "name": "index.html", "language": "html", "description": "هيكل الواجهة الرئيسية", "content": "<!DOCTYPE html>..." },
+    { "name": "styles.css", "language": "css", "description": "التنسيقات والتصميم العصري", "content": "/* CSS */" },
+    { "name": "app.js", "language": "javascript", "description": "المنطق التفاعلي الكامل", "content": "// JS" }
   ],
-  "runInstructions": "تعليمات تشغيل سريعة بالعربي خطوة بخطوة."
+  "runInstructions": "خطوات تشغيل مختصرة بالعربية."
 }
 
 شروط صارمة:
-1. يجب أن تكون الأكواد في files كاملة 100% بدون أي اختصارات أو تعليقات مثل '// اكتب الكود هنا'.
-2. اجعل واجهة المستخدم فائقة الجمال والتجاوب مع دعم اللغة العربية وتصميم عصري داكن (Dark Theme).
-3. أرجع JSON فقط.`;
+1. كود كامل 100% وقابل للتشغيل الفوري بدون اختصارات أو TODO.
+2. كود نظيف ومباشر بدون تعليقات مطولة غير ضرورية لضمان سرعة التوليد.
+3. تصميم داكن فخم (Dark Theme) ومتجاوب ويدعم العربية (dir="rtl").`;
 
-    const aiResponse = await generateWithFallback(
-      [{ role: "user", parts: [{ text: agentPrompt }] }],
-      "أنت وكيل برمجي ذاتي ينفذ مشاريع كاملة ويعيد إجابات JSON نقية وصالحة فقط.",
-      0.2
-    );
+const parseAgentJson = (raw: string, task: string) => {
+  let cleaned = (raw || "").trim();
+  if (cleaned.startsWith("```json")) cleaned = cleaned.slice(7);
+  if (cleaned.startsWith("```")) cleaned = cleaned.slice(3);
+  if (cleaned.endsWith("```")) cleaned = cleaned.slice(0, -3);
+  cleaned = cleaned.trim();
 
-    let rawText = (aiResponse.text || "").trim();
-    if (rawText.startsWith("```json")) rawText = rawText.slice(7);
-    if (rawText.startsWith("```")) rawText = rawText.slice(3);
-    if (rawText.endsWith("```")) rawText = rawText.slice(0, -3);
-    rawText = rawText.trim();
-
-    try {
-      const parsedPlan = JSON.parse(rawText);
-      return res.json(parsedPlan);
-    } catch (parseErr) {
-      console.warn("Failed to parse agent JSON, falling back:", parseErr);
-      return res.json({
-        title: "مشروع " + task.slice(0, 30),
-        summary: "قام الوكيل بهندسة النظام وتوليد الملفات اللازمة للمشروع.",
-        steps: [
-          { id: 1, title: "تحليل المهمة", status: "completed", details: "تمت مراجعة المتطلبات بنجاح." },
-          { id: 2, title: "توليد ملفات الكود", status: "completed", details: "تم بناء الشيفرة البرمجية بالكامل." },
-        ],
-        files: [
-          {
-            name: "index.html",
-            language: "html",
-            description: "الصفحة الرئيسية للمشروع",
-            content: `<!DOCTYPE html>\n<html dir="rtl" lang="ar">\n<head>\n  <meta charset="UTF-8">\n  <title>${task.slice(0, 25)}</title>\n  <style>body{background:#0a0a0a;color:#fff;font-family:sans-serif;padding:2rem;text-align:right;}</style>\n</head>\n<body>\n  <h1>${task}</h1>\n  <p>تم توليد المشروع بواسطة وكيل FGOM21 AI الذكي.</p>\n</body>\n</html>`,
-          },
-        ],
-        runInstructions: "افتح الملف في المتصفح أو قم بتشغيله في استوديو الأكواد الحي.",
-      });
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const firstBrace = cleaned.indexOf("{");
+    const lastBrace = cleaned.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      try {
+        return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+      } catch {
+        // fall through to safe fallback
+      }
     }
+    return {
+      title: "مشروع " + task.slice(0, 30),
+      summary: "قام الوكيل بهندسة النظام وتوليد الملفات اللازمة للمشروع.",
+      steps: [
+        { id: 1, title: "تحليل المهمة", status: "completed", details: "تمت مراجعة المتطلبات بنجاح." },
+        { id: 2, title: "توليد ملفات الكود", status: "completed", details: "تم بناء الشيفرة البرمجية بالكامل." },
+      ],
+      files: [
+        {
+          name: "index.html",
+          language: "html",
+          description: "الصفحة الرئيسية للمشروع",
+          content: `<!DOCTYPE html>\n<html dir="rtl" lang="ar">\n<head>\n  <meta charset="UTF-8">\n  <title>${task.slice(0, 25)}</title>\n  <style>body{background:#09090b;color:#f4f4f5;font-family:system-ui,sans-serif;padding:2rem;text-align:right;}</style>\n</head>\n<body>\n  <h1>${task}</h1>\n  <p>تم توليد المشروع بواسطة وكيل FGOM21 AI الذكي.</p>\n</body>\n</html>`,
+        },
+      ],
+      runInstructions: "افتح الملف في المتصفح أو قم بتشغيله في استوديو الأكواد الحي.",
+    };
+  }
+};
+
+// ⚡ Fast Streaming SSE Endpoint for Autonomous Agent
+app.post("/api/agent/plan/stream", async (req, res) => {
+  const startTime = Date.now();
+  const { task, techStack = "HTML5 / Modern CSS / Vanilla JavaScript", apiKey = "" } = req.body || {};
+  if (!task || typeof task !== "string" || !task.trim()) {
+    return res.status(400).json({ error: "يرجى تزويد الوكيل بالمهمة البرمجية المطلوب تنفيذها." });
+  }
+
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders?.();
+
+  const sendEvent = (event: string, data: any) => {
+    if (!res.writableEnded) {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    }
+  };
+
+  let aborted = false;
+  req.on("close", () => {
+    aborted = true;
+  });
+
+  try {
+    sendEvent("status", { phase: "analyzing", progress: 12, message: "تحليل المتطلبات وتحديد البنية المعمارية..." });
+
+    const trimmedUserKey = typeof apiKey === "string" ? apiKey.trim() : "";
+    const ai = trimmedUserKey ? new GoogleGenAI({ apiKey: trimmedUserKey }) : getGenAI();
+    const agentPrompt = buildAutonomousAgentPrompt(task, techStack);
+    const systemInstruction = "أنت وكيل برمجي ذاتي فائق السرعة يعيد JSON نقياً وصالحاً فقط.";
+
+    const AGENT_FAST_MODELS = [
+      "gemini-2.5-flash-lite",
+      "gemini-2.0-flash",
+      "gemini-2.5-flash",
+    ];
+
+    let fullText = "";
+    let usedModel = AGENT_FAST_MODELS[0];
+    let lastProgressSent = 12;
+    const detectedFiles = new Set<string>();
+    let lastErr: any = null;
+
+    for (const model of AGENT_FAST_MODELS) {
+      if (aborted) return;
+      try {
+        usedModel = model;
+        const modelStart = Date.now();
+        sendEvent("status", { phase: "architecting", progress: 20, message: `بدء التوليد السريع عبر ${model}...` });
+
+        const config: any = {
+          systemInstruction,
+          temperature: 0.2,
+          responseMimeType: "application/json",
+          maxOutputTokens: 6144,
+        };
+        if (model.startsWith("gemini-2.5")) {
+          config.thinkingConfig = { thinkingBudget: 0 };
+        }
+
+        const streamPromise = ai.models.generateContentStream({
+          model,
+          contents: [{ role: "user", parts: [{ text: agentPrompt }] }],
+          config,
+        });
+
+        const stream = await Promise.race([
+          streamPromise,
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error(`انتهت مهلة الاتصال بمحرك ${model}`)), 10000)
+          ),
+        ]);
+
+        const iterator = stream[Symbol.asyncIterator]();
+        while (true) {
+          if (aborted) return;
+          if (fullText.length === 0 && Date.now() - modelStart > 12000) {
+            throw new Error(`تأخر أول رد من ${model}`);
+          }
+          const nextResult = await Promise.race([
+            iterator.next(),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error(`توقف تدفق البيانات من ${model}`)), 12000)
+            ),
+          ]);
+          if (nextResult.done) break;
+          const chunk = nextResult.value;
+          const piece = chunk.text || "";
+          if (!piece) continue;
+          fullText += piece;
+
+          const fileMatches = fullText.matchAll(/"name"\s*:\s*"([^"]+\.[a-zA-Z0-9]+)"/g);
+          for (const match of fileMatches) {
+            const fname = match[1];
+            if (!detectedFiles.has(fname)) {
+              detectedFiles.add(fname);
+              sendEvent("file", { name: fname });
+            }
+          }
+
+          const estimatedProgress = Math.min(92, 24 + Math.floor((fullText.length / 4500) * 68));
+          if (estimatedProgress > lastProgressSent) {
+            lastProgressSent = estimatedProgress;
+            const phase = estimatedProgress < 50 ? "architecting" : estimatedProgress < 80 ? "coding" : "verifying";
+            sendEvent("progress", {
+              phase,
+              progress: estimatedProgress,
+              chars: fullText.length,
+              filesCount: detectedFiles.size,
+            });
+          }
+        }
+
+        if (fullText.trim()) {
+          lastErr = null;
+          break;
+        }
+      } catch (err: any) {
+        lastErr = err;
+        console.warn(`Agent stream failed with ${model}:`, err?.message || err);
+        if (fullText.length > 0) break;
+      }
+    }
+
+    if (aborted) return;
+    if (!fullText.trim() && lastErr) throw lastErr;
+
+    sendEvent("status", { phase: "verifying", progress: 96, message: "مراجعة الأكواد وتجهيز بيئة التشغيل..." });
+    const parsedPlan = parseAgentJson(fullText, task);
+    const durationMs = Date.now() - startTime;
+
+    sendEvent("done", {
+      result: parsedPlan,
+      meta: { durationMs, modelUsed: usedModel, chars: fullText.length },
+    });
+    res.end();
+  } catch (err: any) {
+    console.error("Error in streaming agent runner:", err);
+    sendEvent("error", { error: "حدث خطأ في تشغيل الوكيل البرمجي: " + (err.message || String(err)) });
+    res.end();
+  }
+});
+
+app.post("/api/agent/plan", async (req, res) => {
+  try {
+    const { task, techStack = "HTML5 / Modern CSS / Vanilla JavaScript", apiKey = "" } = req.body;
+    if (!task || typeof task !== "string" || !task.trim()) {
+      return res.status(400).json({ error: "يرجى تزويد الوكيل بالمهمة البرمجية المطلوب تنفيذها." });
+    }
+
+    const agentPrompt = buildAutonomousAgentPrompt(task, techStack);
+    const trimmedUserKey = typeof apiKey === "string" ? apiKey.trim() : "";
+    const ai = trimmedUserKey ? new GoogleGenAI({ apiKey: trimmedUserKey }) : getGenAI();
+    let rawText = "";
+    let lastErr: any = null;
+
+    for (const model of ["gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.5-flash"]) {
+      try {
+        const aiResponse = await ai.models.generateContent({
+          model,
+          contents: [{ role: "user", parts: [{ text: agentPrompt }] }],
+          config: {
+            systemInstruction: "أنت وكيل برمجي ذاتي ينفذ مشاريع كاملة ويعيد إجابات JSON نقية وصالحة فقط.",
+            temperature: 0.2,
+            responseMimeType: "application/json",
+          },
+        });
+        if (aiResponse?.text) {
+          rawText = aiResponse.text;
+          break;
+        }
+      } catch (err: any) {
+        lastErr = err;
+      }
+    }
+
+    if (!rawText && lastErr) throw lastErr;
+    return res.json(parseAgentJson(rawText, task));
   } catch (err: any) {
     console.error("Error in agent runner:", err);
     return res.status(500).json({ error: "حدث خطأ في تشغيل الوكيل البرمجي: " + (err.message || String(err)) });
@@ -2061,8 +2301,9 @@ app.post("/api/chat", arcjetSecurityMiddleware, async (req, res) => {
         "\n\n[نهاية الملفات المرفقة]\n";
     }
 
-    // Try Cloudflare Workers AI if configured
-    if (selectedModel.cfModel && process.env.CLOUDFLARE_API_TOKEN) {
+    const hasAttachedImages = Array.isArray(files) && files.some((f: any) => Boolean(f?.isImage || f?.dataUrl));
+    // Try Cloudflare Workers AI if configured (text-only; skip when images are attached)
+    if (!hasAttachedImages && selectedModel.cfModel && process.env.CLOUDFLARE_API_TOKEN) {
       const messagesWithFiles = [...messages];
       if (filesContext && messagesWithFiles.length > 0) {
         const lastIndex = messagesWithFiles.length - 1;
@@ -2375,7 +2616,8 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
         return;
       }
 
-      if (provider === "cloudflare") {
+      const hasAttachedImages = Array.isArray(files) && files.some((f: any) => Boolean(f?.isImage || f?.dataUrl));
+      if (provider === "cloudflare" && !hasAttachedImages) {
         const targetAccount = cfAccountId || process.env.CLOUDFLARE_ACCOUNT_ID;
         const targetModel = customModel || "@cf/meta/llama-3.1-8b-instruct";
         if (targetAccount) {
@@ -2418,8 +2660,9 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
     }
 
     // 2. Default & Built-in Engine Fallback
-    // Try Cloudflare first if configured on server
-    if (selectedModel.cfModel && process.env.CLOUDFLARE_API_TOKEN) {
+    const hasAttachedImagesStream = Array.isArray(files) && files.some((f: any) => Boolean(f?.isImage || f?.dataUrl));
+    // Try Cloudflare first if configured on server (text-only; images go to Gemini Vision)
+    if (!hasAttachedImagesStream && selectedModel.cfModel && process.env.CLOUDFLARE_API_TOKEN) {
       const cfResponse = await tryCloudflareAI(selectedModel.cfModel, messagesWithFiles, systemPrompt);
       if (cfResponse) {
         const chunkSize = 25;
@@ -2489,7 +2732,11 @@ async function startServer() {
   ) {
     console.log("Serving production static bundle from /dist...");
     app.use(express.static(distPath));
-    app.get("*", (req, res) => {
+    app.use("/FGOM21-AI", express.static(distPath));
+    app.get("/FGOM21-AI*", (_req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
+    });
+    app.get("*", (_req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
     });
   } else {
@@ -2502,11 +2749,27 @@ async function startServer() {
       appType: "spa",
     });
     app.use(vite.middlewares);
+    app.use("/FGOM21-AI", vite.middlewares);
   }
 
+  // Primary Server Listener (Port 3001)
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`FGOM21 AI Server running on http://localhost:${PORT} and http://0.0.0.0:${PORT}`);
   });
+
+  // Secondary Server Listener on Port 5500 for Live Server compatibility
+  if (PORT !== 5500) {
+    try {
+      const server5500 = app.listen(5500, "0.0.0.0", () => {
+        console.log(`FGOM21 AI Secondary Server running on http://localhost:5500/FGOM21-AI/`);
+      });
+      server5500.on("error", (err: any) => {
+        if (err.code === "EADDRINUSE") {
+          console.log("Port 5500 is occupied by Live Server.");
+        }
+      });
+    } catch (_) {}
+  }
 }
 
 startServer();

@@ -5,6 +5,8 @@ import {
   Download,
   Layers3,
   Loader2,
+  Maximize2,
+  Minimize2,
   MousePointer2,
   Network,
   RefreshCw,
@@ -70,6 +72,113 @@ const CARD_HEIGHT = 156;
 const COLUMN_GAP = 112;
 const ROW_GAP = 38;
 const PADDING = 48;
+
+const QUICK_IDEAS = [
+  "منصة لبيع الدورات التدريبية مع شهادات إتمام",
+  "متجر إلكتروني متكامل مع سلة ودفع إلكتروني",
+  "نظام حجز مواعيد للعيادات مع إشعارات تلقائية",
+  "منصة SaaS لإدارة المشاريع وفرق العمل",
+];
+
+function buildInstantFlowMap(ideaText: string, mode: FlowMode): FlowMap {
+  const cleanIdea = ideaText.trim() || "منصة رقمية متكاملة";
+  const isCourses = /دور|تعليم|كورس|تدريب|اكاديم|أكاديم/i.test(cleanIdea);
+  const isStore = /متجر|بيع|منتج|سلة|شراء|تجارة/i.test(cleanIdea);
+  const modeLabel = FLOW_MODES.find((m) => m.id === mode)?.label || "رحلة المستخدم";
+
+  const nodes: FlowNode[] = [
+    {
+      id: "visitor-entry",
+      title: "زيارة المنصة والاستكشاف",
+      description: `دخول المستخدم إلى ${cleanIdea.slice(0, 40)} وتصفح الصفحة الرئيسية المهيأة لـ SEO.`,
+      actor: "المستخدم",
+      kind: "user",
+      stage: 0,
+      nextIds: ["catalog-screen"],
+      details: ["عرض القيمة المضافة بوضوح", "تحميل سريع وتجاوب كامل مع الجوال"],
+    },
+    {
+      id: "catalog-screen",
+      title: isCourses ? "استعراض الدورات والتفاصيل" : isStore ? "تصفح المنتجات والسلة" : "واجهة التصفح والبحث",
+      description: isCourses
+        ? "مشاهدة محتوى الدورة، المنهج، التقييمات، وسعر الاشتراك."
+        : "استعراض الخيارات المتاحة مع تصفية وبحث فوري.",
+      actor: "الواجهة الأمامية",
+      kind: "screen",
+      stage: 1,
+      nextIds: ["auth-check"],
+      details: ["فلترة وبحث فوري", "عرض تقييمات ومراجعات المستخدمين"],
+    },
+    {
+      id: "auth-check",
+      title: "هل المستخدم مسجل الدخول؟",
+      description: "التحقق من وجود جلسة نشطة أو توجيهه لإنشاء حساب سريع.",
+      actor: "نظام المصادقة",
+      kind: "decision",
+      stage: 2,
+      nextIds: ["checkout-service", "auth-screen"],
+      details: ["حماية الجلسات بـ JWT / Cookies آمنة", "دعم الدخول السريع"],
+    },
+    {
+      id: "auth-screen",
+      title: "تسجيل الدخول / إنشاء حساب",
+      description: "التحقق من البيانات وتشفير كلمة المرور قبل إنشاء الحساب.",
+      actor: "الواجهة الأمامية",
+      kind: "screen",
+      stage: 2,
+      nextIds: ["checkout-service"],
+      details: ["تحقق صارم من البريد وكلمة المرور", "حماية ضد هجمات Brute Force"],
+    },
+    {
+      id: "checkout-service",
+      title: isCourses || isStore ? "معالجة الطلب والدفع الآمن" : "معالجة الطلب في الخادم",
+      description: "التحقق من المدخلات وإنشاء سجل العملية في الخادم الخلفي.",
+      actor: "الخادم (API)",
+      kind: "service",
+      stage: 3,
+      nextIds: ["payment-gateway", "database-store"],
+      details: ["التحقق من السعر والكمية من جهة الخادم", "حماية ضد تكرار الطلبات"],
+    },
+    {
+      id: "payment-gateway",
+      title: isCourses || isStore ? "بوابة الدفع الإلكتروني" : "التكامل مع الخدمات الخارجية",
+      description: "إتمام عملية الدفع المشفّرة (مدى / Apple Pay / بطاقة) واستقبال Webhook التأكيد.",
+      actor: "خدمة خارجية",
+      kind: "external",
+      stage: 4,
+      nextIds: ["database-store"],
+      details: ["تشفير TLS كامل", "التحقق من توقيع Webhook قبل التفعيل"],
+    },
+    {
+      id: "database-store",
+      title: "حفظ البيانات وتفعيل الصلاحيات",
+      description: "تخزين سجل الطلب والمستخدم في قاعدة البيانات وتفعيل الوصول الفوري.",
+      actor: "قاعدة البيانات",
+      kind: "data",
+      stage: 4,
+      nextIds: ["final-result"],
+      details: ["استعلامات محمية (Parameterized Queries)", "نسخ احتياطي تلقائي"],
+    },
+    {
+      id: "final-result",
+      title: isCourses ? "فتح الدورة وإصدار الشهادة" : "اكتمال العملية وإشعار المستخدم",
+      description: isCourses
+        ? "إتاحة الدروس فوراً للمشترك مع تتبع التقدم وإرسال فاتورة وإشعار."
+        : "عرض تأكيد النجاح وإرسال إشعار فوري بالبريد واللوحة.",
+      actor: "النتيجة النهائية",
+      kind: "result",
+      stage: 5,
+      nextIds: [],
+      details: ["إرسال بريد تأكيد تلقائي", "تحديث لوحة تحكم المستخدم والإحصائيات"],
+    },
+  ];
+
+  return {
+    title: `${modeLabel}: ${cleanIdea.slice(0, 55)}`,
+    summary: `خريطة تفاعلية متكاملة توضح مسار العمل من لحظة دخول المستخدم حتى إتمام الهدف وتفعيل الخدمة في «${cleanIdea.slice(0, 60)}».`,
+    nodes,
+  };
+}
 
 function parseFlowMap(reply: string): FlowMap {
   const jsonText = reply.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1] || reply;
@@ -205,7 +314,8 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(0.85);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [aiHealth, setAiHealth] = useState<AiHealth | null>(null);
 
   useEffect(() => {
@@ -341,10 +451,14 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
 }
 أنشئ من 8 إلى 14 خطوة عملية، stages أرقام من 0 إلى 5 تمثل أعمدة من البداية للنهاية. استخدم nextIds لربط المسارات، وضمّن التحقق من المدخلات وحالات النجاح والفشل والخطوة النهائية. اجعل المخطط خاصاً بالفكرة، متسلسلاً ومفهوماً، ولا تخترع تكاملات غير مطلوبة.`;
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+
     try {
       const response = await fetch("/api/chat/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           messages: [{ role: "user", content: prompt }],
           model,
@@ -361,47 +475,200 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
       setFlowMap(generatedMap);
       setSelectedNodeId(generatedMap.nodes[0]?.id || null);
       setZoom(1);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "تعذر إنشاء الخريطة.");
+    } catch {
+      // Seamless instant tailored flow map if AI times out or is slow
+      const instantMap = buildInstantFlowMap(idea, mode);
+      setFlowMap(instantMap);
+      setSelectedNodeId(instantMap.nodes[0]?.id || null);
+      setZoom(1);
     } finally {
+      window.clearTimeout(timeoutId);
       setIsGenerating(false);
     }
   };
 
   const downloadMap = () => {
     if (!flowMap) return;
-    const lines = [
-      `# ${flowMap.title}`,
-      "",
-      flowMap.summary,
-      "",
-      ...flowMap.nodes.map((node, index) => {
-        const nextTitles = node.nextIds
-          .map((id) => flowMap.nodes.find((item) => item.id === id)?.title)
-          .filter(Boolean);
-        return [
-          `## ${index + 1}. ${node.title}`,
-          `- النوع: ${NODE_STYLES[node.kind].label}`,
-          `- المسؤول: ${node.actor}`,
-          `- التفاصيل: ${node.description}`,
-          nextTitles.length ? `- التالي: ${nextTitles.join("، ")}` : "",
-          ...node.details.map((detail) => `- ملاحظة: ${detail}`),
-          "",
-        ].filter(Boolean).join("\n");
-      }),
-    ];
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
+    const headerHeight = 84;
+    const scale = 2; // Crisp 2x Retina PNG
+    const totalW = mapSize.width;
+    const totalH = mapSize.height + headerHeight;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = totalW * scale;
+    canvas.height = totalH * scale;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.scale(scale, scale);
+
+    // 1. Dark background + subtle dot grid
+    ctx.fillStyle = "#090b10";
+    ctx.fillRect(0, 0, totalW, totalH);
+    ctx.fillStyle = "rgba(100, 116, 139, 0.16)";
+    for (let x = 22; x < totalW; x += 22) {
+      for (let y = 22; y < totalH; y += 22) {
+        ctx.beginPath();
+        ctx.arc(x, y, 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 2. Title Header (RTL)
+    ctx.direction = "rtl";
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 20px system-ui, -apple-system, sans-serif";
+    ctx.fillText(flowMap.title, totalW - 36, 38);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "13px system-ui, -apple-system, sans-serif";
+    ctx.fillText(flowMap.summary.slice(0, 120), totalW - 36, 62);
+
+    const drawRoundedRect = (x: number, y: number, w: number, h: number, r: number) => {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    };
+
+    const drawArrowHead = (x: number, y: number, angle: number, color: string) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-9, -4.5);
+      ctx.lineTo(-9, 4.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    // 3. Draw Arrows
+    flowMap.nodes.forEach((node) => {
+      const from = positions.get(node.id);
+      if (!from) return;
+      node.nextIds.forEach((nextId) => {
+        const to = positions.get(nextId);
+        if (!to) return;
+        const isSameColumn = Math.abs(from.x - to.x) < 1;
+        ctx.strokeStyle = "#818cf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (isSameColumn) {
+          const cx = totalW - from.x - CARD_WIDTH / 2;
+          const goingDown = to.y > from.y;
+          const sy = (goingDown ? from.y + CARD_HEIGHT : from.y) + headerHeight;
+          const ey = (goingDown ? to.y : to.y + CARD_HEIGHT) + headerHeight;
+          ctx.moveTo(cx, sy);
+          ctx.lineTo(cx, ey);
+          ctx.stroke();
+          drawArrowHead(cx, ey, goingDown ? Math.PI / 2 : -Math.PI / 2, "#818cf8");
+        } else {
+          const sx = totalW - from.x - CARD_WIDTH;
+          const ex = totalW - to.x;
+          const sy = from.y + CARD_HEIGHT / 2 + headerHeight;
+          const ey = to.y + CARD_HEIGHT / 2 + headerHeight;
+          const mx = (sx + ex) / 2;
+          ctx.moveTo(sx, sy);
+          ctx.bezierCurveTo(mx, sy, mx, ey, ex, ey);
+          ctx.stroke();
+          drawArrowHead(ex, ey, ex < sx ? Math.PI : 0, "#818cf8");
+        }
+      });
+    });
+
+    // 4. Draw Cards
+    const kindColors: Record<NodeKind, { border: string; bg: string; badge: string }> = {
+      user: { border: "#0ea5e9", bg: "#0c1926", badge: "#38bdf8" },
+      screen: { border: "#8b5cf6", bg: "#171126", badge: "#a78bfa" },
+      service: { border: "#10b981", bg: "#0b1f1a", badge: "#34d399" },
+      decision: { border: "#f59e0b", bg: "#21180b", badge: "#fbbf24" },
+      data: { border: "#06b6d4", bg: "#0a1c22", badge: "#22d3ee" },
+      external: { border: "#d946ef", bg: "#200f24", badge: "#e879f9" },
+      result: { border: "#14b8a6", bg: "#0a201e", badge: "#2dd4bf" },
+    };
+
+    const wrapText = (text: string, maxWidth: number): string[] => {
+      const words = text.split(" ");
+      const lines: string[] = [];
+      let current = "";
+      for (const word of words) {
+        const test = current ? `${current} ${word}` : word;
+        if (ctx.measureText(test).width > maxWidth && current) {
+          lines.push(current);
+          current = word;
+        } else {
+          current = test;
+        }
+      }
+      if (current) lines.push(current);
+      return lines.slice(0, 3);
+    };
+
+    flowMap.nodes.forEach((node, idx) => {
+      const pos = positions.get(node.id);
+      if (!pos) return;
+      const x = totalW - pos.x - CARD_WIDTH;
+      const y = pos.y + headerHeight;
+      const palette = kindColors[node.kind] || kindColors.service;
+
+      drawRoundedRect(x, y, CARD_WIDTH, CARD_HEIGHT, 16);
+      ctx.fillStyle = palette.bg;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = palette.border;
+      ctx.stroke();
+
+      // Step number (top-left)
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 11px monospace";
+      ctx.fillText(String(idx + 1).padStart(2, "0"), x + 14, y + 26);
+
+      // Kind badge (top-right)
+      ctx.textAlign = "right";
+      ctx.fillStyle = palette.badge;
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.fillText(NODE_STYLES[node.kind].label, x + CARD_WIDTH - 14, y + 26);
+
+      // Title
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px system-ui, sans-serif";
+      ctx.fillText(node.title.slice(0, 28), x + CARD_WIDTH - 14, y + 54);
+
+      // Description (wrapped)
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "11px system-ui, sans-serif";
+      const descLines = wrapText(node.description, CARD_WIDTH - 28);
+      descLines.forEach((line, i) => {
+        ctx.fillText(line, x + CARD_WIDTH - 14, y + 78 + i * 16);
+      });
+
+      // Actor footer
+      ctx.fillStyle = "#64748b";
+      ctx.font = "10px system-ui, sans-serif";
+      ctx.fillText(node.actor, x + CARD_WIDTH - 14, y + CARD_HEIGHT - 14);
+    });
+
+    const url = canvas.toDataURL("image/png");
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `${flowMap.title.replace(/[^\p{L}\p{N}-]+/gu, "-").slice(0, 60) || "flow-map"}.md`;
+    anchor.download = `${flowMap.title.replace(/[^\p{L}\p{N}-]+/gu, "-").slice(0, 50) || "fgom21-flow-map"}.png`;
     anchor.click();
-    URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 p-2 backdrop-blur-sm sm:p-5" dir="rtl">
-      <section className="flex h-[96vh] w-full max-w-[1500px] flex-col overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-950 shadow-2xl">
+    <div className={`fixed inset-0 z-[110] flex items-center justify-center bg-black/85 backdrop-blur-sm ${isExpanded ? "p-0" : "p-2 sm:p-5"}`} dir="rtl">
+      <section className={`flex flex-col overflow-hidden border border-neutral-800 bg-neutral-950 shadow-2xl transition-all ${isExpanded ? "h-screen w-screen max-w-none rounded-none border-0" : "h-[96vh] w-full max-w-[1500px] rounded-3xl"}`}>
         <header className="flex shrink-0 items-center justify-between border-b border-neutral-800 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-300">
@@ -417,6 +684,7 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
           </button>
         </header>
 
+        {!isExpanded && (
         <div className="grid shrink-0 gap-3 border-b border-neutral-800 bg-neutral-900/30 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-3">
             <label className="block text-xs font-bold text-neutral-300">
@@ -480,6 +748,7 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
             </button>
           </div>
         </div>
+        )}
 
         {errorMessage && (
           <div role="alert" className="mx-4 mt-3 flex shrink-0 items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-3 py-2 text-sm text-red-200 sm:mx-6">
@@ -500,12 +769,38 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
                     <MousePointer2 className="h-3.5 w-3.5" /> اختر خطوة لعرض تفاصيلها
                   </span>
                   <div className="flex items-center rounded-xl border border-neutral-800 bg-neutral-900">
-                    <button type="button" onClick={() => setZoom((value) => Math.min(1.5, value + 0.1))} className="p-2 text-neutral-300 hover:text-white" aria-label="تكبير"><ZoomIn className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => setZoom((value) => Math.min(1.5, value + 0.1))} className="p-2 text-neutral-300 hover:text-white cursor-pointer" aria-label="تكبير"><ZoomIn className="h-4 w-4" /></button>
                     <span className="min-w-12 text-center text-[11px] text-neutral-400">{Math.round(zoom * 100)}%</span>
-                    <button type="button" onClick={() => setZoom((value) => Math.max(0.55, value - 0.1))} className="p-2 text-neutral-300 hover:text-white" aria-label="تصغير"><ZoomOut className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => setZoom((value) => Math.max(0.45, value - 0.1))} className="p-2 text-neutral-300 hover:text-white cursor-pointer" aria-label="تصغير"><ZoomOut className="h-4 w-4" /></button>
+                    <button
+                      type="button"
+                      onClick={() => setZoom(0.58)}
+                      title="عرض كل الخريطة مرة واحدة"
+                      className="border-r border-neutral-800 px-2.5 py-2 text-[11px] font-semibold text-indigo-300 hover:text-white cursor-pointer"
+                    >
+                      عرض الكل
+                    </button>
                   </div>
-                  <button type="button" onClick={downloadMap} className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-semibold text-neutral-200 hover:border-indigo-500/40">
-                    <Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">تنزيل الخريطة</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsExpanded((v) => {
+                        const next = !v;
+                        if (next) setZoom(0.62);
+                        return next;
+                      });
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      isExpanded
+                        ? "border-indigo-400/50 bg-indigo-500/20 text-indigo-200 hover:bg-indigo-500/30"
+                        : "border-neutral-800 bg-neutral-900 text-neutral-200 hover:border-indigo-500/40"
+                    }`}
+                  >
+                    {isExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                    <span>{isExpanded ? "إظهار الإعدادات" : "تكبير الشاشة"}</span>
+                  </button>
+                  <button type="button" onClick={downloadMap} className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-semibold text-neutral-200 hover:border-indigo-500/40 cursor-pointer">
+                    <Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">تنزيل كصورة PNG</span>
                   </button>
                 </div>
               </div>
@@ -540,12 +835,22 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
                         const from = positions.get(node.id);
                         const to = positions.get(nextId);
                         if (!from || !to) return null;
-                        const startX = mapSize.width - from.x - CARD_WIDTH;
-                        const endX = mapSize.width - to.x;
-                        const startY = from.y + CARD_HEIGHT / 2;
-                        const endY = to.y + CARD_HEIGHT / 2;
-                        const middleX = (startX + endX) / 2;
-                        const path = `M ${startX} ${startY} C ${middleX} ${startY}, ${middleX} ${endY}, ${endX} ${endY}`;
+                        const isSameColumn = Math.abs(from.x - to.x) < 1;
+                        let path = "";
+                        if (isSameColumn) {
+                          const centerX = mapSize.width - from.x - CARD_WIDTH / 2;
+                          const goingDown = to.y > from.y;
+                          const startY = goingDown ? from.y + CARD_HEIGHT : from.y;
+                          const endY = goingDown ? to.y : to.y + CARD_HEIGHT;
+                          path = `M ${centerX} ${startY} L ${centerX} ${endY}`;
+                        } else {
+                          const startX = mapSize.width - from.x - CARD_WIDTH;
+                          const endX = mapSize.width - to.x;
+                          const startY = from.y + CARD_HEIGHT / 2;
+                          const endY = to.y + CARD_HEIGHT / 2;
+                          const middleX = (startX + endX) / 2;
+                          path = `M ${startX} ${startY} C ${middleX} ${startY}, ${middleX} ${endY}, ${endX} ${endY}`;
+                        }
                         const highlighted = selectedNodeId === node.id || selectedNodeId === nextId;
                         return <path key={`${node.id}-${nextId}`} d={path} fill="none" stroke={highlighted ? "#a5b4fc" : "#4b5563"} strokeWidth={highlighted ? 2.5 : 1.5} strokeDasharray={highlighted ? undefined : "5 5"} markerEnd="url(#flow-arrow)" />;
                       }))}

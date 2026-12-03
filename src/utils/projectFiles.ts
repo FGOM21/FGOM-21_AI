@@ -22,7 +22,9 @@ const IGNORED_SEGMENTS = new Set([
 const IGNORED_FILES = new Set([".env", ".env.local", ".npmrc", ".pypirc"]);
 
 export function normalizeProjectPath(path: string, includeBuildArtifacts = false): string | null {
-  const normalized = path.replace(/\\/g, "/").replace(/^\/+/, "");
+  const rawPath = path.replace(/\\/g, "/");
+  if (rawPath.startsWith("/") || /^[a-z]:/i.test(rawPath)) return null;
+  const normalized = rawPath;
   const segments = normalized.split("/");
   if (
     !normalized ||
@@ -41,7 +43,7 @@ export function normalizeProjectPath(path: string, includeBuildArtifacts = false
   return normalized;
 }
 
-function isTextFile(path: string): boolean {
+export function isProjectTextFile(path: string): boolean {
   const baseName = path.split("/").pop()?.toLowerCase() || "";
   const extension = baseName.split(".").pop() || "";
   return TEXT_EXTENSIONS.has(extension) || ["dockerfile", "makefile", "license"].includes(baseName);
@@ -58,9 +60,13 @@ function toBase64(bytes: Uint8Array): string {
 
 export async function readProjectUpload(
   fileList: FileList | File[],
-  options: { includeBuildArtifacts?: boolean } = {}
+  options: { includeBuildArtifacts?: boolean; maxFiles?: number } = {}
 ): Promise<ProjectUploadFile[]> {
   const includeBuildArtifacts = options.includeBuildArtifacts || false;
+  const maxFiles = options.maxFiles ?? MAX_FILES;
+  if (!Number.isInteger(maxFiles) || maxFiles < 1 || maxFiles > MAX_FILES) {
+    throw new Error(`الحد الأعلى ${MAX_FILES} ملفاً للمشروع.`);
+  }
   const files = Array.from(fileList);
   if (files.length === 0) throw new Error("اختر ملفات المشروع أو ملف ZIP.");
   const isZip = files.length === 1 && /\.zip$/i.test(files[0].name);
@@ -71,7 +77,7 @@ export async function readProjectUpload(
     const filePath = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
     return normalizeProjectPath(filePath, includeBuildArtifacts) !== null;
   });
-  if (!isZip && directFiles.length > MAX_FILES) throw new Error(`الحد الأعلى ${MAX_FILES} ملفاً مسموحاً للمشروع.`);
+  if (!isZip && directFiles.length > maxFiles) throw new Error(`الحد الأعلى ${maxFiles} ملفاً مسموحاً للمشروع.`);
   if (directFiles.some((file) => file.size > MAX_TOTAL_SIZE) || directFiles.reduce((total, file) => total + file.size, 0) > MAX_TOTAL_SIZE) {
     throw new Error("حجم الملفات المرفوعة يتجاوز 15 ميغابايت.");
   }
@@ -85,8 +91,8 @@ export async function readProjectUpload(
     const zipEntries = Object.values(upload.files).filter((entry) =>
       !entry.dir && normalizeProjectPath(entry.name, includeBuildArtifacts)
     );
-    if (zipEntries.length > MAX_FILES) {
-      throw new Error(`يحتوي ZIP على ملفات كثيرة؛ الحد الأعلى ${MAX_FILES}.`);
+    if (zipEntries.length > maxFiles) {
+      throw new Error(`يحتوي ZIP على ملفات كثيرة؛ الحد الأعلى ${maxFiles}.`);
     }
     const declaredTotal = zipEntries.reduce((total, entry) => {
       const entryWithSize = entry as typeof entry & { _data?: { uncompressedSize?: number; compressedSize?: number } };
@@ -123,7 +129,7 @@ export async function readProjectUpload(
     }
   }
 
-  if (entries.length > MAX_FILES) throw new Error(`الحد الأعلى ${MAX_FILES} ملفاً للمشروع.`);
+  if (entries.length > maxFiles) throw new Error(`الحد الأعلى ${maxFiles} ملفاً للمشروع.`);
 
   const result: ProjectUploadFile[] = [];
   let totalSize = 0;
@@ -135,8 +141,8 @@ export async function readProjectUpload(
     }
     result.push({
       path: entry.path,
-      content: isTextFile(entry.path) ? new TextDecoder("utf-8", { fatal: false }).decode(bytes) : toBase64(bytes),
-      encoding: isTextFile(entry.path) ? "utf8" : "base64",
+      content: isProjectTextFile(entry.path) ? new TextDecoder("utf-8", { fatal: false }).decode(bytes) : toBase64(bytes),
+      encoding: isProjectTextFile(entry.path) ? "utf8" : "base64",
       size: bytes.byteLength,
     });
   }

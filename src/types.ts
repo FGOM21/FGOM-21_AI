@@ -17,7 +17,7 @@ export interface ChatMessage {
   timestamp: number;
   modelUsed?: string;
   developerMode?: boolean;
-  files?: Array<{ name: string; size: number; language: string }>;
+  files?: Array<{ name: string; size: number; language: string; isImage?: boolean; dataUrl?: string }>;
   isStreaming?: boolean;
   error?: boolean;
 }
