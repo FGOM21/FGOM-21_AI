@@ -545,6 +545,89 @@ function buildSystemPrompt(modelId: string, developerMode: boolean, filesCount: 
   return prompt;
 }
 
+// ⚡ NVIDIA NIM Built-in Engine Fallback
+async function tryNvidiaNimAI(
+  messages: Array<{ role: string; content: string }>,
+  systemPrompt: string
+): Promise<string | null> {
+  const nvidiaKey =
+    process.env.NVIDIA_API_KEY ||
+    (process.env.GEMINI_API_KEY?.startsWith("nvapi-") ? process.env.GEMINI_API_KEY : "") ||
+    (process.env.CLOUDFLARE_API_TOKEN?.startsWith("nvapi-") ? process.env.CLOUDFLARE_API_TOKEN : "");
+
+  if (!nvidiaKey || !nvidiaKey.startsWith("nvapi-")) return null;
+
+  try {
+    const url = "https://integrate.api.nvidia.com/v1/chat/completions";
+    const formattedMessages = [
+      { role: "system", content: systemPrompt },
+      ...messages.map((m) => ({
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: m.content,
+      })),
+    ];
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${nvidiaKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "meta/llama-3.3-70b-instruct",
+        messages: formattedMessages,
+        temperature: 0.2,
+        max_tokens: 4096,
+      }),
+    });
+
+    if (!res.ok) return null;
+    const data = (await res.json()) as any;
+    return data?.choices?.[0]?.message?.content || null;
+  } catch {
+    return null;
+  }
+}
+
+// ⚡ Groq LPU Built-in Engine Fallback
+async function tryGroqAI(
+  messages: Array<{ role: string; content: string }>,
+  systemPrompt: string
+): Promise<string | null> {
+  const groqKey = process.env.GROQ_API_KEY;
+  if (!groqKey || groqKey.length < 15) return null;
+
+  try {
+    const url = "https://api.groq.com/openai/v1/chat/completions";
+    const formattedMessages = [
+      { role: "system", content: systemPrompt },
+      ...messages.map((m) => ({
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: m.content,
+      })),
+    ];
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${groqKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile",
+        messages: formattedMessages,
+        temperature: 0.2,
+      }),
+    });
+
+    if (!res.ok) return null;
+    const data = (await res.json()) as any;
+    return data?.choices?.[0]?.message?.content || null;
+  } catch {
+    return null;
+  }
+}
+
 // Check Cloudflare capability
 async function tryCloudflareAI(
   cfModel: string,
@@ -554,8 +637,8 @@ async function tryCloudflareAI(
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const apiToken = process.env.CLOUDFLARE_API_TOKEN;
 
-  if (!accountId || !apiToken) {
-    return null; // CF not configured, use Gemini
+  if (!accountId || !apiToken || accountId.startsWith("nvapi-") || apiToken.startsWith("nvapi-")) {
+    return null; // CF not configured, fallback
   }
 
   try {
@@ -2828,7 +2911,38 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
 
     // 2. Default & Built-in Engine Fallback
     const hasAttachedImagesStream = Array.isArray(files) && files.some((f: any) => Boolean(f?.isImage || f?.dataUrl));
-    // Try Cloudflare first if configured on server (text-only; images go to Gemini Vision)
+
+    // Try NVIDIA NIM LPU Engine first
+    if (!hasAttachedImagesStream) {
+      const nvidiaResponse = await tryNvidiaNimAI(messagesWithFiles, systemPrompt);
+      if (nvidiaResponse) {
+        const chunkSize = 25;
+        for (let i = 0; i < nvidiaResponse.length; i += chunkSize) {
+          const chunk = nvidiaResponse.slice(i, i + chunkSize);
+          res.write(`data: ${JSON.stringify({ text: chunk, modelUsed: "FGOM21 Neural Engine (NVIDIA NIM Llama 3.3 70B)" })}\n\n`);
+          await new Promise((r) => setTimeout(r, 12));
+        }
+        res.write("data: [DONE]\n\n");
+        res.end();
+        return;
+      }
+
+      // Try Groq LPU Engine
+      const groqResponse = await tryGroqAI(messagesWithFiles, systemPrompt);
+      if (groqResponse) {
+        const chunkSize = 25;
+        for (let i = 0; i < groqResponse.length; i += chunkSize) {
+          const chunk = groqResponse.slice(i, i + chunkSize);
+          res.write(`data: ${JSON.stringify({ text: chunk, modelUsed: "FGOM21 Fast Engine (Groq LPU Llama 3.3 70B)" })}\n\n`);
+          await new Promise((r) => setTimeout(r, 12));
+        }
+        res.write("data: [DONE]\n\n");
+        res.end();
+        return;
+      }
+    }
+
+    // Try Cloudflare Workers AI if configured
     if (!hasAttachedImagesStream && selectedModel.cfModel && process.env.CLOUDFLARE_API_TOKEN) {
       const cfResponse = await tryCloudflareAI(selectedModel.cfModel, messagesWithFiles, systemPrompt);
       if (cfResponse) {
