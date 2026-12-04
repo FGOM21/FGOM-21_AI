@@ -397,7 +397,35 @@ let genAIClient: GoogleGenAI | null = null;
 
 function hasGeminiApiKey(): boolean {
   const key = process.env.GEMINI_API_KEY?.trim();
-  return Boolean(key && key.length >= 20);
+  if (!key || key.length < 20) return false;
+  if (key.startsWith("AQ.") || key.startsWith("MY_") || key.includes("YOUR_KEY")) return false;
+  return true;
+}
+
+function formatUserFriendlyErrorMessage(err: any): string {
+  const msg = typeof err === "string" ? err : err?.message || String(err || "");
+
+  if (
+    msg.includes("API key not valid") ||
+    msg.includes("API_KEY_INVALID") ||
+    msg.includes("UNAUTHENTICATED") ||
+    msg.includes("ACCESS_TOKEN_TYPE_UNSUPPORTED") ||
+    msg.includes("INVALID_ARGUMENT") ||
+    msg.includes("400") ||
+    msg.includes("401")
+  ) {
+    return "⚠️ مفتاح Google Gemini API المستمر أو الذي أدخلته غير صالح أو انتهت صلاحيته.\n\n💡 الحل البسيط لتفعيل الذكاء الفوري:\n1. افتح 'إعدادات الذكاء الاصطناعي' ⚙️ من أسفل القائمة الجانبية.\n2. اختر إما 'المحرك المدمج' المجاني، أو أدخل مفتاحك الخاص مجاناً من Google AI Studio (يبدأ بـ AIzaSy...).\n3. اضغط 'حفظ وتفعيل الإعدادات' لاستئناف الإجابات الفورية مباشرة.";
+  }
+
+  if (isTemporaryError(err)) {
+    return "النموذج يواجه ضغطاً مؤقتاً في الطلبات، تم تحديث مسار المعالجة الاحتياطي. يرجى إعادة المحاولة الآن.";
+  }
+
+  if (msg.includes("quota") || msg.includes("RESOURCE_EXHAUSTED")) {
+    return "⚠️ تم استهلاك حصة المفتاح المحددة. يرجى إضافة مفتاح API آخر أو تغيير المزود من الإعدادات ⚙️.";
+  }
+
+  return "حدث تنبيه أثناء معالجة الرد: " + (msg.length > 200 ? msg.slice(0, 200) + "..." : msg);
 }
 
 function getGenAI(): GoogleGenAI {
@@ -1248,6 +1276,36 @@ app.get("/api/hosting/config", (_req, res) => {
     netlifyConfigured: Boolean(process.env.NETLIFY_ACCESS_TOKEN?.trim()),
     publicUrlConfigured,
   });
+});
+
+// 🗑️ Delete a published site link at any time (local record + Netlify live site if token available)
+app.delete("/api/hosting/sites/:siteId", arcjetSecurityMiddleware, async (req, res) => {
+  try {
+    const siteId = String(req.params.siteId || "").trim();
+    if (!siteId || /[^a-zA-Z0-9._-]/.test(siteId)) {
+      return res.status(400).json({ error: "معرّف الموقع غير صالح." });
+    }
+
+    const suppliedToken = typeof req.body?.token === "string" ? req.body.token.trim() : "";
+    const netlifyToken = suppliedToken || process.env.NETLIFY_ACCESS_TOKEN?.trim() || "";
+
+    if (netlifyToken) {
+      await fetch(`https://api.netlify.com/api/v1/sites/${encodeURIComponent(siteId)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${netlifyToken}` },
+      }).catch(() => {});
+    }
+
+    const sites = readPublishedSites();
+    if (sites[siteId]) {
+      delete sites[siteId];
+      writePublishedSites(sites);
+    }
+
+    return res.json({ deleted: true, siteId });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "فشل حذف الرابط المنشور." });
+  }
 });
 
 app.post("/api/hosting/deploy", arcjetSecurityMiddleware, async (req, res) => {
@@ -2266,6 +2324,80 @@ app.post("/api/agent/plan", async (req, res) => {
 });
 
 // Non-streaming chat endpoint
+// ⚡ Built-in Multi-Provider Auto-Failover Engine (Groq -> Cerebras -> Mistral -> OpenRouter)
+async function tryBuiltinMultiProviderAI(
+  messages: Array<{ role: string; content: string }>,
+  systemPrompt: string
+): Promise<{ reply: string; engine: string; modelUsed: string } | null> {
+  const providers = [
+    {
+      name: "Groq LPU",
+      key: process.env.GROQ_API_KEY?.trim(),
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      model: "llama-3.3-70b-versatile",
+    },
+    {
+      name: "Cerebras Cloud",
+      key: process.env.CEREBRAS_API_KEY?.trim(),
+      url: "https://api.cerebras.ai/v1/chat/completions",
+      model: "llama-3.3-70b",
+    },
+    {
+      name: "Mistral AI",
+      key: process.env.MISTRAL_API_KEY?.trim(),
+      url: "https://api.mistral.ai/v1/chat/completions",
+      model: "mistral-small-latest",
+    },
+    {
+      name: "OpenRouter Free",
+      key: process.env.OPENROUTER_API_KEY?.trim(),
+      url: "https://openrouter.ai/api/v1/chat/completions",
+      model: "meta-llama/llama-3.3-70b-instruct:free",
+    },
+  ].filter((p) => Boolean(p.key));
+
+  const apiMessages = [
+    { role: "system", content: systemPrompt },
+    ...messages.map((m) => ({
+      role: m.role === "assistant" ? "assistant" : "user",
+      content: String(m.content || ""),
+    })),
+  ];
+
+  for (const p of providers) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 14000);
+      const response = await fetch(p.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${p.key}`,
+        },
+        body: JSON.stringify({
+          model: p.model,
+          messages: apiMessages,
+          temperature: 0.35,
+          max_tokens: 4096,
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (!response.ok) continue;
+      const data: any = await response.json();
+      const reply = data?.choices?.[0]?.message?.content?.trim();
+      if (reply) {
+        return { reply, engine: p.name, modelUsed: `${p.name} (${p.model})` };
+      }
+    } catch {
+      // Silently failover to the next configured provider
+      continue;
+    }
+  }
+  return null;
+}
+
 app.post("/api/chat", arcjetSecurityMiddleware, async (req, res) => {
   try {
     const { messages = [], model = "llama-3.1-8b", developerMode = false, files = [], provider = "builtin", apiKey = "" } = req.body;
@@ -2308,7 +2440,23 @@ app.post("/api/chat", arcjetSecurityMiddleware, async (req, res) => {
     }
 
     const hasAttachedImages = Array.isArray(files) && files.some((f: any) => Boolean(f?.isImage || f?.dataUrl));
-    // Try Cloudflare Workers AI if configured (text-only; skip when images are attached)
+    // 1. Try Ultra-Fast Built-in Multi-Provider Failover (Groq -> Cerebras -> Mistral -> OpenRouter)
+    if (!hasAttachedImages && provider === "builtin") {
+      const messagesWithFiles = [...messages];
+      if (filesContext && messagesWithFiles.length > 0) {
+        const lastIndex = messagesWithFiles.length - 1;
+        messagesWithFiles[lastIndex] = {
+          ...messagesWithFiles[lastIndex],
+          content: `${filesContext}\n\n${messagesWithFiles[lastIndex].content}`,
+        };
+      }
+      const fastResult = await tryBuiltinMultiProviderAI(messagesWithFiles, systemPrompt);
+      if (fastResult) {
+        return res.json(fastResult);
+      }
+    }
+
+    // 2. Try Cloudflare Workers AI if configured (text-only; skip when images are attached)
     if (!hasAttachedImages && selectedModel.cfModel && process.env.CLOUDFLARE_API_TOKEN) {
       const messagesWithFiles = [...messages];
       if (filesContext && messagesWithFiles.length > 0) {
@@ -2454,6 +2602,19 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
         ...messagesWithFiles[lastIndex],
         content: `${filesContext}\n\n${messagesWithFiles[lastIndex].content}`,
       };
+    }
+
+    const hasStreamImages = Array.isArray(files) && files.some((f: any) => Boolean(f?.isImage || f?.dataUrl));
+    if (!hasStreamImages && provider === "builtin") {
+      const fastStreamRes = await tryBuiltinMultiProviderAI(messagesWithFiles, systemPrompt);
+      if (fastStreamRes) {
+        const chunkSize = 18;
+        for (let i = 0; i < fastStreamRes.reply.length; i += chunkSize) {
+          res.write(`data: ${JSON.stringify({ chunk: fastStreamRes.reply.slice(i, i + chunkSize) })}\n\n`);
+        }
+        res.write(`data: ${JSON.stringify({ done: true, modelUsed: fastStreamRes.modelUsed })}\n\n`);
+        return res.end();
+      }
     }
 
     // Contents for Gemini with Multimodal Image Support
@@ -2699,10 +2860,7 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
     res.end();
   } catch (err: any) {
     console.error("Error in streaming chat:", err);
-    const userMsg =
-      isTemporaryError(err)
-        ? "النموذج يواجه ضغطاً مؤقتاً في الطلبات، تم تحديث مسار المعالجة الاحتياطي. يرجى إعادة المحاولة الآن."
-        : err?.message || "حدث خطأ أثناء معالجة الرد.";
+    const userMsg = formatUserFriendlyErrorMessage(err);
 
     if (!res.headersSent) {
       res.status(500).json({ error: userMsg });

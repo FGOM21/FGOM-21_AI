@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { ChatSession } from "../types";
 import { exportSessionMarkdown } from "../utils/storage";
+import { BrandLogo } from "./BrandLogo";
 
 interface SidebarProps {
   sessions: ChatSession[];
@@ -125,10 +126,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         {/* Brand Header */}
         <div className="p-2.5 sm:p-3.5 border-b border-neutral-800/80 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-emerald-950/50 shrink-0">
-              <Terminal className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-            </div>
+          <div className="flex items-center gap-2.5">
+            <BrandLogo size="md" />
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-neutral-100 text-sm sm:text-base tracking-wide font-mono">
@@ -286,7 +285,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }}
                   className={`group relative flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl text-xs transition-all cursor-pointer ${
                     isActive
-                      ? "bg-neutral-800/90 text-neutral-100 font-medium border border-neutral-700/60 shadow-xs"
+                      ? "bg-neutral-800/90 text-neutral-100 sm:font-medium border border-neutral-700/60 shadow-xs"
                       : "text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900/80"
                   }`}
                 >
@@ -311,7 +310,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         className="bg-neutral-900 border border-emerald-500 rounded px-2 py-1 text-xs text-neutral-100 focus:outline-none w-full"
                       />
                     ) : (
-                      <span className="truncate flex-1 min-w-0 text-right block text-[11px] sm:text-xs font-normal leading-relaxed text-neutral-200" title={session.title}>
+                      <span className="truncate flex-1 min-w-0 text-right block text-[9px] sm:text-xs !font-normal leading-tight text-neutral-300" title={session.title}>
                         {session.title}
                       </span>
                     )}

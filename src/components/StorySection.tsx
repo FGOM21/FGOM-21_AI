@@ -116,7 +116,6 @@ export const StorySection: React.FC = () => {
       {/* Founder Signature & National Identity Footer */}
       <div className="p-4 sm:p-5 rounded-2xl bg-[#161618] border border-emerald-500/30 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-right shadow-inner">
         <div className="flex flex-col sm:flex-row items-center gap-3.5">
-          <BrandLogo size="md" />
           <div>
             <div className="font-extrabold text-xs text-neutral-100 flex items-center gap-2 justify-center sm:justify-start flex-wrap">
               <span>المؤسس والمطور الرئيسي</span>

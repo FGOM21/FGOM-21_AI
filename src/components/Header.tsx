@@ -64,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-center lg:justify-start gap-3 min-w-0 px-2">
             <BrandLogo size="sm" />
-            <h1 className="font-bold text-sm sm:text-base text-neutral-100 truncate">
+            <h1 className="font-semibold text-[11px] sm:text-sm text-neutral-200 truncate leading-tight">
               {chatTitle || "محادثة برمجية جديدة"}
             </h1>
           </div>

@@ -402,7 +402,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Tab Navigation - Crisp Grid on Mobile, Horizontal Bar on Desktop */}
         <div className="px-3 sm:px-6 py-2 border-b border-neutral-800/80 bg-neutral-950/60 shrink-0">
-          <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-1 p-1 bg-neutral-950 rounded-xl border border-neutral-800/90 text-xs max-w-full">
+          <div className="grid grid-cols-5 sm:flex sm:items-center gap-1 p-1 bg-neutral-950 rounded-xl border border-neutral-800/90 text-xs max-w-full">
             {modalTabs.map((tab) => {
               const TabIcon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -411,14 +411,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`sm:flex-1 flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-1.5 sm:px-3 rounded-lg font-bold transition-all cursor-pointer whitespace-nowrap select-none ${
+                  className={`min-w-0 sm:flex-1 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 px-0.5 sm:px-3 rounded-lg font-bold transition-all cursor-pointer select-none ${
                     isActive
                       ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-xs"
                       : "text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900 border border-transparent"
                   }`}
                 >
-                  <TabIcon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isActive ? "text-emerald-400" : "text-neutral-400"}`} />
-                  <span className="whitespace-nowrap font-bold text-[10px] sm:text-xs md:text-sm leading-none truncate">{tab.label}</span>
+                  <TabIcon className={`w-4 h-4 shrink-0 ${isActive ? "text-emerald-400" : "text-neutral-400"}`} />
+                  <span className="w-full text-center truncate font-bold text-[9px] sm:text-xs md:text-sm leading-tight sm:whitespace-nowrap">{tab.label}</span>
                 </button>
               );
             })}
@@ -895,8 +895,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       {activeTab === "privacy" && (
         <div className="space-y-4 animate-in fade-in duration-150 text-xs text-neutral-300 leading-relaxed">
           <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-950/40 to-neutral-900 border border-emerald-500/30 space-y-2">
-            <h3 className="font-bold text-sm text-neutral-100 flex items-center gap-1.5">
-              <Shield className="w-4 h-4 text-emerald-400" />
+            <h3 className="font-bold text-[13px] sm:text-sm text-neutral-100 flex items-start gap-1.5 leading-snug">
+              <Shield className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
               <span>ميثاق الخصوصية والسياسة الأمنية في FGOM21 AI 🇸🇦</span>
             </h3>
             <div className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-[#00E676] font-bold border border-emerald-500/30 inline-block mb-1">
@@ -907,53 +907,53 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3.5">
-            <div>
-              <h4 className="font-bold text-neutral-100 mb-1 flex items-center gap-1.5 text-xs text-emerald-400">
-                <Lock className="w-3.5 h-3.5" />
+          <div className="space-y-2.5">
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
+                <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>1. معمارية انعدام قواعد البيانات تماماً (Zero-Database Architecture)</span>
               </h4>
-              <p className="text-neutral-400 text-xs leading-relaxed">
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
                 الموقع لا يحتوي على أي قواعد بيانات مركزية إطلاقاً لحفظ المستخدمين أو المحادثات أو الأكواد. كل شيء يبقى محلياً في متصفحك الشخصي عبر (LocalStorage) فقط ولا يغادر جهازك. انعدام قواعد البيانات = انعدام مخاطر تسريب البيانات 100%.
               </p>
             </div>
 
-            <div className="border-t border-neutral-900 pt-3">
-              <h4 className="font-bold text-neutral-100 mb-1 flex items-center gap-1.5 text-xs text-emerald-400">
-                <Shield className="w-3.5 h-3.5" />
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
+                <Shield className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>2. انعدام تخزين الصور والملفات نهائياً ولا تجسس (Zero File Storage & Anti-Spyware)</span>
               </h4>
-              <p className="text-neutral-400 text-xs leading-relaxed">
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
                 عند رفع صور أو ملفات برمجية لتحليلها، تتم المعالجة اللحظية في الذاكرة المؤقتة للمتصفح فقط دون حفظ. لا نقوم برفع أو حفظ أي صورة أو ملف على أي خوادم تخزين، والموقع خالي 100% من أي برمجيات تجسس أو تتبع (No Spyware, No Telemetry, Zero Cookies).
               </p>
             </div>
 
-            <div className="border-t border-neutral-900 pt-3">
-              <h4 className="font-bold text-neutral-100 mb-1 flex items-center gap-1.5 text-xs text-emerald-400">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>3. عدم استخدام مدخلاتك لتدريب نماذج الذكاء الاصطناعي</span>
               </h4>
-              <p className="text-neutral-400 text-xs leading-relaxed">
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
                 لا نستخدم أي محادثة أو شيفرة برمجية يكتبها المستخدم لتدريب أي نماذج ذكاء اصطناعي؛ أفكارك ومشاريعك تظل ملكك الخاص بنسبة 100%.
               </p>
             </div>
 
-            <div className="border-t border-neutral-900 pt-3">
-              <h4 className="font-bold text-neutral-100 mb-1 flex items-center gap-1.5 text-xs text-emerald-400">
-                <Sparkles className="w-3.5 h-3.5" />
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
+                <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>4. الملكية الفكرية وحرية الاستخدام التجاري والشخصي</span>
               </h4>
-              <p className="text-neutral-400 text-xs leading-relaxed">
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
                 جميع الأكواد والتطبيقات والحلول البرمجية الناتجة عن المنصة هي ملك حصري لك بالكامل، ويحق لك بيعها أو دمجها في مشاريعك التجارية أو الشخصية دون قيود ودون إذن مسبق.
               </p>
             </div>
 
-            <div className="border-t border-neutral-900 pt-3">
-              <h4 className="font-bold text-neutral-100 mb-1 flex items-center gap-1.5 text-xs text-emerald-400">
-                <Trash2 className="w-3.5 h-3.5" />
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
+                <Trash2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>5. حرية مسح وتصدير البيانات في أي لحظة</span>
               </h4>
-              <p className="text-neutral-400 text-xs leading-relaxed">
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
                 تمنحك المنصة التحكم الكامل: يمكنك تصدير أي محادثة كملف Markdown، أو حذف أي جلسة، أو مسح سجل المحادثات بالكامل بضغطة زر واحدة دون ترك أي أثر في متصفحك.
               </p>
             </div>
