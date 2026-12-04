@@ -50,21 +50,21 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="h-16 border-b border-neutral-800 bg-neutral-950/90 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between z-20 shrink-0">
-      {/* Right side (in RTL): Menu toggle & Chat Title + Quick Tools */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      {/* Right side (in RTL): Menu toggle & Chat Title */}
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 transition-colors lg:hidden cursor-pointer"
+          className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 transition-colors lg:hidden cursor-pointer shrink-0"
           title="القائمة الجانبية"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-center lg:justify-start gap-3 min-w-0 px-2">
             <BrandLogo size="sm" />
-            <h1 className="font-bold text-sm sm:text-base text-neutral-100 truncate max-w-[180px] sm:max-w-xs md:max-w-md">
+            <h1 className="font-bold text-sm sm:text-base text-neutral-100 truncate">
               {chatTitle || "محادثة برمجية جديدة"}
             </h1>
           </div>

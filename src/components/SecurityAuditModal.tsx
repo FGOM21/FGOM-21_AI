@@ -4,6 +4,7 @@ import {
   runStaticSecurityScan,
   calculateSecurityScore,
   generateDeterministicPatchedCode,
+  stripCodeComments,
   buildMarkdownReport,
   type HybridAuditResult,
   type StaticVulnerability,
@@ -311,7 +312,7 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
             : buildGuestResult().optimizations,
         fixedCode:
           typeof aiData.fixedCode === "string" && aiData.fixedCode.trim().length > 10
-            ? aiData.fixedCode
+            ? stripCodeComments(aiData.fixedCode)
             : deterministicPatch,
         mode: "hybrid-ai",
       };

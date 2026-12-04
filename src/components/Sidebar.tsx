@@ -119,19 +119,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Sidebar container */}
       <aside
         id="app-sidebar"
-        className={`fixed top-0 bottom-0 right-0 z-40 w-72 sm:w-80 bg-neutral-950 border-l border-neutral-800 flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 right-0 z-40 w-[260px] sm:w-[280px] md:w-72 bg-neutral-950 border-l border-neutral-800 flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
         {/* Brand Header */}
-        <div className="p-4 border-b border-neutral-800/80 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-emerald-950/50">
-              <Terminal className="w-5 h-5" />
+        <div className="p-2.5 sm:p-3.5 border-b border-neutral-800/80 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-emerald-950/50 shrink-0">
+              <Terminal className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-bold text-neutral-100 text-base tracking-wide font-mono">
+                <span className="font-bold text-neutral-100 text-sm sm:text-base tracking-wide font-mono">
                   FGOM21 AI
                 </span>
               </div>
@@ -143,12 +143,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onClose}
             className="p-1.5 rounded-lg hover:bg-neutral-900 text-neutral-400 hover:text-neutral-200 lg:hidden cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
 
         {/* New Chat Button */}
-        <div className="p-3 pb-2 space-y-2">
+        <div className="p-2.5 sm:p-3.5 pb-2 space-y-2">
           <button
             id="new-chat-btn"
             type="button"
@@ -156,13 +156,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onNewChat();
               if (window.innerWidth < 1024) onClose();
             }}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-all shadow-md shadow-emerald-950/40 cursor-pointer"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition-all shadow-md shadow-emerald-950/40 cursor-pointer"
           >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>محادثة برمجية جديدة</span>
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] shrink-0" />
+            <span className="whitespace-nowrap truncate">محادثة برمجية جديدة</span>
           </button>
 
-          {/* 4 Core Tools Hub Grid */}
+          {/* Core Tools Hub Grid */}
           <div className="grid grid-cols-2 gap-1.5 pt-1">
             {onOpenSandbox && (
               <button
@@ -171,11 +171,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onOpenSandbox();
                   if (window.innerWidth < 1024) onClose();
                 }}
-                className="flex items-center gap-1.5 p-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-emerald-300 text-xs font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-emerald-300 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0"
                 title="استوديو تشغيل ومعاينة الأكواد الحية: اختيار لغة البرمجة وتشغيل ومعاينة فورية لايف"
               >
-                <Play className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="truncate">استوديو الأكواد</span>
+                <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
+                <span className="whitespace-nowrap truncate">استوديو الأكواد</span>
               </button>
             )}
 
@@ -186,10 +186,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onOpenAgent();
                   if (window.innerWidth < 1024) onClose();
                 }}
-                className="flex items-center gap-1.5 p-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-teal-300 text-xs font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-teal-300 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0"
               >
-                <Bot className="w-3.5 h-3.5 text-teal-400" />
-                <span className="truncate">الوكيل الذاتي</span>
+                <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-400 shrink-0" />
+                <span className="whitespace-nowrap truncate">الوكيل الذاتي</span>
               </button>
             )}
 
@@ -200,10 +200,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onOpenSecurity();
                   if (window.innerWidth < 1024) onClose();
                 }}
-                className="flex items-center gap-1.5 p-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-red-300 text-xs font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-red-300 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0"
               >
-                <ShieldAlert className="w-3.5 h-3.5 text-red-400" />
-                <span className="truncate">فاحص الأمان</span>
+                <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-400 shrink-0" />
+                <span className="whitespace-nowrap truncate">فاحص الأمان</span>
               </button>
             )}
 
@@ -214,10 +214,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onOpenGitHub();
                   if (window.innerWidth < 1024) onClose();
                 }}
-                className="flex items-center gap-1.5 p-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-blue-300 text-xs font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-blue-300 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0"
               >
-                <GitBranch className="w-3.5 h-3.5 text-blue-400" />
-                <span className="truncate">مستودع GitHub</span>
+                <GitBranch className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400 shrink-0" />
+                <span className="whitespace-nowrap truncate">مستودع GitHub</span>
               </button>
             )}
 
@@ -228,11 +228,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   onOpenDeployments();
                   if (window.innerWidth < 1024) onClose();
                 }}
-                className="flex items-center gap-1.5 p-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-violet-300 text-xs font-medium transition-colors cursor-pointer"
+                className="col-span-2 flex items-center justify-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-violet-300 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0"
                 title="إدارة المشاريع والنشر وربط قواعد البيانات"
               >
-                <Rocket className="w-3.5 h-3.5 text-violet-400" />
-                <span className="truncate">النشر وقواعد البيانات</span>
+                <Rocket className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-violet-400 shrink-0" />
+                <span className="whitespace-nowrap truncate">النشر وقواعد البيانات</span>
               </button>
             )}
           </div>
@@ -284,15 +284,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       if (window.innerWidth < 1024) onClose();
                     }
                   }}
-                  className={`group relative flex items-center justify-between px-3 py-2.5 rounded-xl text-xs transition-all cursor-pointer ${
+                  className={`group relative flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl text-xs transition-all cursor-pointer ${
                     isActive
                       ? "bg-neutral-800/90 text-neutral-100 font-medium border border-neutral-700/60 shadow-xs"
                       : "text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900/80"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     <MessageSquare
-                      className={`w-4 h-4 shrink-0 ${
+                      className={`w-3.5 h-3.5 shrink-0 ${
                         isActive ? "text-emerald-400" : "text-neutral-500"
                       }`}
                     />
@@ -311,20 +311,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         className="bg-neutral-900 border border-emerald-500 rounded px-2 py-1 text-xs text-neutral-100 focus:outline-none w-full"
                       />
                     ) : (
-                      <span className="truncate text-right block w-full" title={session.title}>
+                      <span className="truncate flex-1 min-w-0 text-right block text-[11px] sm:text-xs font-normal leading-relaxed text-neutral-200" title={session.title}>
                         {session.title}
                       </span>
                     )}
                   </div>
 
                   {/* Actions (Export, Rename, Delete) */}
-                  <div className="flex items-center gap-1 shrink-0 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-0.5 shrink-0 opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity">
                     {isEditing ? (
                       <>
                         <button
                           type="button"
                           onClick={(e) => saveRename(session.id, e)}
-                          className="p-1.5 hover:bg-neutral-700 text-emerald-400 rounded-lg transition-colors cursor-pointer"
+                          className="p-1 hover:bg-neutral-700 text-emerald-400 rounded-lg transition-colors cursor-pointer"
                           title="حفظ التسمية"
                           aria-label="حفظ التسمية"
                         >
@@ -333,7 +333,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <button
                           type="button"
                           onClick={cancelRename}
-                          className="p-1.5 hover:bg-neutral-700 text-neutral-400 hover:text-neutral-200 rounded-lg transition-colors cursor-pointer"
+                          className="p-1 hover:bg-neutral-700 text-neutral-400 hover:text-neutral-200 rounded-lg transition-colors cursor-pointer"
                           title="إلغاء التسمية"
                           aria-label="إلغاء التسمية"
                         >
@@ -368,7 +368,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             e.stopPropagation();
                             exportSessionMarkdown(session);
                           }}
-                          className="p-1.5 hover:bg-neutral-700/80 text-neutral-400 hover:text-neutral-200 rounded-lg transition-colors cursor-pointer"
+                          className="p-1 hover:bg-neutral-700/80 text-neutral-400 hover:text-neutral-200 rounded-lg transition-colors cursor-pointer"
                           title="تصدير كملف Markdown"
                           aria-label="تصدير كملف Markdown"
                         >
@@ -377,20 +377,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <button
                           type="button"
                           onClick={(e) => startRename(session, e)}
-                          className="p-1.5 hover:bg-neutral-700/80 text-neutral-400 hover:text-neutral-200 rounded-lg transition-colors cursor-pointer"
+                          className="p-1 hover:bg-neutral-700/80 text-neutral-400 hover:text-neutral-200 rounded-lg transition-colors cursor-pointer"
                           title="إعادة التسمية"
                           aria-label="إعادة التسمية"
                         >
-                          <Edit2 className="w-3.5 h-3.5" />
+                          <Edit2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={(e) => promptDelete(session.id, e)}
-                          className="p-1.5 hover:bg-red-950/40 text-neutral-400 hover:text-red-400 rounded-lg transition-colors cursor-pointer"
+                          className="p-1 hover:bg-red-950/40 text-neutral-400 hover:text-red-400 rounded-lg transition-colors cursor-pointer"
                           title="حذف المحادثة"
                           aria-label="حذف المحادثة"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                         </button>
                       </>
                     )}
@@ -402,17 +402,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Footer Area */}
-        <div className="p-3 border-t border-neutral-800/80 bg-neutral-950/90 space-y-2">
-
-
+        <div className="p-2.5 sm:p-3.5 border-t border-neutral-800/80 bg-neutral-950/90 space-y-2">
           <button
             type="button"
             onClick={onOpenSettings}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-neutral-900/60 hover:bg-neutral-900 text-neutral-300 text-xs transition-colors border border-neutral-800/80 cursor-pointer"
+            className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-neutral-900/60 hover:bg-neutral-900 text-neutral-300 text-xs transition-colors border border-neutral-800/80 cursor-pointer"
           >
-            <div className="flex items-center gap-2">
-              <Settings className="w-4 h-4 text-emerald-400" />
-              <span>إعدادات الذكاء الاصطناعي</span>
+            <div className="flex items-center gap-1.5">
+              <Settings className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="whitespace-nowrap truncate">إعدادات الذكاء الاصطناعي</span>
             </div>
             <span className="text-[10px] text-neutral-500 font-mono">v1.0</span>
           </button>

@@ -194,6 +194,16 @@ export function runStaticSecurityScan(code: string): StaticVulnerability[] {
   return findings;
 }
 
+export function stripCodeComments(code: string): string {
+  return code
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith("//"))
+    .map((line) => line.replace(/\/\*[\s\S]*?\*\//g, "").trimEnd())
+    .join("\n")
+    .replace(/^\s*\n+/, "")
+    .trim();
+}
+
 /**
  * Deterministic Patcher for Guest Demo Mode (Zero-API Fallback)
  */
@@ -202,10 +212,10 @@ export function generateDeterministicPatchedCode(
   findings: StaticVulnerability[]
 ): string {
   if (findings.length === 0) {
-    return `// ✅ لم يتم اكتشاف ثغرات حرجة وفق فحص OWASP الثابت\n${code}`;
+    return stripCodeComments(code);
   }
 
-  let patched = code;
+  let patched = stripCodeComments(code);
 
   // Patch SQLi concatenation pattern
   if (findings.some((f) => f.id.startsWith("sqli-concat"))) {
@@ -255,14 +265,7 @@ export function generateDeterministicPatchedCode(
     );
   }
 
-  const headerComment = [
-    `// ============================================================`,
-    `// 🛡️ FGOM21 AI — OWASP Hybrid Security Patcher`,
-    `// تم اكتشاف ومعالجة ${findings.length} ثغرة أمنية وفق معايير OWASP Top 10`,
-    `// ============================================================`,
-  ].join("\n");
-
-  return `${headerComment}\n${patched}`;
+  return stripCodeComments(patched);
 }
 
 export function buildMarkdownReport(
