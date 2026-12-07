@@ -68,7 +68,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [customSystemPrompt, setCustomSystemPrompt] = useState(settings.customSystemPrompt || "");
 
   // Active Tab: Support (default as requested), Keys, Site Policy, or Founder Story
-  const [activeTab, setActiveTab] = useState<"keys" | "support" | "privacy" | "story" | "branding">("keys");
+  const [activeTab, setActiveTab] = useState<"keys" | "support" | "privacy" | "story">("keys");
   const [customLogoNotice, setCustomLogoNotice] = useState<string | null>(null);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -191,6 +191,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (selectedProvider === "deepseek") return apiKeys.deepseek || "";
     if (selectedProvider === "anthropic") return apiKeys.anthropic || "";
     if (selectedProvider === "openrouter") return apiKeys.openrouter || "";
+    if (selectedProvider === "mistral") return apiKeys.mistral || "";
     if (selectedProvider === "cloudflare") return apiKeys.cloudflareToken || settings.cfApiToken || "";
     return "";
   };
@@ -205,6 +206,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       else if (selectedProvider === "deepseek") updated.deepseek = value;
       else if (selectedProvider === "anthropic") updated.anthropic = value;
       else if (selectedProvider === "openrouter") updated.openrouter = value;
+      else if (selectedProvider === "mistral") updated.mistral = value;
       else if (selectedProvider === "cloudflare") updated.cloudflareToken = value;
       return updated;
     });
@@ -311,15 +313,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const modalTabs = [
     {
-      id: "branding" as const,
-      label: "شعار الموقع",
-      icon: Image,
-      title: "تخصيص شعار وهوية المنصة",
-      subtitle: "ارفع شعارك الخاص ليتم اعتماده وتطبيقه في كامل أرجاء المنصة فوراً وبسهولة",
-      badge: "شعار مخصص",
-      accent: "text-amber-400 bg-amber-500/10 border-amber-500/20",
-    },
-    {
       id: "keys" as const,
       label: "مفاتيح الذكاء",
 
@@ -402,7 +395,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Tab Navigation - Crisp Grid on Mobile, Horizontal Bar on Desktop */}
         <div className="px-3 sm:px-6 py-2 border-b border-neutral-800/80 bg-neutral-950/60 shrink-0">
-          <div className="grid grid-cols-5 sm:flex sm:items-center gap-1 p-1 bg-neutral-950 rounded-xl border border-neutral-800/90 text-xs max-w-full">
+          <div className="grid grid-cols-4 sm:flex sm:items-center gap-1 p-1 bg-neutral-950 rounded-xl border border-neutral-800/90 text-xs max-w-full">
             {modalTabs.map((tab) => {
               const TabIcon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -454,6 +447,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   (provider.id === "deepseek" && Boolean(apiKeys.deepseek)) ||
                   (provider.id === "anthropic" && Boolean(apiKeys.anthropic)) ||
                   (provider.id === "openrouter" && Boolean(apiKeys.openrouter)) ||
+                  (provider.id === "mistral" && Boolean(apiKeys.mistral)) ||
                   (provider.id === "cloudflare" && Boolean(apiKeys.cloudflareToken || settings.cfApiToken));
 
                 return (
@@ -465,8 +459,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setActiveCustomModel(provider.defaultModel);
                       setTestResult(null);
                     }}
-                    className={`text-right p-2.5 sm:p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 sm:gap-2 relative cursor-pointer active:scale-[0.98] ${
-                      isBuiltin ? "col-span-1 sm:col-span-2 shadow-xs" : "col-span-1"
+                    className={`text-right p-2.5 sm:p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 sm:gap-2 relative cursor-pointer active:scale-[0.98] overflow-hidden ${
+                      isBuiltin ? "col-span-2 shadow-xs" : "col-span-1"
                     } ${
                       isSelected
                         ? "bg-emerald-950/40 border-emerald-500/70 shadow-xs shadow-emerald-900/30"
@@ -474,19 +468,51 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                     dir="rtl"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 w-full">
-                      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                        <span className="shrink-0">{renderProviderIcon(provider.icon)}</span>
-                        <span className="font-extrabold text-[11px] sm:text-xs text-neutral-100 font-sans truncate">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 w-full min-w-0">
+                      <div className="flex items-start sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+                        <span className="shrink-0 mt-0.5 sm:mt-0">{renderProviderIcon(provider.icon)}</span>
+                        <span className="font-extrabold text-[11px] sm:text-xs text-neutral-100 font-sans leading-snug break-words">
                           {provider.name}
                         </span>
                       </div>
 
                       {hasKeySaved ? (
-                        <span className="w-fit text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#00E676] font-bold flex items-center gap-1 shrink-0 border border-emerald-500/30">
-                          <Check className="w-2.5 h-2.5" />
-                          {isBuiltin ? "مدمج ✓" : "مفعّل"}
-                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="w-fit text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#00E676] font-bold flex items-center gap-1 shrink-0 border border-emerald-500/30">
+                            <Check className="w-2.5 h-2.5" />
+                            {isBuiltin ? "مدمج ✓" : "مفعّل"}
+                          </span>
+                          {!isBuiltin && (
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              title={`إيقاف تفعيل ${provider.name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const nextKeys = { ...apiKeys };
+                                if (provider.id === "cloudflare") {
+                                  nextKeys.cloudflareToken = "";
+                                } else {
+                                  (nextKeys as any)[provider.id] = "";
+                                }
+                                setApiKeys(nextKeys);
+                                const nextProvider = selectedProvider === provider.id ? "builtin" : selectedProvider;
+                                setSelectedProvider(nextProvider);
+                                setTestResult(null);
+                                onSave({
+                                  ...settings,
+                                  selectedProvider: nextProvider,
+                                  apiKeys: nextKeys,
+                                  ...(provider.id === "cloudflare" ? { cfApiToken: "" } : {}),
+                                });
+                              }}
+                              className="text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 font-bold flex items-center gap-0.5 cursor-pointer transition-colors"
+                            >
+                              <X className="w-2.5 h-2.5" />
+                              <span>إيقاف</span>
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         <span className="w-fit text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 font-sans shrink-0 truncate max-w-full">
                           {provider.badge}
@@ -722,11 +748,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               تعليمات نظام إضافية خاصة بك (Custom System Instructions):
             </label>
             <textarea
-              rows={2}
-              placeholder="مثال: ركز دائماً على كتابة الكود باستخدام TypeScript بدلاً من JavaScript واعتمد Tailwind CSS..."
+              dir="rtl"
+              rows={3}
+              placeholder="مثال: اكتب الأكواد باستخدام TypeScript مع Tailwind CSS وقدّم شرحاً مختصراً باللغة العربية."
               value={customSystemPrompt}
               onChange={(e) => setCustomSystemPrompt(e.target.value)}
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl p-3 text-xs text-neutral-200 placeholder-neutral-600 focus:outline-none focus:border-emerald-500/70 resize-none"
+              className="w-full min-h-[88px] bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-3 text-xs sm:text-sm text-right leading-relaxed text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-emerald-500/70 resize-y"
             />
           </div>
         </>
@@ -825,34 +852,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-medium text-neutral-300 mb-1">نوع التذكرة / الموضوع:</label>
-                    <div className="grid grid-cols-2 gap-2" dir="rtl">
-                      {[
-                        { value: "مشكلة تقنية في تشغيل الكود", label: "مشكلة تقنية بالكود", icon: "🛠️" },
-                        { value: "استفسار حول مفاتيح الذكاء الاصطناعي", label: "مفاتيح الذكاء AI", icon: "🔑" },
-                        { value: "اقتراح ميزة أو أداة جديدة", label: "اقتراح ميزة جديدة", icon: "✨" },
-                        { value: "استفسار برمجي عام", label: "استفسار برمجي عام", icon: "💬" },
-                      ].map((opt) => {
-                        const active = ticketSubject === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => setTicketSubject(opt.value)}
-                            className={`flex items-center gap-2 p-2.5 rounded-xl border text-right text-[11px] sm:text-xs font-bold transition-all cursor-pointer active:scale-[0.98] ${
-                              active
-                                ? "bg-emerald-500/15 border-emerald-500/60 text-emerald-300 shadow-xs shadow-emerald-950/40"
-                                : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200"
-                            }`}
-                          >
-                            <span className="text-sm shrink-0">{opt.icon}</span>
-                            <span className="truncate">{opt.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-medium text-neutral-300">نوع التذكرة / الموضوع:</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" dir="rtl">
+                    {[
+                      { value: "مشكلة تقنية في تشغيل الكود", label: "مشكلة تقنية بالكود" },
+                      { value: "استفسار حول مفاتيح الذكاء الاصطناعي", label: "مفاتيح الذكاء AI" },
+                      { value: "اقتراح ميزة أو أداة جديدة", label: "اقتراح ميزة جديدة" },
+                      { value: "استفسار برمجي عام", label: "استفسار برمجي عام" },
+                    ].map((opt) => {
+                      const active = ticketSubject === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setTicketSubject(opt.value)}
+                          className={`flex items-center justify-center p-2.5 rounded-xl border text-center text-[11px] sm:text-xs font-bold transition-all cursor-pointer active:scale-[0.98] ${
+                            active
+                              ? "bg-emerald-500/15 border-emerald-500/60 text-emerald-300 shadow-xs shadow-emerald-950/40"
+                              : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200"
+                          }`}
+                        >
+                          <span className="truncate">{opt.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -983,79 +1007,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
       )}
 
-      {/* 4. Custom Branding & Logo Tab */}
-      {activeTab === "branding" && (
-        <div className="space-y-4 animate-in fade-in duration-150 text-xs text-neutral-300 leading-relaxed">
-          <div className="p-4 rounded-xl bg-gradient-to-r from-amber-950/40 via-neutral-900 to-neutral-900 border border-amber-500/30 space-y-2">
-            <h3 className="font-bold text-sm text-neutral-100 flex items-center gap-1.5">
-              <Image className="w-4 h-4 text-amber-400" />
-              <span>تخصيص شعار وهوية المنصة بالكامل</span>
-            </h3>
-            <p className="text-neutral-400 text-xs">
-              يمكنك رفع شعارك الخاص (PNG, JPG, SVG, WebP) ليظهر فوراً في الشريط العلوي، القائمة الجانبية، شاشة البداية، وأيقونات المحادثة.
-            </p>
-          </div>
-
-          {customLogoNotice && (
-            <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/50 text-emerald-300 text-xs flex items-center gap-2 animate-in fade-in">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>{customLogoNotice}</span>
-            </div>
-          )}
-
-          <div className="p-5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-5">
-            <div className="flex flex-col sm:flex-row items-center gap-5">
-              <div className="p-3 rounded-2xl bg-neutral-900 border border-neutral-700/80 shadow-inner flex flex-col items-center gap-2">
-                <span className="text-[11px] text-neutral-400 font-bold">معاينة الشعار الحالي:</span>
-                <BrandLogo size="xl" />
-              </div>
-
-              <div className="space-y-3 flex-1 text-center sm:text-right">
-                <h4 className="font-bold text-neutral-100 text-sm">
-                  اختر صورة الشعار من جهازك:
-                </h4>
-                <p className="text-[11px] text-neutral-400 leading-relaxed">
-                  يفضل استخدام صورة مربعة واضحة (بدقة 512x512 أو 256x256). سيتم حفظها محلياً في متصفحك وتطبيقها مباشرة على كافة أجزاء الموقع.
-                </p>
-
-                <div className="flex items-center gap-2.5 flex-wrap justify-center sm:justify-start pt-1">
-                  <label className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer shadow-md shadow-emerald-950 transition-colors">
-                    <Upload className="w-4 h-4" />
-                    <span>رفع شعار جديد من الجهاز</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleLogoUpload}
-                      className="hidden"
-                    />
-                  </label>
-
-                  <button
-                    type="button"
-                    onClick={handleResetLogo}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-medium text-xs transition-colors cursor-pointer border border-neutral-700"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-neutral-400" />
-                    <span>استعادة الشعار الافتراضي</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-neutral-900 pt-3 text-[11px] text-neutral-400 space-y-1">
-              <span className="font-bold text-neutral-300 block">💡 طريقة بديلة للمطورين:</span>
-              <p>
-                يمكنك أيضاً استبدال ملف الصورة مباشرة بوضع شعارك في مجلد المشروع باسم:
-                <code className="text-emerald-400 mx-1 bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 font-mono">public/logo.png</code>
-                أو
-                <code className="text-emerald-400 mx-1 bg-neutral-900 px-1.5 py-0.5 rounded border border-neutral-800 font-mono">public/logo.jpg</code>
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 5. Founder & Platform Story Tab */}
+      {/* 4. Founder & Platform Story Tab */}
       {activeTab === "story" && (
         <StorySection />
       )}

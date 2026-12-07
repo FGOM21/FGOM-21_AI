@@ -120,4 +120,19 @@ export const AI_PROVIDERS: ProviderDefinition[] = [
       { id: "@cf/mistral/mistral-7b-instruct-v0.2", name: "Mistral 7B Instruct", tag: "منطق" },
     ],
   },
+  {
+    id: "mistral",
+    name: "Mistral AI (Codestral)",
+    badge: "مفتاح مجاني • كود",
+    icon: "Zap",
+    description: "نماذج Mistral و Codestral المتخصصة في البرمجة بسرعة فائقة مع حصة مجانية سخية من console.mistral.ai.",
+    keyPlaceholder: "Mistral API Key...",
+    keyHelpUrl: "https://console.mistral.ai/api-keys",
+    defaultModel: "codestral-latest",
+    availableModels: [
+      { id: "codestral-latest", name: "Codestral Latest (الأقوى للبرمجة)", tag: "كود" },
+      { id: "mistral-large-latest", name: "Mistral Large Latest (شامل ومتقدم)", tag: "شامل" },
+      { id: "mistral-small-latest", name: "Mistral Small Latest (سريع جداً)", tag: "سريع" },
+    ],
+  },
 ];

@@ -212,6 +212,7 @@ export const ProjectDatabaseAssistant: React.FC<ProjectDatabaseAssistantProps> =
     provider === "deepseek" ? settings.apiKeys?.deepseek || "" :
     provider === "anthropic" ? settings.apiKeys?.anthropic || "" :
     provider === "openrouter" ? settings.apiKeys?.openrouter || "" :
+    provider === "mistral" ? settings.apiKeys?.mistral || "" :
     provider === "cloudflare" ? settings.apiKeys?.cloudflareToken || settings.cfApiToken || "" : "";
 
   useEffect(() => {
@@ -1020,17 +1021,20 @@ ${source.trim() || "لا توجد ملفات نصية قابلة للتحليل.
               </div>
             </div>
           </div>
-          <label className="block space-y-2 text-sm text-neutral-300 2xl:text-base">
-            اكتب وصف مشروعك أو ما تحتاجه في قاعدة البيانات:
+          <div className="space-y-2.5">
+            <label className="block text-sm font-semibold text-neutral-200 2xl:text-base">
+              اكتب وصف مشروعك أو ما تحتاجه في قاعدة البيانات:
+            </label>
             <textarea
+              dir="rtl"
               value={goal}
               onChange={(event) => setGoal(event.target.value)}
               rows={4}
               maxLength={1000}
-              placeholder="مثال: متجر إلكتروني يحتاج حسابات مستخدمين، سلة مشتريات، طلبات، ومنتجات..."
-              className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-base leading-7 text-white outline-none focus:border-cyan-400"
+              placeholder="مثال: متجر إلكتروني يحتاج حسابات مستخدمين، سلة مشتريات، طلبات، ومنتجات."
+              className="w-full min-h-[112px] resize-none rounded-xl border border-neutral-700 bg-neutral-950 px-4 py-3 text-right text-sm sm:text-base leading-relaxed text-white placeholder-neutral-500 outline-none focus:border-cyan-400"
             />
-          </label>
+          </div>
           <input ref={(element) => { inputRef.current = element; element?.setAttribute("webkitdirectory", ""); }} className="hidden" type="file" multiple accept=".html,.htm,.css,.js,.jsx,.ts,.tsx,.json,.py,.java,.go,.rs,.php,.rb,.cs,.sql,.md,.yaml,.yml,.toml,.xml,.sh,.vue,.svelte,.prisma,.graphql,.png,.jpg,.jpeg,.webp,.gif,.svg,.woff,.woff2" onChange={(event) => { void selectFiles(event.target.files, "folder"); event.target.value = ""; }} />
           <input ref={zipInputRef} className="hidden" type="file" accept=".zip,application/zip" onChange={(event) => { void selectFiles(event.target.files, "zip"); event.target.value = ""; }} />
           <div className="grid gap-3.5 sm:grid-cols-2">

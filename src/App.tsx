@@ -230,6 +230,15 @@ export default function App() {
         isCurrent: selectedProv === "openrouter",
       });
     }
+    if (settings.apiKeys?.mistral?.trim()) {
+      const k = settings.apiKeys.mistral.trim();
+      list.push({
+        providerId: "mistral",
+        providerName: "Mistral AI",
+        keyMask: k.length > 8 ? `${k.slice(0, 7)}...${k.slice(-4)}` : "••••••••",
+        isCurrent: selectedProv === "mistral",
+      });
+    }
     const cfToken = (settings.apiKeys?.cloudflareToken || settings.cfApiToken || "").trim();
     if (cfToken) {
       list.push({
@@ -461,6 +470,7 @@ export default function App() {
       else if (currentProvider === "deepseek") currentCustomKey = settings.apiKeys?.deepseek || "";
       else if (currentProvider === "anthropic") currentCustomKey = settings.apiKeys?.anthropic || "";
       else if (currentProvider === "openrouter") currentCustomKey = settings.apiKeys?.openrouter || "";
+      else if (currentProvider === "mistral") currentCustomKey = settings.apiKeys?.mistral || "";
       else if (currentProvider === "cloudflare") currentCustomKey = settings.apiKeys?.cloudflareToken || settings.cfApiToken || "";
 
       // Try streaming endpoint
@@ -519,7 +529,7 @@ export default function App() {
 
           if (charQueue.length > 0) {
             // Write letter-by-letter smoothly. Dynamically adapt if queue has a burst
-            const takeCount = charQueue.length > 120 ? 5 : charQueue.length > 40 ? 2 : 1;
+            const takeCount = charQueue.length > 80 ? 28 : charQueue.length > 20 ? 14 : 6;
             const nextLetters = charQueue.splice(0, takeCount).join("");
             displayedContent += nextLetters;
 
@@ -748,6 +758,7 @@ export default function App() {
             (settings.selectedProvider === "deepseek" && settings.apiKeys?.deepseek) ||
             (settings.selectedProvider === "anthropic" && settings.apiKeys?.anthropic) ||
             (settings.selectedProvider === "openrouter" && settings.apiKeys?.openrouter) ||
+            (settings.selectedProvider === "mistral" && settings.apiKeys?.mistral) ||
             (settings.selectedProvider === "cloudflare" && (settings.apiKeys?.cloudflareToken || settings.cfApiToken))
           )}
         />

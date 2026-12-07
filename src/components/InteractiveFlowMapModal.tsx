@@ -405,6 +405,7 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
     else if (provider === "deepseek") apiKey = settings.apiKeys?.deepseek || "";
     else if (provider === "anthropic") apiKey = settings.apiKeys?.anthropic || "";
     else if (provider === "openrouter") apiKey = settings.apiKeys?.openrouter || "";
+    else if (provider === "mistral") apiKey = settings.apiKeys?.mistral || "";
     else if (provider === "cloudflare") {
       apiKey = settings.apiKeys?.cloudflareToken || settings.cfApiToken || "";
     }

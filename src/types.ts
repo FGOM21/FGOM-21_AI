@@ -51,7 +51,8 @@ export type AIProviderId =
   | "deepseek"
   | "anthropic"
   | "openrouter"
-  | "cloudflare";
+  | "cloudflare"
+  | "mistral";
 
 export interface CustomApiKeys {
   gemini?: string;
@@ -60,6 +61,7 @@ export interface CustomApiKeys {
   deepseek?: string;
   anthropic?: string;
   openrouter?: string;
+  mistral?: string;
   cloudflareToken?: string;
   cloudflareAccountId?: string;
 }

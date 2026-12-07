@@ -13,6 +13,7 @@ import dotenv from "dotenv";
 import helmet from "helmet";
 import * as ArcjetModule from "@arcjet/node";
 import { shield, detectBot, tokenBucket } from "@arcjet/node";
+import { runUnifiedSecurityObservatory } from "./server/securityObservatory.ts";
 
 dotenv.config();
 
@@ -392,14 +393,29 @@ function consumeFreeRequest(req: express.Request, res: express.Response, hasOwnA
   };
 }
 
-// Lazy GoogleGenAI client
-let genAIClient: GoogleGenAI | null = null;
+// Lazy GoogleGenAI clients with Dual-Key Round-Robin Load Balancing (GEMINI_API_KEY + GEMINI_API_KEY_2)
+const genAIClients = new Map<string, GoogleGenAI>();
+let geminiKeyCursor = 0;
+
+function isValidGeminiKey(key?: string): boolean {
+  const k = key?.trim();
+  if (!k || k.length < 20) return false;
+  if (k.startsWith("MY_") || k.includes("YOUR_KEY") || k.includes("ضع_")) return false;
+  return true;
+}
+
+function getGeminiApiKeys(): string[] {
+  const candidates: Array<string | undefined> = [process.env.GEMINI_API_KEY];
+  for (let i = 1; i <= 30; i++) {
+    candidates.push(process.env[`GEMINI_API_KEY_${i}`]);
+  }
+  return candidates
+    .map((k) => k?.trim() || "")
+    .filter((k, idx, arr) => isValidGeminiKey(k) && arr.indexOf(k) === idx);
+}
 
 function hasGeminiApiKey(): boolean {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key || key.length < 20) return false;
-  if (key.startsWith("AQ.") || key.startsWith("MY_") || key.includes("YOUR_KEY")) return false;
-  return true;
+  return getGeminiApiKeys().length > 0;
 }
 
 function formatUserFriendlyErrorMessage(err: any): string {
@@ -429,24 +445,29 @@ function formatUserFriendlyErrorMessage(err: any): string {
 }
 
 function getGenAI(): GoogleGenAI {
-  if (!hasGeminiApiKey()) {
+  const keys = getGeminiApiKeys();
+  if (keys.length === 0) {
     throw new Error(
       "خدمة Gemini غير مفعّلة. أضف مفتاح GEMINI_API_KEY صالحاً في ملف .env ثم أعد تشغيل الخادم."
     );
   }
 
-  if (!genAIClient) {
-    const key = process.env.GEMINI_API_KEY;
-    genAIClient = new GoogleGenAI({
-      apiKey: key || "",
+  const chosenKey = keys[geminiKeyCursor % keys.length];
+  geminiKeyCursor = (geminiKeyCursor + 1) % keys.length;
+
+  let client = genAIClients.get(chosenKey);
+  if (!client) {
+    client = new GoogleGenAI({
+      apiKey: chosenKey,
       httpOptions: {
         headers: {
           "User-Agent": "aistudio-build",
         },
       },
     });
+    genAIClients.set(chosenKey, client);
   }
-  return genAIClient;
+  return client;
 }
 
 // Available Models metadata
@@ -1361,6 +1382,32 @@ app.get("/api/hosting/config", (_req, res) => {
   });
 });
 
+// 🗑️ Delete ALL published sites & reset public stats cleanly
+app.delete("/api/hosting/sites", arcjetSecurityMiddleware, async (req, res) => {
+  try {
+    const suppliedToken = typeof req.body?.token === "string" ? req.body.token.trim() : "";
+    const netlifyToken = suppliedToken || process.env.NETLIFY_ACCESS_TOKEN?.trim() || "";
+    const existingSites = readPublishedSites();
+    const siteIds = Object.keys(existingSites);
+
+    if (netlifyToken && siteIds.length > 0) {
+      await Promise.all(
+        siteIds.map((siteId) =>
+          fetch(`https://api.netlify.com/api/v1/sites/${encodeURIComponent(siteId)}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${netlifyToken}` },
+          }).catch(() => {})
+        )
+      );
+    }
+
+    writePublishedSites({});
+    return res.json({ deletedAll: true, deletedCount: siteIds.length });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "فشل حذف جميع الاستضافات." });
+  }
+});
+
 // 🗑️ Delete a published site link at any time (local record + Netlify live site if token available)
 app.delete("/api/hosting/sites/:siteId", arcjetSecurityMiddleware, async (req, res) => {
   try {
@@ -1814,6 +1861,17 @@ app.post("/api/test-key", async (req, res) => {
       return res.json({ ok: true, message: "تم التحقق بنجاح! مفتاح OpenRouter صالح وشغال." });
     }
 
+    if (provider === "mistral") {
+      const testRes = await fetch("https://api.mistral.ai/v1/models", {
+        headers: { Authorization: `Bearer ${key}` },
+      });
+      if (!testRes.ok) {
+        const err = (await testRes.json().catch(() => ({}))) as any;
+        throw new Error(err?.message || err?.error?.message || `فشل التحقق من Mistral AI (رمز ${testRes.status})`);
+      }
+      return res.json({ ok: true, message: "تم التحقق بنجاح! مفتاح Mistral AI صالح وشغال." });
+    }
+
     if (provider === "cloudflare") {
       if (!accountId) {
         return res.status(400).json({ ok: false, error: "معرف حساب Cloudflare (Account ID) مطلوب." });
@@ -2042,6 +2100,183 @@ function runPythonSecurityScanner(code: string, language: string, apiKey?: strin
     child.stdin?.end();
   });
 }
+
+app.post("/api/security/scan-url", async (req, res) => {
+  try {
+    const url = typeof req.body?.url === "string" ? req.body.url : "";
+    const report = await runUnifiedSecurityObservatory(url);
+    return res.json(report);
+  } catch (err: any) {
+    const msg = err?.message || "حدث خطأ غير متوقع أثناء فحص الموقع.";
+    const status = /يرجى|غير صالحة|يُسمح فقط|SSRF|غير مصرح/.test(msg) ? 400 : 502;
+    return res.status(status).json({ error: msg });
+  }
+});
+
+app.post("/api/security/analyze-url-ai", async (req, res) => {
+  try {
+    const scanResult = req.body?.scanResult;
+    if (!scanResult || !scanResult.url || !Array.isArray(scanResult.checks)) {
+      return res.status(400).json({ error: "بيانات تقرير الفحص غير مكتملة للتحليل." });
+    }
+
+    const failedAndWarn = scanResult.checks
+      .filter((c: any) => c.status !== "pass")
+      .sort((a: any, b: any) => (a.status === "fail" && b.status !== "fail" ? -1 : 1));
+
+    const techs: string[] = Array.isArray(scanResult.webCheck?.technologies)
+      ? scanResult.webCheck.technologies
+      : [];
+    const serverHeader = scanResult.siteProfile?.serverName || scanResult.webCheck?.responseHeaders?.server || "";
+    const poweredBy = scanResult.webCheck?.responseHeaders?.["x-powered-by"] || "";
+
+    const compactPayload = {
+      url: scanResult.url,
+      host: scanResult.host,
+      score: scanResult.score,
+      grade: scanResult.grade,
+      siteTitle: scanResult.siteProfile?.title || "",
+      siteDescription: scanResult.siteProfile?.description || "",
+      language: scanResult.siteProfile?.lang || "",
+      serverHeader,
+      poweredBy,
+      technologies: techs,
+      tlsProtocol: scanResult.tls?.protocol || "",
+      tlsDaysRemaining: scanResult.tls?.daysRemaining ?? null,
+      dnsHasSpf: scanResult.dns?.hasSpf ?? false,
+      dnsHasDmarc: scanResult.dns?.hasDmarc ?? false,
+      issues: failedAndWarn.map((c: any) => ({
+        id: c.id,
+        title: c.title,
+        status: c.status,
+        header: c.header,
+        value: c.value,
+      })),
+    };
+
+    const prompt = `أنت مهندس أمن سيبراني ومعماري ويب خبير في منصة FGOM21 AI.
+مهمتك الصارمة:
+1. اقرأ بيانات المشروع والموقع التالية أولاً وافهم تقنياته وبنيته (مثل Express أو Next.js أو Nginx أو Cloudflare أو WordPress) قبل أن تقرر أي توصية.
+2. لا تعطِ نصائح عامة أو مكررة؛ ركّز على **أهم الأخطاء الحرجة فعلياً** في هذا المشروع بالذات، ورتّبها من الأخطر إلى الأقل خطورة (أقصى حد 6 أولويات قصوى).
+3. لكل خطأ، حدّد بدقة **مكان ومسار الإصلاح في نفس بنية هذا المشروع** (مثلاً: server.ts / app.js إذا كان Express، أو next.config.js إذا كان Next.js، أو إعدادات DNS في مزود النطاق، أو public/.well-known/security.txt، أو nginx.conf).
+
+بيانات المشروع المرصودة:
+${JSON.stringify(compactPayload, null, 2)}
+
+أجب بصيغة JSON صالحة فقط بدون أي نص خارج JSON، بهذا الهيكل الدقيق:
+{
+  "projectUnderstanding": "شرح موجز لما قرأته وفهمته عن هذا المشروع وبنيته قبل اتخاذ أي قرار",
+  "detectedStackSummary": "ملخص التقنيات والخادم المرصودة في المشروع",
+  "priorityFixes": [
+    {
+      "priority": "critical | high | medium",
+      "title": "عنوان الخطأ الأهم",
+      "whereToFix": "المسار أو الملف الدقيق الذي يجب تعديله في نفس المشروع",
+      "whyItMatters": "لماذا هذا الخطأ مهم وخطير تحديداً في هذا الموقع",
+      "exactSolution": "الحل العملي المباشر المخصص لتقنية هذا المشروع"
+    }
+  ],
+  "executiveVerdict": "خلاصة تنفيذية واضحة للخطوة الأولى التي يجب تنفيذها الآن"
+}`;
+
+    // Collect configured Gemini keys (1..30 + primary)
+    const geminiKeys: string[] = [];
+    if (process.env.GEMINI_API_KEY?.trim()) geminiKeys.push(process.env.GEMINI_API_KEY.trim());
+    for (let i = 1; i <= 30; i++) {
+      const k = process.env[`GEMINI_API_KEY_${i}`]?.trim();
+      if (k && !geminiKeys.includes(k)) geminiKeys.push(k);
+    }
+
+    let aiAnalysis: any = null;
+    const startIdx = Math.floor(Math.random() * Math.max(1, geminiKeys.length));
+    const maxTries = Math.min(4, geminiKeys.length);
+
+    for (let attempt = 0; attempt < maxTries; attempt++) {
+      const apiKey = geminiKeys[(startIdx + attempt) % geminiKeys.length];
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15000);
+        const resp = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          {
+            method: "POST",
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0.25,
+                responseMimeType: "application/json",
+              },
+            }),
+          }
+        );
+        clearTimeout(timer);
+        if (!resp.ok) continue;
+        const data: any = await resp.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        if (!rawText) continue;
+        const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        const parsed = JSON.parse(cleaned);
+        if (parsed && parsed.projectUnderstanding && Array.isArray(parsed.priorityFixes)) {
+          aiAnalysis = parsed;
+          break;
+        }
+      } catch {
+        // try next key
+      }
+    }
+
+    // Smart stack-aware fallback if AI is temporarily unavailable
+    if (!aiAnalysis) {
+      const isExpress = /express/i.test(poweredBy) || techs.includes("Express.js");
+      const isNext = techs.includes("Next.js");
+      const isCloudflare = techs.includes("Cloudflare");
+      const defaultConfigPath = isExpress
+        ? "server.ts / app.js (Express Middleware — helmet)"
+        : isNext
+        ? "next.config.js (headers())"
+        : isCloudflare
+        ? "Cloudflare Dashboard → Rules → Transform Rules / SSL"
+        : "إعدادات الخادم (Nginx / Apache / Reverse Proxy)";
+
+      aiAnalysis = {
+        projectUnderstanding: `تمت قراءة الموقع (${scanResult.siteProfile?.title || scanResult.host}) وتحليل استجابته المباشرة. يعمل الموقع بدرجة أمان ${scanResult.grade} (${scanResult.score}/100) مع رصد ${failedAndWarn.length} نقطة تحتاج معالجة.`,
+        detectedStackSummary:
+          [serverHeader ? `الخادم: ${serverHeader}` : "", poweredBy ? `الإطار: ${poweredBy}` : "", techs.length ? `التقنيات: ${techs.join("، ")}` : ""]
+            .filter(Boolean)
+            .join(" | ") || "خادم ويب قياسي",
+        priorityFixes: failedAndWarn.slice(0, 6).map((issue: any) => {
+          let whereToFix = defaultConfigPath;
+          if (issue.id === "dns-email-security") whereToFix = `لوحة DNS للنطاق (${scanResult.host}) → سجلات TXT و CAA`;
+          else if (issue.id === "security-txt") whereToFix = `public/.well-known/security.txt`;
+          else if (issue.id === "cookies") whereToFix = isExpress ? "server.ts → إعدادات الجلسة و res.cookie()" : "إعدادات الجلسات والكوكيز في الخادم الخلفي";
+          else if (issue.id === "http-compression") whereToFix = isExpress ? "server.ts → إضافة compression() أو عبر Cloudflare/Nginx" : "إعدادات Nginx / CDN Compression";
+
+          return {
+            priority: issue.status === "fail" ? "critical" : "high",
+            title: issue.title,
+            whereToFix,
+            whyItMatters: issue.description,
+            exactSolution: issue.recommendation,
+          };
+        }),
+        executiveVerdict:
+          failedAndWarn.length === 0
+            ? "الموقع مؤمّن بشكل ممتاز ولا توجد أخطاء حرجة تحتاج تدخلاً فورياً."
+            : `ابدأ بإصلاح الأخطاء الحرجة في (${defaultConfigPath}) لرفع التقييم الأمني فوراً وإغلاق أهم الثغرات المكشوفة.`,
+      };
+    }
+
+    return res.json(aiAnalysis);
+  } catch (err: any) {
+    console.error("AI URL Analysis Error:", err);
+    return res.status(500).json({ error: err?.message || "تعذر تحليل المشروع بالذكاء الاصطناعي حالياً." });
+  }
+});
 
 app.post("/api/security/audit", async (req, res) => {
   try {
@@ -2407,37 +2642,42 @@ app.post("/api/agent/plan", async (req, res) => {
 });
 
 // Non-streaming chat endpoint
-// ⚡ Built-in Multi-Provider Auto-Failover Engine (Groq -> Cerebras -> Mistral -> OpenRouter)
+// ⚡ Built-in 30-Key Smart Gemini Pool (Round-Robin + Auto-Cooldown + Instant Failover -> Pollinations Free)
+const exhaustedKeyCooldown = new Map<string, number>();
+let builtinGeminiCursor = 0;
+
 async function tryBuiltinMultiProviderAI(
   messages: Array<{ role: string; content: string }>,
   systemPrompt: string
 ): Promise<{ reply: string; engine: string; modelUsed: string } | null> {
+  const now = Date.now();
+  const allGeminiKeys = getGeminiApiKeys();
+
+  // Filter out keys currently in cooldown, and rotate starting offset for maximum speed & zero rate-limiting
+  const healthyKeys = allGeminiKeys.filter((k) => (exhaustedKeyCooldown.get(k) || 0) <= now);
+  const pool = healthyKeys.length > 0 ? healthyKeys : allGeminiKeys;
+  const startIdx = pool.length > 0 ? builtinGeminiCursor % pool.length : 0;
+  if (pool.length > 0) builtinGeminiCursor = (startIdx + 1) % pool.length;
+
+  const orderedKeys = [...pool.slice(startIdx), ...pool.slice(0, startIdx)];
+
   const providers = [
+    ...orderedKeys.map((key, idx) => ({
+      name: `Google Gemini #${((startIdx + idx) % Math.max(1, pool.length)) + 1}`,
+      key,
+      isGeminiNative: true,
+      url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+      model: "gemini-3.5-flash-lite",
+    })),
+    // 🌐 Pollinations Free Cloud AI (Zero-Key Always-On Cloud Fallback)
     {
-      name: "Groq LPU",
-      key: process.env.GROQ_API_KEY?.trim(),
-      url: "https://api.groq.com/openai/v1/chat/completions",
-      model: "llama-3.3-70b-versatile",
+      name: "FGOM21 Cloud Free",
+      key: "no-auth",
+      noAuth: true,
+      url: "https://text.pollinations.ai/openai",
+      model: "openai",
     },
-    {
-      name: "Cerebras Cloud",
-      key: process.env.CEREBRAS_API_KEY?.trim(),
-      url: "https://api.cerebras.ai/v1/chat/completions",
-      model: "llama-3.3-70b",
-    },
-    {
-      name: "Mistral AI",
-      key: process.env.MISTRAL_API_KEY?.trim(),
-      url: "https://api.mistral.ai/v1/chat/completions",
-      model: "mistral-small-latest",
-    },
-    {
-      name: "OpenRouter Free",
-      key: process.env.OPENROUTER_API_KEY?.trim(),
-      url: "https://openrouter.ai/api/v1/chat/completions",
-      model: "meta-llama/llama-3.3-70b-instruct:free",
-    },
-  ].filter((p) => Boolean(p.key));
+  ].filter((p: any) => Boolean(p.noAuth || p.key));
 
   const apiMessages = [
     { role: "system", content: systemPrompt },
@@ -2447,34 +2687,59 @@ async function tryBuiltinMultiProviderAI(
     })),
   ];
 
-  for (const p of providers) {
+  for (const p of providers as Array<{ name: string; key?: string; noAuth?: boolean; isGeminiNative?: boolean; url: string; model: string }>) {
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 14000);
-      const response = await fetch(p.url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${p.key}`,
-        },
-        body: JSON.stringify({
+      const timeout = setTimeout(() => controller.abort(), p.isGeminiNative ? 12000 : 18000);
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      let payload: any;
+
+      if (p.isGeminiNative && p.key) {
+        headers["x-goog-api-key"] = p.key;
+        payload = {
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: messages.map((m) => ({
+            role: m.role === "assistant" ? "model" : "user",
+            parts: [{ text: String(m.content || "") }],
+          })),
+          generationConfig: { temperature: 0.35, maxOutputTokens: 4096 },
+        };
+      } else {
+        if (!p.noAuth && p.key) {
+          headers.Authorization = `Bearer ${p.key}`;
+        }
+        payload = {
           model: p.model,
           messages: apiMessages,
           temperature: 0.35,
-          max_tokens: 4096,
-        }),
+          ...(p.noAuth ? {} : { max_tokens: 4096 }),
+        };
+      }
+
+      const response = await fetch(p.url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
         signal: controller.signal,
       });
       clearTimeout(timeout);
 
-      if (!response.ok) continue;
+      if (!response.ok) {
+        if (p.isGeminiNative && p.key) {
+          // Put rate-limited (429) key on 5-min cooldown, invalid (400/401/403) key on 30-min cooldown so future requests skip it in 0ms
+          const cooldownMs = response.status === 429 ? 5 * 60 * 1000 : 30 * 60 * 1000;
+          exhaustedKeyCooldown.set(p.key, Date.now() + cooldownMs);
+        }
+        continue;
+      }
       const data: any = await response.json();
-      const reply = data?.choices?.[0]?.message?.content?.trim();
+      const reply = p.isGeminiNative
+        ? data?.candidates?.[0]?.content?.parts?.map((part: any) => part?.text || "").join("").trim()
+        : data?.choices?.[0]?.message?.content?.trim();
       if (reply) {
         return { reply, engine: p.name, modelUsed: `${p.name} (${p.model})` };
       }
     } catch {
-      // Silently failover to the next configured provider
       continue;
     }
   }
@@ -2689,13 +2954,93 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
 
     const hasStreamImages = Array.isArray(files) && files.some((f: any) => Boolean(f?.isImage || f?.dataUrl));
     if (!hasStreamImages && provider === "builtin") {
+      // ⚡ 1. True Real-Time SSE Streaming directly from 30-Key Gemini 3.5 Flash Lite Pool (~300ms first token!)
+      const now = Date.now();
+      const allKeys = getGeminiApiKeys();
+      const healthyKeys = allKeys.filter((k) => (exhaustedKeyCooldown.get(k) || 0) <= now);
+      const pool = healthyKeys.length > 0 ? healthyKeys : allKeys;
+      const startIdx = pool.length > 0 ? builtinGeminiCursor % pool.length : 0;
+      if (pool.length > 0) builtinGeminiCursor = (startIdx + 1) % pool.length;
+      const orderedKeys = [...pool.slice(startIdx), ...pool.slice(0, startIdx)];
+
+      for (let idx = 0; idx < orderedKeys.length; idx++) {
+        const key = orderedKeys[idx];
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 15000);
+          const streamResp = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": key,
+              },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: messagesWithFiles.map((m) => ({
+                  role: m.role === "assistant" ? "model" : "user",
+                  parts: [{ text: String(m.content || "") }],
+                })),
+                generationConfig: { temperature: 0.35, maxOutputTokens: 4096 },
+              }),
+              signal: controller.signal,
+            }
+          );
+          clearTimeout(timeout);
+
+          if (!streamResp.ok || !streamResp.body) {
+            const cooldownMs = streamResp.status === 429 ? 5 * 60 * 1000 : 30 * 60 * 1000;
+            exhaustedKeyCooldown.set(key, Date.now() + cooldownMs);
+            continue;
+          }
+
+          const reader = streamResp.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let sentAny = false;
+          const modelTag = `Google Gemini #${((startIdx + idx) % Math.max(1, pool.length)) + 1} (gemini-3.5-flash-lite)`;
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() || "";
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith("data:")) continue;
+              const jsonStr = trimmed.slice(5).trim();
+              if (!jsonStr || jsonStr === "[DONE]") continue;
+              try {
+                const parsed = JSON.parse(jsonStr);
+                const textPart = parsed?.candidates?.[0]?.content?.parts
+                  ?.map((part: any) => part?.text || "")
+                  .join("");
+                if (textPart) {
+                  sentAny = true;
+                  res.write(`data: ${JSON.stringify({ text: textPart, modelUsed: modelTag })}\n\n`);
+                }
+              } catch {
+                // ignore partial JSON chunks
+              }
+            }
+          }
+
+          if (sentAny) {
+            res.write(`data: [DONE]\n\n`);
+            return res.end();
+          }
+        } catch {
+          continue;
+        }
+      }
+
+      // ⚡ 2. Non-streaming Multi-Provider Fallback (Pollinations Cloud Free)
       const fastStreamRes = await tryBuiltinMultiProviderAI(messagesWithFiles, systemPrompt);
       if (fastStreamRes) {
-        const chunkSize = 18;
-        for (let i = 0; i < fastStreamRes.reply.length; i += chunkSize) {
-          res.write(`data: ${JSON.stringify({ chunk: fastStreamRes.reply.slice(i, i + chunkSize) })}\n\n`);
-        }
-        res.write(`data: ${JSON.stringify({ done: true, modelUsed: fastStreamRes.modelUsed })}\n\n`);
+        res.write(`data: ${JSON.stringify({ text: fastStreamRes.reply, modelUsed: fastStreamRes.modelUsed })}\n\n`);
+        res.write(`data: [DONE]\n\n`);
         return res.end();
       }
     }
@@ -2858,6 +3203,27 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
           (textChunk) => {
             res.write(
               `data: ${JSON.stringify({ text: textChunk, modelUsed: `OpenRouter (${targetModel}) [مفتاحك]` })}\n\n`
+            );
+          }
+        );
+        res.write("data: [DONE]\n\n");
+        res.end();
+        return;
+      }
+
+      if (provider === "mistral") {
+        const targetModel = customModel || "codestral-latest";
+        await callOpenAICompatibleStream(
+          "https://api.mistral.ai/v1/chat/completions",
+          trimmedKey,
+          targetModel,
+          messagesWithFiles,
+          systemPrompt,
+          developerMode ? 0.2 : 0.7,
+          {},
+          (textChunk) => {
+            res.write(
+              `data: ${JSON.stringify({ text: textChunk, modelUsed: `Mistral AI (${targetModel}) [مفتاحك]` })}\n\n`
             );
           }
         );

@@ -200,6 +200,8 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
   const [agentResult, setAgentResult] = useState<AgentResult | null>(null);
   const [activeFileIndex, setActiveFileIndex] = useState(0);
   const [rightTab, setRightTab] = useState<"code" | "plan">("code");
+  const [mobileView, setMobileView] = useState<"setup" | "workspace">("setup");
+  const [wrapCodeLines, setWrapCodeLines] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [copiedFile, setCopiedFile] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -258,6 +260,7 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
     setProgress(8);
     setBuildPhase("analyzing");
     setRightTab("code");
+    setMobileView("workspace");
     setAgentLog([
       { text: "⚡ تشغيل محرك FGOM21 Autonomous Builder...", type: "info" },
     ]);
@@ -430,8 +433,139 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
     onClose();
   };
 
+  const formatCssCode = (rawCss: string): string => {
+    let out = "";
+    let depth = 0;
+    let inSingle = false;
+    let inDouble = false;
+    let inComment = false;
+    const src = rawCss.replace(/\r\n/g, "\n").trim();
+
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      const next = src[i + 1];
+
+      if (inComment) {
+        out += ch;
+        if (ch === "*" && next === "/") {
+          out += "/";
+          i++;
+          inComment = false;
+          out += "\n" + "  ".repeat(depth);
+        }
+        continue;
+      }
+
+      if (!inSingle && !inDouble && ch === "/" && next === "*") {
+        inComment = true;
+        out += "/*";
+        i++;
+        continue;
+      }
+
+      if (ch === "'" && !inDouble && src[i - 1] !== "\\") {
+        inSingle = !inSingle;
+        out += ch;
+        continue;
+      }
+      if (ch === '"' && !inSingle && src[i - 1] !== "\\") {
+        inDouble = !inDouble;
+        out += ch;
+        continue;
+      }
+
+      if (inSingle || inDouble) {
+        out += ch;
+        continue;
+      }
+
+      if (ch === "{") {
+        out = out.replace(/[ \t]+$/, "") + " {\n";
+        depth++;
+        out += "  ".repeat(depth);
+      } else if (ch === ";") {
+        out = out.replace(/[ \t]+$/, "") + ";\n" + "  ".repeat(depth);
+      } else if (ch === "}") {
+        depth = Math.max(0, depth - 1);
+        out = out.replace(/[ \t\n]+$/, "") + "\n" + "  ".repeat(depth) + "}";
+        out += depth === 0 ? "\n\n" : "\n" + "  ".repeat(depth);
+      } else if (ch === "\n") {
+        if (!out.endsWith("\n") && !out.endsWith("  ".repeat(depth))) {
+          out += " ";
+        }
+      } else if ((ch === " " || ch === "\t") && (out.endsWith("\n") || out.endsWith("  ".repeat(depth)) || out.endsWith(" "))) {
+        continue;
+      } else {
+        out += ch;
+      }
+    }
+
+    return out
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  };
+
+  const formatJsCode = (rawJs: string): string => {
+    const lines = rawJs.replace(/\r\n/g, "\n").trim().split("\n");
+    const expanded: string[] = [];
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      const indentMatch = rawLine.match(/^(\s*)/);
+      const baseIndent = indentMatch ? indentMatch[1] : "";
+
+      // Expand compact single-line object literals with 2+ properties (e.g. { id: 1, title: "...", ... })
+      const inlineObjMatch = trimmed.match(/^(.*?)(\{\s*[a-zA-Z_$][\w$]*\s*:[^}]*,[^}]*\})(.*)$/);
+      if (inlineObjMatch && trimmed.length > 52 && !trimmed.startsWith("//") && !trimmed.includes("=>")) {
+        const prefix = inlineObjMatch[1];
+        const objInner = inlineObjMatch[2].slice(1, -1).trim();
+        const suffix = inlineObjMatch[3];
+        // Split top-level commas inside the object literal
+        const props: string[] = [];
+        let cur = "";
+        let inS = false;
+        let inD = false;
+        for (let i = 0; i < objInner.length; i++) {
+          const c = objInner[i];
+          if (c === "'" && !inD && objInner[i - 1] !== "\\") inS = !inS;
+          else if (c === '"' && !inS && objInner[i - 1] !== "\\") inD = !inD;
+          if (c === "," && !inS && !inD) {
+            if (cur.trim()) props.push(cur.trim());
+            cur = "";
+          } else {
+            cur += c;
+          }
+        }
+        if (cur.trim()) props.push(cur.trim());
+
+        if (props.length >= 2) {
+          expanded.push(`${baseIndent}${prefix}{`);
+          props.forEach((p, idx) => {
+            expanded.push(`${baseIndent}  ${p}${idx < props.length - 1 ? "," : ""}`);
+          });
+          expanded.push(`${baseIndent}}${suffix}`);
+          continue;
+        }
+      }
+
+      expanded.push(rawLine);
+    }
+
+    return expanded.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  };
+
   const currentFile = agentResult?.files?.[activeFileIndex];
-  const currentFileLines = currentFile ? currentFile.content.split("\n") : [];
+  const formattedCurrentFileContent = currentFile
+    ? currentFile.name.toLowerCase().endsWith(".css")
+      ? formatCssCode(currentFile.content)
+      : /\.(js|ts|jsx|tsx)$/i.test(currentFile.name)
+      ? formatJsCode(currentFile.content)
+      : currentFile.content
+    : "";
+  const currentFileLines = formattedCurrentFileContent
+    ? formattedCurrentFileContent.split("\n")
+    : [];
 
   const getStageState = (stageKey: BuildPhase) => {
     const order: BuildPhase[] = ["analyzing", "architecting", "coding", "verifying", "done"];
@@ -491,10 +625,45 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
           </button>
         </div>
 
+        {/* Mobile View Switcher (Full-Height Setup vs Output/Files) */}
+        <div className="lg:hidden px-3 py-2 border-b border-white/[0.08] bg-[#0b0b0e] flex items-center gap-2 shrink-0" dir="rtl">
+          <button
+            type="button"
+            onClick={() => setMobileView("setup")}
+            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              mobileView === "setup"
+                ? "bg-teal-500/15 border-teal-500/45 text-teal-200"
+                : "bg-white/[0.02] border-white/[0.08] text-neutral-400 hover:text-neutral-200"
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>إعداد المشروع</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileView("workspace")}
+            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              mobileView === "workspace"
+                ? "bg-teal-500/15 border-teal-500/45 text-teal-200"
+                : "bg-white/[0.02] border-white/[0.08] text-neutral-400 hover:text-neutral-200"
+            }`}
+          >
+            <Bot className="w-3.5 h-3.5" />
+            <span>النتائج والملفات</span>
+            {isRunning && <span className="w-2 h-2 rounded-full bg-teal-400 animate-pulse" />}
+            {!isRunning && agentResult?.files?.length ? (
+              <span className="px-1.5 py-0.2 rounded-full bg-teal-500/20 text-teal-300 text-[10px] font-mono">
+                {agentResult.files.length}
+              </span>
+            ) : null}
+          </button>
+        </div>
+
         {/* Workspace Grid */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x lg:divide-x-reverse divide-white/[0.08]">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 lg:divide-x lg:divide-x-reverse divide-white/[0.08]">
           {/* Mission Control Panel (Right in RTL) */}
-          <div className="lg:col-span-5 flex flex-col min-h-0 bg-[#0b0b0e] p-4 sm:p-5 space-y-4 overflow-y-auto">
+          <div className={`${mobileView === "setup" ? "flex" : "hidden"} lg:flex lg:col-span-5 flex-col min-h-0 bg-[#0b0b0e] p-4 sm:p-5 space-y-4 overflow-y-auto`}>
             {/* Prompt Section */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -534,7 +703,7 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
                 <Layers className="w-3.5 h-3.5 text-neutral-500" />
                 <span>قوالب مشاريع احترافية جاهزة</span>
               </span>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {PRESET_TASKS.map((preset) => {
                   const Icon = preset.icon;
                   const isSelected = selectedPresetId === preset.id;
@@ -546,22 +715,27 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
                         setTaskPrompt(preset.task);
                         setSelectedPresetId(preset.id);
                       }}
-                      className={`group p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
+                      dir="rtl"
+                      className={`group p-3 rounded-xl border text-right transition-all cursor-pointer overflow-hidden space-y-1.5 ${
                         isSelected
                           ? "bg-teal-500/10 border-teal-500/45 shadow-sm shadow-teal-950/50"
                           : "bg-white/[0.02] border-white/[0.07] hover:bg-white/[0.05] hover:border-white/[0.15]"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1.5 mb-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <Icon className={`w-3.5 h-3.5 shrink-0 ${isSelected ? "text-teal-300" : "text-teal-400/80"}`} />
-                          <span className="font-bold text-[11px] text-neutral-100 truncate">{preset.title}</span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2 min-w-0 flex-1">
+                          <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${isSelected ? "text-teal-300" : "text-teal-400/80"}`} />
+                          <span className="font-bold text-xs text-neutral-100 leading-snug break-words">
+                            {preset.title}
+                          </span>
                         </div>
-                        <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-white/[0.05] text-neutral-400 shrink-0">
+                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.06] text-neutral-300 shrink-0 whitespace-nowrap">
                           {preset.badge}
                         </span>
                       </div>
-                      <div className="text-[10px] text-neutral-500 line-clamp-1 leading-relaxed">{preset.task}</div>
+                      <p className="text-[11px] text-neutral-400 line-clamp-2 leading-relaxed text-right">
+                        {preset.task}
+                      </p>
                     </button>
                   );
                 })}
@@ -685,7 +859,7 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
           </div>
 
           {/* Output & IDE Workspace Panel (Left in RTL) */}
-          <div className="lg:col-span-7 flex flex-col min-h-0 bg-[#08080a]">
+          <div className={`${mobileView === "workspace" ? "flex" : "hidden"} lg:flex lg:col-span-7 flex-col min-h-0 bg-[#08080a]`}>
             {errorMessage && (
               <div className="m-4 p-3.5 rounded-xl bg-red-950/40 border border-red-500/35 text-red-200 text-xs flex items-center justify-between gap-3">
                 <span>{errorMessage}</span>
@@ -824,24 +998,24 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
             {agentResult && !isRunning && (
               <div className="flex-1 flex flex-col min-h-0">
                 {/* Project Header & Actions */}
-                <div className="p-3.5 border-b border-white/[0.08] bg-neutral-950/90 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2 truncate">
-                      <FolderCode className="w-4 h-4 text-teal-400 shrink-0" />
-                      <span className="truncate">{agentResult.title}</span>
+                <div className="p-3.5 border-b border-white/[0.08] bg-neutral-950/90 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0" dir="rtl">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <h3 className="text-sm font-bold text-white flex items-start gap-2 leading-snug">
+                      <FolderCode className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
+                      <span className="break-words">{agentResult.title}</span>
                     </h3>
                     {agentResult.summary && (
-                      <p className="text-[11px] text-neutral-400 mt-0.5 line-clamp-1">{agentResult.summary}</p>
+                      <p className="text-[11px] text-neutral-400 leading-relaxed break-words">{agentResult.summary}</p>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
                     <button
                       type="button"
                       onClick={handleLaunchInSandbox}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-l from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-950/50 transition-all cursor-pointer"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-lg bg-gradient-to-l from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-xs shadow-md shadow-emerald-950/50 transition-all cursor-pointer whitespace-nowrap"
                     >
-                      <Eye className="w-3.5 h-3.5" />
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
                       <span>تشغيل فوري</span>
                     </button>
 
@@ -849,9 +1023,9 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
                       type="button"
                       onClick={handleDownloadZip}
                       disabled={isDownloading}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-neutral-200 font-semibold text-xs transition-colors cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-neutral-200 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <Download className="w-3.5 h-3.5 text-teal-400" />
+                      <Download className="w-3.5 h-3.5 text-teal-400 shrink-0" />
                       <span>ZIP</span>
                     </button>
 
@@ -860,42 +1034,42 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
                         type="button"
                         onClick={handleSendResultToChat}
                         title="إرسال ملخص المشروع للمحادثة"
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-neutral-200 font-semibold text-xs transition-colors cursor-pointer"
+                        className="flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-neutral-200 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        <MessageSquarePlus className="w-3.5 h-3.5 text-sky-400" />
-                        <span className="hidden sm:inline">للمحادثة</span>
+                        <MessageSquarePlus className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                        <span>للمحادثة</span>
                       </button>
                     )}
                   </div>
                 </div>
 
                 {/* Workspace Mode Switcher + File Tabs */}
-                <div className="border-b border-white/[0.08] bg-neutral-900/40 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0">
-                  <div className="flex items-center gap-1 bg-black/40 p-0.5 rounded-lg border border-white/[0.06]">
+                <div className="border-b border-white/[0.08] bg-neutral-900/40 px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0" dir="rtl">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-1 bg-black/40 p-1 rounded-lg border border-white/[0.06] shrink-0">
                     <button
                       type="button"
                       onClick={() => setRightTab("code")}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                      className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                         rightTab === "code" ? "bg-teal-500/20 text-teal-300" : "text-neutral-400 hover:text-neutral-200"
                       }`}
                     >
-                      <FileCode className="w-3.5 h-3.5" />
+                      <FileCode className="w-3.5 h-3.5 shrink-0" />
                       <span>الملفات ({agentResult.files.length})</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setRightTab("plan")}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                      className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                         rightTab === "plan" ? "bg-teal-500/20 text-teal-300" : "text-neutral-400 hover:text-neutral-200"
                       }`}
                     >
-                      <BookOpen className="w-3.5 h-3.5" />
+                      <BookOpen className="w-3.5 h-3.5 shrink-0" />
                       <span>الخطة والتشغيل</span>
                     </button>
                   </div>
 
                   {rightTab === "code" && (
-                    <div className="flex items-center gap-1 overflow-x-auto" dir="ltr">
+                    <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
                       {agentResult.files.map((file, idx) => (
                         <button
                           key={idx}
@@ -903,11 +1077,11 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
                           onClick={() => setActiveFileIndex(idx)}
                           className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer shrink-0 ${
                             activeFileIndex === idx
-                              ? "bg-white/[0.09] text-white border border-white/[0.12] font-semibold"
-                              : "text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.04]"
+                              ? "bg-white/[0.09] text-white border border-white/[0.15] font-semibold"
+                              : "bg-white/[0.02] border border-white/[0.06] text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.05]"
                           }`}
                         >
-                          <span className={`w-2 h-2 rounded-full ${getFileDotColor(file.name)}`} />
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${getFileDotColor(file.name)}`} />
                           <span>{file.name}</span>
                         </button>
                       ))}
@@ -918,32 +1092,64 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
                 {/* Tab Content */}
                 {rightTab === "code" && currentFile ? (
                   <div className="flex-1 flex flex-col min-h-0 bg-[#050507]">
-                    <div className="h-9 border-b border-white/[0.06] px-4 flex items-center justify-between bg-white/[0.02] text-xs text-neutral-400 shrink-0">
-                      <span className="font-mono truncate text-[11px]" dir="ltr">
-                        {currentFile.name} — <span className="text-neutral-500 font-sans">{currentFile.description}</span>
+                    <div className="min-h-9 border-b border-white/[0.06] px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 bg-white/[0.02] text-xs text-neutral-400 shrink-0">
+                      <span className="font-mono truncate text-[11px] min-w-0" dir="ltr">
+                        {currentFile.name}
+                        <span className="hidden sm:inline text-neutral-500 font-sans"> — {currentFile.description}</span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(currentFile.content);
-                          setCopiedFile(true);
-                          setTimeout(() => setCopiedFile(false), 2000);
-                        }}
-                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.09] text-[11px] text-neutral-200 transition-colors cursor-pointer shrink-0"
-                      >
-                        {copiedFile ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedFile ? "تم النسخ" : "نسخ الكود"}</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setWrapCodeLines((w) => !w)}
+                          className={`px-2 py-1 rounded-md text-[10px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                            wrapCodeLines
+                              ? "bg-teal-500/15 border-teal-500/40 text-teal-300"
+                              : "bg-white/[0.04] border-white/[0.08] text-neutral-400 hover:text-neutral-200"
+                          }`}
+                        >
+                          {wrapCodeLines ? "التفاف: مفعّل" : "التفاف: متوقف"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(formattedCurrentFileContent);
+                            setCopiedFile(true);
+                            setTimeout(() => setCopiedFile(false), 2000);
+                          }}
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/[0.04] hover:bg-white/[0.09] text-[11px] text-neutral-200 transition-colors cursor-pointer shrink-0"
+                        >
+                          {copiedFile ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>{copiedFile ? "تم النسخ" : "نسخ الكود"}</span>
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex-1 overflow-auto p-3 font-mono text-xs text-neutral-200" dir="ltr">
-                      <div className="table w-full">
+                    <div
+                      className="flex-1 overflow-auto p-2.5 sm:p-4 font-mono text-[11px] sm:text-[13px] text-neutral-200 text-left bg-[#06070a]"
+                      dir="ltr"
+                      style={{
+                        direction: "ltr",
+                        textAlign: "left",
+                        unicodeBidi: "isolate",
+                        fontVariantLigatures: "none",
+                      }}
+                    >
+                      <div className={wrapCodeLines ? "w-full" : "min-w-max"}>
                         {currentFileLines.map((line, idx) => (
-                          <div key={idx} className="table-row hover:bg-white/[0.03]">
-                            <span className="table-cell select-none pr-4 text-right text-neutral-600 text-[11px] w-10">
+                          <div
+                            key={idx}
+                            className="flex items-start hover:bg-white/[0.04] rounded px-1 leading-5 sm:leading-6"
+                          >
+                            <span className="select-none w-7 sm:w-10 pr-2 sm:pr-3 mr-2 sm:mr-3 text-right text-neutral-600 text-[10px] sm:text-[11px] border-r border-white/[0.06] shrink-0">
                               {idx + 1}
                             </span>
-                            <span className="table-cell whitespace-pre-wrap break-all leading-relaxed">{line || " "}</span>
+                            <span
+                              className={`text-left text-neutral-100 flex-1 min-w-0 ${
+                                wrapCodeLines ? "whitespace-pre-wrap break-words" : "whitespace-pre"
+                              }`}
+                            >
+                              {line || " "}
+                            </span>
                           </div>
                         ))}
                       </div>

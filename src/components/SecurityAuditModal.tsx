@@ -25,7 +25,110 @@ import {
   FileText,
   Trash2,
   Crosshair,
+  Globe,
+  Code2,
+  Clock,
+  ExternalLink,
+  ShieldCheck,
+  XCircle,
 } from "lucide-react";
+
+interface ObservatoryCheck {
+  id: string;
+  engine?: "mdn-observatory" | "sslyze-tls" | "web-check";
+  title: string;
+  header: string;
+  status: "pass" | "warn" | "fail";
+  scoreDelta: number;
+  value: string;
+  description: string;
+  recommendation: string;
+}
+
+interface TlsInspectionReport {
+  supported: boolean;
+  protocol: string;
+  cipherName: string;
+  cipherVersion: string;
+  authorized: boolean;
+  authorizationError: string;
+  subjectCN: string;
+  issuer: string;
+  validFrom: string;
+  validTo: string;
+  daysRemaining: number | null;
+  sans: string[];
+  fingerprint256: string;
+  grade: string;
+}
+
+interface DnsSecurityReport {
+  ipv4: string[];
+  ipv6: string[];
+  ns: string[];
+  mx: string[];
+  caa: string[];
+  hasSpf: boolean;
+  spfRecord: string;
+  hasDmarc: boolean;
+  dmarcRecord: string;
+}
+
+interface WebCheckStandardsReport {
+  securityTxt: { exists: boolean; url: string; preview: string };
+  robotsTxt: { exists: boolean; url: string; preview: string };
+  sitemapXml: { exists: boolean; url: string };
+  redirectChain: Array<{ url: string; status: number }>;
+  technologies: string[];
+  responseHeaders: Record<string, string>;
+}
+
+interface SiteProfileMetadata {
+  title: string;
+  description: string;
+  favicon: string;
+  previewImage: string;
+  lang: string;
+  canonical: string;
+  contentType: string;
+  pageSizeKb: number;
+  serverName: string;
+  themeColor: string;
+}
+
+interface ObservatoryScanResult {
+  url: string;
+  host: string;
+  statusCode: number;
+  elapsedMs: number;
+  score: number;
+  grade: string;
+  passedCount: number;
+  warnCount: number;
+  failedCount: number;
+  authorizedPassiveOnly?: boolean;
+  siteProfile?: SiteProfileMetadata;
+  enginesUsed?: string[];
+  checks: ObservatoryCheck[];
+  tls?: TlsInspectionReport;
+  dns?: DnsSecurityReport;
+  webCheck?: WebCheckStandardsReport;
+  fixSnippet: string;
+  scannedAt: string;
+}
+
+interface AiUrlAnalysis {
+  projectUnderstanding: string;
+  detectedStackSummary: string;
+  priorityFixes: Array<{
+    priority: "critical" | "high" | "medium";
+    title: string;
+    whereToFix: string;
+    whyItMatters: string;
+    exactSolution: string;
+  }>;
+  executiveVerdict: string;
+}
 
 interface SecurityAuditModalProps {
   isOpen: boolean;
@@ -146,6 +249,114 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
   const [showHistory, setShowHistory] = useState(false);
   const [highlightedLine, setHighlightedLine] = useState<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // HTTP Observatory (Live URL Security Scanner) state
+  const [scannerMode, setScannerMode] = useState<"code" | "url">("url");
+  const [targetUrl, setTargetUrl] = useState("");
+  const [isScanningUrl, setIsScanningUrl] = useState(false);
+  const [urlScanResult, setUrlScanResult] = useState<ObservatoryScanResult | null>(null);
+  const [urlScanError, setUrlScanError] = useState("");
+  const [copiedUrlReport, setCopiedUrlReport] = useState(false);
+  const [urlResultTab, setUrlResultTab] = useState<"checks" | "positives" | "negatives" | "tls" | "webcheck">("checks");
+  const [aiUrlAnalysis, setAiUrlAnalysis] = useState<AiUrlAnalysis | null>(null);
+  const [isAnalyzingUrlAi, setIsAnalyzingUrlAi] = useState(false);
+  const [aiUrlError, setAiUrlError] = useState("");
+
+  const handleAnalyzeUrlWithAi = async (reportToAnalyze?: ObservatoryScanResult) => {
+    const target = reportToAnalyze ?? urlScanResult;
+    if (!target) return;
+    setIsAnalyzingUrlAi(true);
+    setAiUrlError("");
+    try {
+      const res = await fetch("/api/security/analyze-url-ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scanResult: target }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAiUrlError(data?.error || "تعذر تحليل المشروع بالذكاء الاصطناعي حالياً.");
+      } else {
+        setAiUrlAnalysis(data as AiUrlAnalysis);
+      }
+    } catch (err: any) {
+      setAiUrlError(err?.message || "حدث خطأ في الاتصال أثناء تحليل الذكاء الاصطناعي.");
+    } finally {
+      setIsAnalyzingUrlAi(false);
+    }
+  };
+
+  const handleScanUrl = async (overrideUrl?: string) => {
+    const urlToScan = (overrideUrl ?? targetUrl).trim();
+    if (!urlToScan) {
+      setUrlScanError("يرجى إدخال رابط الموقع المراد فحصه.");
+      return;
+    }
+    if (overrideUrl) setTargetUrl(overrideUrl);
+    setIsScanningUrl(true);
+    setUrlScanError("");
+    try {
+      const res = await fetch("/api/security/scan-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: urlToScan }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setUrlScanError(data?.error || "تعذر فحص الموقع حالياً.");
+        setUrlScanResult(null);
+      } else {
+        const scanned = data as ObservatoryScanResult;
+        setUrlScanResult(scanned);
+        setAiUrlAnalysis(null);
+        setAiUrlError("");
+        void handleAnalyzeUrlWithAi(scanned);
+      }
+    } catch (err: any) {
+      setUrlScanError(err?.message || "حدث خطأ في الاتصال بالخادم.");
+    } finally {
+      setIsScanningUrl(false);
+    }
+  };
+
+  const buildObservatoryMarkdown = (r: ObservatoryScanResult) => {
+    const lines = [
+      `# تقرير مرصد الأمان (FGOM21 HTTP Observatory)`,
+      `- **الموقع:** ${r.url}`,
+      `- **التقييم:** ${r.grade} (${r.score}/100)`,
+      `- **رمز الاستجابة:** HTTP ${r.statusCode} (${r.elapsedMs}ms)`,
+      `- **النتائج:** ✅ ${r.passedCount} ناجح | ⚠️ ${r.warnCount} تحذير | ❌ ${r.failedCount} فشل`,
+      ``,
+      `## تفاصيل الفحوصات (${r.checks.length})`,
+      ...r.checks.map(
+        (c, i) =>
+          `### ${i + 1}. ${c.title} — ${c.status === "pass" ? "✅ ناجح" : c.status === "warn" ? "⚠️ تحذير" : "❌ فشل"} (${c.scoreDelta > 0 ? `+${c.scoreDelta}` : c.scoreDelta})\n- **الترويسة:** \`${c.header}\`\n- **القيمة الحالية:** \`${c.value}\`\n- **التحليل:** ${c.description}\n- **التوصية:** ${c.recommendation}`
+      ),
+      ``,
+      `## كود الإصلاح الموصى به (Express + Helmet)`,
+      "```ts",
+      r.fixSnippet,
+      "```",
+    ];
+    return lines.join("\n");
+  };
+
+  const downloadObservatoryReport = (format: "md" | "json") => {
+    if (!urlScanResult) return;
+    const content =
+      format === "json"
+        ? JSON.stringify(urlScanResult, null, 2)
+        : buildObservatoryMarkdown(urlScanResult);
+    const blob = new Blob([content], {
+      type: format === "json" ? "application/json;charset=utf-8" : "text/markdown;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `fgom21-observatory-${urlScanResult.host}.${format}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -392,8 +603,8 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-neutral-950 border border-neutral-800 rounded-2xl flex flex-col shadow-2xl overflow-hidden w-full max-w-5xl h-[92vh] relative">
+    <div className="fixed inset-0 z-50 bg-neutral-950 flex flex-col w-screen h-screen overflow-hidden">
+      <div className="bg-neutral-950 flex flex-col w-full h-full overflow-hidden relative">
         {/* Header */}
         <div className="h-14 border-b border-neutral-800 px-3 sm:px-4 flex items-center justify-between bg-neutral-900/60 shrink-0 gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -437,6 +648,35 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
               <X className="w-4 h-4" />
             </button>
           </div>
+        </div>
+
+        {/* Mode Switcher Bar: Live Website HTTP Observatory vs OWASP Code Audit */}
+        <div className="px-3 sm:px-4 py-2 border-b border-neutral-800 bg-neutral-950/90 flex items-center gap-2 shrink-0" dir="rtl">
+          <button
+            type="button"
+            onClick={() => setScannerMode("url")}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+              scannerMode === "url"
+                ? "bg-red-500/15 border-red-500/40 text-red-300 shadow-sm"
+                : "bg-neutral-900/70 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900"
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>فحص رابط موقع</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setScannerMode("code")}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+              scannerMode === "code"
+                ? "bg-red-500/15 border-red-500/40 text-red-300 shadow-sm"
+                : "bg-neutral-900/70 border-neutral-800 text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900"
+            }`}
+          >
+            <Code2 className="w-3.5 h-3.5" />
+            <span>فحص كود برمجي (OWASP)</span>
+          </button>
         </div>
 
         {/* History Popover Panel (Zero-DB localStorage) */}
@@ -491,7 +731,674 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
           </div>
         )}
 
-        {/* Workspace Grid */}
+        {/* Live Website Observatory Mode (Full-Screen Sectioned Dashboard) */}
+        {scannerMode === "url" ? (
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 bg-neutral-950" dir="rtl">
+            <div className="max-w-[1600px] mx-auto w-full space-y-6">
+            {/* Search & Scan Form */}
+            <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-3 sm:p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-red-400 shrink-0" />
+                  <h3 className="text-xs sm:text-sm font-bold text-neutral-100">
+                    مرصد أمان المواقع المباشر
+                  </h3>
+                </div>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleScanUrl();
+                }}
+                className="flex flex-col sm:flex-row gap-2"
+              >
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={targetUrl}
+                  onChange={(e) => setTargetUrl(e.target.value)}
+                  placeholder="https://example.com"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 focus:border-red-500/50 focus:outline-none text-xs sm:text-sm font-mono text-neutral-100"
+                />
+                <button
+                  type="submit"
+                  disabled={isScanningUrl}
+                  className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+                >
+                  {isScanningUrl ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>جاري الفحص...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Globe className="w-4 h-4" />
+                      <span>فحص الموقع الآن</span>
+                    </>
+                  )}
+                </button>
+              </form>
+
+              {urlScanError && (
+                <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{urlScanError}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Empty State */}
+            {!urlScanResult && !isScanningUrl && !urlScanError && (
+              <div className="rounded-2xl border border-dashed border-neutral-800 bg-neutral-900/20 p-6 sm:p-10 text-center space-y-2">
+                <Globe className="w-9 h-9 text-neutral-600 mx-auto" />
+                <p className="text-sm font-bold text-neutral-200">
+                  أدخل رابط الموقع لبدء الفحص الأمني
+                </p>
+              </div>
+            )}
+
+            {/* Scan Results — Cleanly Separated Sections */}
+            {urlScanResult && (
+              <div className="space-y-6">
+                {/* SECTION 1: Overview & Website Identity (Side-by-Side) */}
+                <section className="space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-400">
+                    <span className="w-1.5 h-4 rounded-full bg-red-500" />
+                    <span>نظرة عامة وهوية الموقع</span>
+                  </div>
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                    {/* Summary Grade Card */}
+                    <div className="lg:col-span-4 bg-neutral-900/60 border border-neutral-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-center gap-4">
+                      <div className="flex items-center gap-4">
+                        <div
+                          className={`w-20 h-20 rounded-2xl border-2 flex flex-col items-center justify-center shrink-0 ${
+                            urlScanResult.score >= 85
+                              ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300"
+                              : urlScanResult.score >= 60
+                              ? "bg-yellow-500/15 border-yellow-500/50 text-yellow-300"
+                              : "bg-red-500/15 border-red-500/50 text-red-300"
+                          }`}
+                        >
+                          <span className="text-3xl font-black font-mono leading-none">
+                            {urlScanResult.grade}
+                          </span>
+                          <span className="text-[11px] font-mono mt-1 opacity-90">
+                            {urlScanResult.score}/100
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5 min-w-0 flex-1">
+                          <a
+                            href={urlScanResult.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm font-bold font-mono text-neutral-100 hover:text-red-300 flex items-center gap-1.5 truncate"
+                            dir="ltr"
+                          >
+                            <span className="truncate">{urlScanResult.url}</span>
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                          </a>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-400">
+                            <span className="px-2 py-0.5 rounded bg-neutral-950 border border-neutral-800 font-mono">
+                              HTTP {urlScanResult.statusCode}
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-neutral-950 border border-neutral-800 font-mono">
+                              <Clock className="w-3 h-3" />
+                              {urlScanResult.elapsedMs}ms
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-800/80 text-center">
+                        <div className="rounded-xl bg-emerald-950/20 border border-emerald-500/20 py-2">
+                          <div className="text-sm font-black font-mono text-emerald-400">{urlScanResult.passedCount}</div>
+                          <div className="text-[10px] text-emerald-300/80">إيجابيات</div>
+                        </div>
+                        <div className="rounded-xl bg-yellow-950/20 border border-yellow-500/20 py-2">
+                          <div className="text-sm font-black font-mono text-yellow-400">{urlScanResult.warnCount}</div>
+                          <div className="text-[10px] text-yellow-300/80">تحذيرات</div>
+                        </div>
+                        <div className="rounded-xl bg-red-950/25 border border-red-500/25 py-2">
+                          <div className="text-sm font-black font-mono text-red-400">{urlScanResult.failedCount}</div>
+                          <div className="text-[10px] text-red-300/80">أخطاء</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Website Identity & Preview Card */}
+                    {urlScanResult.siteProfile && (
+                      <div className="lg:col-span-8 bg-neutral-900/50 border border-neutral-800 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row gap-4 items-stretch">
+                        {urlScanResult.siteProfile.previewImage && (
+                          <div className="w-full md:w-56 h-40 md:h-auto rounded-xl overflow-hidden border border-neutral-800 bg-neutral-950 shrink-0">
+                            <img
+                              src={urlScanResult.siteProfile.previewImage}
+                              alt={urlScanResult.siteProfile.title}
+                              referrerPolicy="no-referrer"
+                              onError={(e) => {
+                                (e.currentTarget.parentElement as HTMLElement).style.display = "none";
+                              }}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        )}
+
+                        <div className="flex-1 min-w-0 flex flex-col justify-between gap-3">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {urlScanResult.siteProfile.favicon && (
+                                <img
+                                  src={urlScanResult.siteProfile.favicon}
+                                  alt=""
+                                  referrerPolicy="no-referrer"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = "none";
+                                  }}
+                                  className="w-8 h-8 rounded-lg bg-neutral-950 border border-neutral-800 p-1 shrink-0 object-contain"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <h4 className="text-sm sm:text-base font-bold text-neutral-100 truncate">
+                                  {urlScanResult.siteProfile.title}
+                                </h4>
+                                <p className="text-[11px] font-mono text-neutral-400 truncate" dir="ltr">
+                                  {urlScanResult.host}
+                                </p>
+                              </div>
+                            </div>
+
+                            {urlScanResult.siteProfile.description && (
+                              <p className="text-xs text-neutral-300 leading-relaxed line-clamp-2">
+                                {urlScanResult.siteProfile.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                            <div className="px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800">
+                              <div className="text-[10px] text-neutral-500">حجم الصفحة</div>
+                              <div className="font-mono text-neutral-200">{urlScanResult.siteProfile.pageSizeKb} KB</div>
+                            </div>
+                            <div className="px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800">
+                              <div className="text-[10px] text-neutral-500">لغة الموقع</div>
+                              <div className="font-mono text-neutral-200 truncate">{urlScanResult.siteProfile.lang}</div>
+                            </div>
+                            <div className="px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800">
+                              <div className="text-[10px] text-neutral-500">الخادم</div>
+                              <div className="font-mono text-neutral-200 truncate" dir="ltr">
+                                {urlScanResult.siteProfile.serverName}
+                              </div>
+                            </div>
+                            <div className="px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800">
+                              <div className="text-[10px] text-neutral-500">عنوان IP</div>
+                              <div className="font-mono text-neutral-200 truncate" dir="ltr">
+                                {urlScanResult.dns?.ipv4?.[0] || "—"}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                {/* SECTION 2: Automatic AI Project-Aware Analysis */}
+                {(isAnalyzingUrlAi || aiUrlAnalysis || aiUrlError) && (
+                  <section className="space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-bold text-purple-300">
+                      <span className="w-1.5 h-4 rounded-full bg-purple-500" />
+                      <span>تحليل الذكاء الاصطناعي وأهم الأولويات</span>
+                    </div>
+                    {isAnalyzingUrlAi && (
+                      <div className="rounded-2xl border border-purple-500/30 bg-purple-950/15 p-4 flex items-center gap-3">
+                        <RefreshCw className="w-5 h-5 text-purple-400 animate-spin shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm font-bold text-purple-200">
+                            جاري قراءة بنية المشروع وتحليل أهم الأخطاء ومسارات إصلاحها...
+                          </p>
+                          <p className="text-[11px] text-neutral-400">
+                            يقرأ الذكاء الاصطناعي التقنيات والترويسات المرصودة أولاً قبل ترتيب الأولويات.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {aiUrlError && !isAnalyzingUrlAi && (
+                      <div className="p-3.5 rounded-2xl bg-red-950/30 border border-red-500/30 text-red-300 text-xs flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle className="w-4 h-4 shrink-0" />
+                          <span>{aiUrlError}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAnalyzeUrlWithAi()}
+                          className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer shrink-0"
+                        >
+                          إعادة التحليل
+                        </button>
+                      </div>
+                    )}
+
+                    {aiUrlAnalysis && !isAnalyzingUrlAi && (
+                      <div className="bg-purple-950/15 border border-purple-500/30 rounded-2xl p-4 space-y-3.5">
+                        <div className="space-y-2">
+                          <h4 className="text-xs sm:text-sm font-bold text-purple-200 flex items-center gap-2">
+                            <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
+                            <span>تحليل الذكاء الاصطناعي لبنية المشروع وأهم الأخطاء</span>
+                          </h4>
+                          <p className="text-xs text-neutral-200 leading-relaxed">
+                            {aiUrlAnalysis.projectUnderstanding}
+                          </p>
+                          {aiUrlAnalysis.detectedStackSummary && (
+                            <div className="text-[11px] font-mono text-purple-200/90 bg-black/40 border border-purple-500/20 rounded-xl px-3 py-2">
+                              {aiUrlAnalysis.detectedStackSummary}
+                            </div>
+                          )}
+                        </div>
+
+                        {aiUrlAnalysis.priorityFixes.length > 0 && (
+                          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                            {aiUrlAnalysis.priorityFixes.map((fix, idx) => (
+                              <div
+                                key={`${fix.title}-${idx}`}
+                                className={`p-3 rounded-xl border space-y-2 ${
+                                  fix.priority === "critical"
+                                    ? "bg-red-950/25 border-red-500/35"
+                                    : fix.priority === "high"
+                                    ? "bg-orange-950/20 border-orange-500/30"
+                                    : "bg-yellow-950/15 border-yellow-500/25"
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <span className="text-xs font-bold text-neutral-100">
+                                    {idx + 1}. {fix.title}
+                                  </span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[9px] font-bold shrink-0 ${
+                                      fix.priority === "critical"
+                                        ? "bg-red-500/20 text-red-300 border border-red-500/40"
+                                        : fix.priority === "high"
+                                        ? "bg-orange-500/20 text-orange-300 border border-orange-500/40"
+                                        : "bg-yellow-500/20 text-yellow-300 border border-yellow-500/40"
+                                    }`}
+                                  >
+                                    {fix.priority === "critical"
+                                      ? "حرج"
+                                      : fix.priority === "high"
+                                      ? "عالي"
+                                      : "متوسط"}
+                                  </span>
+                                </div>
+
+                                <div className="text-[11px] bg-black/50 border border-neutral-800 rounded-lg px-3 py-2 text-right space-y-1" dir="rtl">
+                                  <div className="text-[10px] text-neutral-400 font-bold">مسار الإصلاح:</div>
+                                  <div className="text-emerald-300 font-medium break-words leading-relaxed">
+                                    <bdi>{fix.whereToFix}</bdi>
+                                  </div>
+                                </div>
+
+                                <p className="text-xs text-neutral-300 leading-relaxed text-right" dir="rtl">
+                                  {fix.whyItMatters}
+                                </p>
+
+                                <div className="text-xs text-emerald-200 bg-emerald-950/25 border border-emerald-500/25 rounded-lg px-3 py-2 leading-relaxed text-right" dir="rtl">
+                                  <span className="font-bold text-emerald-300">الحل: </span>
+                                  <bdi>{fix.exactSolution}</bdi>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {aiUrlAnalysis.executiveVerdict && (
+                          <div className="bg-black/40 border border-purple-500/20 rounded-xl px-3 py-2 text-xs text-neutral-200 leading-relaxed">
+                            <span className="font-bold text-purple-300">الخلاصة التنفيذية: </span>
+                            {aiUrlAnalysis.executiveVerdict}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* SECTION 3: Detailed Security Checks & Technical Reports */}
+                <section className="space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-400">
+                    <span className="w-1.5 h-4 rounded-full bg-emerald-500" />
+                    <span>التفاصيل الفنية والفحوصات الأمنية</span>
+                  </div>
+                  <div className="bg-neutral-900/35 border border-neutral-800 rounded-2xl p-4 sm:p-5 space-y-4">
+                {/* Sub-Tabs */}
+                <div className="flex flex-wrap items-center gap-2 border-b border-neutral-800 pb-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setUrlResultTab("checks")}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      urlResultTab === "checks"
+                        ? "bg-red-500/15 border-red-500/40 text-red-300"
+                        : "bg-neutral-900/60 border-neutral-800 text-neutral-400 hover:text-neutral-200"
+                    }`}
+                  >
+                    فحوصات الأمان ({urlScanResult.checks.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUrlResultTab("positives")}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      urlResultTab === "positives"
+                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                        : "bg-neutral-900/60 border-neutral-800 text-neutral-400 hover:text-emerald-300"
+                    }`}
+                  >
+                    الإيجابيات ({urlScanResult.passedCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUrlResultTab("negatives")}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      urlResultTab === "negatives"
+                        ? "bg-red-500/20 border-red-500/50 text-red-200"
+                        : "bg-neutral-900/60 border-neutral-800 text-neutral-400 hover:text-red-300"
+                    }`}
+                  >
+                    السلبيات التي تحتاج إصلاح ({urlScanResult.failedCount + urlScanResult.warnCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUrlResultTab("tls")}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      urlResultTab === "tls"
+                        ? "bg-red-500/15 border-red-500/40 text-red-300"
+                        : "bg-neutral-900/60 border-neutral-800 text-neutral-400 hover:text-neutral-200"
+                    }`}
+                  >
+                    شهادة SSL/TLS {urlScanResult.tls?.grade ? `(${urlScanResult.tls.grade})` : ""}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUrlResultTab("webcheck")}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      urlResultTab === "webcheck"
+                        ? "bg-red-500/15 border-red-500/40 text-red-300"
+                        : "bg-neutral-900/60 border-neutral-800 text-neutral-400 hover:text-neutral-200"
+                    }`}
+                  >
+                    DNS والتقنيات
+                  </button>
+                </div>
+
+                {/* Tab 1 / Positives / Negatives: Filtered Checks List */}
+                {(urlResultTab === "checks" || urlResultTab === "positives" || urlResultTab === "negatives") && (() => {
+                  const filteredChecks =
+                    urlResultTab === "positives"
+                      ? urlScanResult.checks.filter((c) => c.status === "pass")
+                      : urlResultTab === "negatives"
+                      ? urlScanResult.checks
+                          .filter((c) => c.status !== "pass")
+                          .sort((a, b) => (a.status === "fail" && b.status !== "fail" ? -1 : a.status !== "fail" && b.status === "fail" ? 1 : 0))
+                      : urlScanResult.checks;
+
+                  if (filteredChecks.length === 0) {
+                    return (
+                      <div className="rounded-2xl border border-neutral-800 bg-neutral-900/30 p-8 text-center text-xs text-neutral-400">
+                        {urlResultTab === "negatives"
+                          ? "ممتاز! لا توجد سلبيات أو نقاط تحتاج إلى إصلاح."
+                          : "لا توجد نتائج ناجحة للعرض حالياً."}
+                      </div>
+                    );
+                  }
+
+                  return (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {filteredChecks.map((check) => (
+                    <div
+                      key={check.id}
+                      className={`p-3.5 rounded-2xl border space-y-2 ${
+                        check.status === "pass"
+                          ? "bg-emerald-950/15 border-emerald-500/25"
+                          : check.status === "warn"
+                          ? "bg-yellow-950/15 border-yellow-500/25"
+                          : "bg-red-950/20 border-red-500/30"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {check.status === "pass" ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                          ) : check.status === "warn" ? (
+                            <AlertTriangle className="w-4 h-4 text-yellow-400 shrink-0" />
+                          ) : (
+                            <XCircle className="w-4 h-4 text-red-400 shrink-0" />
+                          )}
+                          <h4 className="text-xs font-bold text-neutral-100 truncate">
+                            {check.title}
+                          </h4>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shrink-0 ${
+                            check.scoreDelta > 0
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : check.scoreDelta === 0
+                              ? "bg-neutral-800 text-neutral-300"
+                              : "bg-red-500/20 text-red-300"
+                          }`}
+                        >
+                          {check.scoreDelta > 0 ? `+${check.scoreDelta}` : check.scoreDelta}
+                        </span>
+                      </div>
+
+                      <div className="bg-black/40 border border-neutral-800/80 rounded-lg px-3 py-2 space-y-1 text-right" dir="rtl">
+                        <div className="text-[10px] font-mono text-neutral-500" dir="ltr">
+                          {check.header}
+                        </div>
+                        <div className="text-[11px] text-neutral-200 break-words leading-relaxed" dir="auto">
+                          {check.value}
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-neutral-300 leading-relaxed text-right" dir="rtl">
+                        {check.description}
+                      </p>
+
+                      {check.status !== "pass" && (
+                        <div className="text-[11px] text-amber-300/95 bg-amber-950/20 border border-amber-500/20 rounded-lg px-3 py-2 leading-relaxed text-right" dir="rtl">
+                          <span className="font-bold">التوصية: </span>
+                          <bdi>{check.recommendation}</bdi>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                  );
+                })()}
+
+                {/* Tab 2: SSLyze-Grade TLS/SSL Deep Inspection */}
+                {urlResultTab === "tls" && urlScanResult.tls && (
+                  <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-4 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-3">
+                      <div className="flex items-center gap-2">
+                        <Lock className="w-4 h-4 text-emerald-400" />
+                        <h4 className="text-xs sm:text-sm font-bold text-neutral-100">
+                          تقرير شهادة SSL/TLS والتشفير
+                        </h4>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-mono font-bold ${
+                        urlScanResult.tls.authorized ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" : "bg-red-500/15 text-red-300 border border-red-500/30"
+                      }`}>
+                        {urlScanResult.tls.authorized ? "شهادة موثوقة" : "شهادة غير موثوقة"} ({urlScanResult.tls.grade})
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                      <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1">
+                        <div className="text-[10px] text-neutral-500">بروتوكول التشفير</div>
+                        <div className="font-mono font-bold text-emerald-300">{urlScanResult.tls.protocol}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1">
+                        <div className="text-[10px] text-neutral-500">خوارزمية التشفير (Cipher Suite)</div>
+                        <div className="font-mono text-neutral-200 break-all" dir="ltr">{urlScanResult.tls.cipherName}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1">
+                        <div className="text-[10px] text-neutral-500">الجهة المُصدرة (Issuer)</div>
+                        <div className="font-mono text-neutral-200" dir="ltr">{urlScanResult.tls.issuer || "—"}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1">
+                        <div className="text-[10px] text-neutral-500">النطاق الرئيسي (Subject CN)</div>
+                        <div className="font-mono text-neutral-200" dir="ltr">{urlScanResult.tls.subjectCN || "—"}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1">
+                        <div className="text-[10px] text-neutral-500">تاريخ الانتهاء</div>
+                        <div className="font-mono text-neutral-200" dir="ltr">{urlScanResult.tls.validTo || "—"}</div>
+                      </div>
+                    </div>
+
+                    {urlScanResult.tls.sans.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-bold text-neutral-300">النطاقات المشمولة في الشهادة (SANs):</div>
+                        <div className="flex flex-wrap gap-1.5" dir="ltr">
+                          {urlScanResult.tls.sans.map((san) => (
+                            <span key={san} className="px-2 py-0.5 rounded bg-neutral-950 border border-neutral-800 text-[10px] font-mono text-neutral-300">
+                              {san}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {urlScanResult.tls.fingerprint256 && (
+                      <div className="p-2.5 rounded-xl bg-black/50 border border-neutral-800 text-[10px] font-mono text-neutral-400 break-all" dir="ltr">
+                        <span className="text-neutral-500">SHA-256 Fingerprint: </span>
+                        <span className="text-neutral-200">{urlScanResult.tls.fingerprint256}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Tab 3: Web-Check DNS, Tech Stack, Redirects & Standards */}
+                {urlResultTab === "webcheck" && urlScanResult.dns && urlScanResult.webCheck && (
+                  <div className="space-y-3">
+                    {/* Technologies & Standards */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-4 space-y-2.5">
+                        <h4 className="text-xs font-bold text-neutral-100">التقنيات والبنية المكتشفة (Tech Stack)</h4>
+                        {urlScanResult.webCheck.technologies.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {urlScanResult.webCheck.technologies.map((t) => (
+                              <span key={t} className="px-2.5 py-1 rounded-lg bg-red-500/10 border border-red-500/30 text-xs font-mono text-red-200">
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-neutral-500">لم يتم الكشف عن بصمات تقنية مكشوفة في الترويسات أو HTML.</p>
+                        )}
+                      </div>
+
+                      <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-4 space-y-2">
+                        <h4 className="text-xs font-bold text-neutral-100">ملفات الأمان والمعايير القياسية</h4>
+                        <div className="space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between p-2 rounded-lg bg-neutral-950 border border-neutral-800">
+                            <span className="font-mono text-neutral-300" dir="ltr">/.well-known/security.txt</span>
+                            <span className={urlScanResult.webCheck.securityTxt.exists ? "text-emerald-400 font-bold" : "text-neutral-500"}>
+                              {urlScanResult.webCheck.securityTxt.exists ? "موجود ✅" : "غير موجود"}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between p-2 rounded-lg bg-neutral-950 border border-neutral-800">
+                            <span className="font-mono text-neutral-300" dir="ltr">/robots.txt</span>
+                            <span className={urlScanResult.webCheck.robotsTxt.exists ? "text-emerald-400 font-bold" : "text-neutral-500"}>
+                              {urlScanResult.webCheck.robotsTxt.exists ? "موجود ✅" : "غير موجود"}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between p-2 rounded-lg bg-neutral-950 border border-neutral-800">
+                            <span className="font-mono text-neutral-300" dir="ltr">/sitemap.xml</span>
+                            <span className={urlScanResult.webCheck.sitemapXml.exists ? "text-emerald-400 font-bold" : "text-neutral-500"}>
+                              {urlScanResult.webCheck.sitemapXml.exists ? "موجود ✅" : "غير موجود"}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* DNS & Email Security */}
+                    <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-4 space-y-3">
+                      <h4 className="text-xs font-bold text-neutral-100">سجلات DNS وأمان البريد (SPF / DMARC / CAA)</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                        <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1">
+                          <div className="text-[10px] text-neutral-500">عناوين IPv4</div>
+                          <div className="font-mono text-neutral-200 break-all" dir="ltr">
+                            {urlScanResult.dns.ipv4.length > 0 ? urlScanResult.dns.ipv4.join(", ") : "—"}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1">
+                          <div className="text-[10px] text-neutral-500">خوادم الأسماء (NS)</div>
+                          <div className="font-mono text-neutral-200 break-all" dir="ltr">
+                            {urlScanResult.dns.ns.length > 0 ? urlScanResult.dns.ns.join(", ") : "—"}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1">
+                          <div className="text-[10px] text-neutral-500">سجل CAA للشهادات</div>
+                          <div className="font-mono text-neutral-200 break-all" dir="ltr">
+                            {urlScanResult.dns.caa.length > 0 ? urlScanResult.dns.caa.join(", ") : "غير محدد"}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-[11px]">
+                        <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-neutral-300">سجل SPF</span>
+                            <span className={urlScanResult.dns.hasSpf ? "text-emerald-400" : "text-yellow-400"}>
+                              {urlScanResult.dns.hasSpf ? "مفعّل ✅" : "غير موجود ⚠️"}
+                            </span>
+                          </div>
+                          {urlScanResult.dns.spfRecord && (
+                            <div className="font-mono text-[10px] text-neutral-400 break-all" dir="ltr">
+                              {urlScanResult.dns.spfRecord}
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-neutral-300">سجل DMARC</span>
+                            <span className={urlScanResult.dns.hasDmarc ? "text-emerald-400" : "text-yellow-400"}>
+                              {urlScanResult.dns.hasDmarc ? "مفعّل ✅" : "غير موجود ⚠️"}
+                            </span>
+                          </div>
+                          {urlScanResult.dns.dmarcRecord && (
+                            <div className="font-mono text-[10px] text-neutral-400 break-all" dir="ltr">
+                              {urlScanResult.dns.dmarcRecord}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Redirect Chain */}
+                    {urlScanResult.webCheck.redirectChain.length > 0 && (
+                      <div className="bg-neutral-900/50 border border-neutral-800 rounded-2xl p-4 space-y-2">
+                        <h4 className="text-xs font-bold text-neutral-100">مسار التحويلات (Redirect Chain)</h4>
+                        <div className="space-y-1.5" dir="ltr">
+                          {urlScanResult.webCheck.redirectChain.map((hop, idx) => (
+                            <div key={`${hop.url}-${idx}`} className="flex items-center gap-2 text-xs font-mono bg-neutral-950 border border-neutral-800 rounded-lg px-2.5 py-1.5">
+                              <span className="px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-200 text-[10px]">
+                                {hop.status}
+                              </span>
+                              <span className="text-neutral-300 truncate">{hop.url}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+                  </div>
+                </section>
+              </div>
+            )}
+            </div>
+          </div>
+        ) : (
+        /* Workspace Grid (OWASP Code Audit) */
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x lg:divide-x-reverse divide-neutral-800">
           {/* Right / Top Side: Code Input */}
           <div className="flex flex-col min-h-0 bg-neutral-950">
@@ -816,6 +1723,7 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

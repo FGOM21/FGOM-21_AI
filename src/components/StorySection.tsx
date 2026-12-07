@@ -30,7 +30,7 @@ export const StorySection: React.FC = () => {
         </div>
 
         <h3 className="text-sm sm:text-base font-extrabold text-neutral-100 leading-snug">
-          قصة التأسيس: من شغف تطوير الويب والهواية السيبرانية إلى استوديو ذكاء اصطناعي سيادي
+          قصة التأسيس: من شغف البرمجة وهواية الأمن السيبراني إلى منصة ذكاء اصطناعي متكاملة
         </h3>
         <p className="text-xs sm:text-[13px] text-neutral-300 leading-relaxed max-w-4xl">
           تأسست منصة <strong className="text-emerald-400">FGOM21 AI</strong> على أرض <strong className="text-emerald-400">المملكة العربية السعودية</strong> لتكون الرفيق الذكي لكل مطوّر يبحث عن السرعة والأمان معاً. نوفر لك أدوات متقدمة لكتابة الأكواد واختبارها لحظياً في بيئة معزولة تماماً، بدون تخزين بياناتك على خوادم خارجية أو تتبع نشاطك، لتبقى أفكارك وأكوادك ملكاً لك وحدك.
@@ -40,20 +40,20 @@ export const StorySection: React.FC = () => {
       {/* Grid of Story Cards (2 columns on Desktop, 1 on Mobile) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-5">
 
-        {/* Card 1: تخصص تطوير الويب والشغف السيبراني */}
+        {/* Card 1: شغف البرمجة وهواية الأمن السيبراني */}
         <div className="p-4 rounded-2xl bg-[#121214] border border-neutral-800 hover:border-emerald-500/40 transition-all space-y-3 flex flex-col justify-between">
           <div className="space-y-2.5">
             <div className="flex items-center gap-2 text-[#00E676] font-bold text-xs sm:text-sm">
               <Code2 className="w-4 h-4 shrink-0 text-emerald-400" />
-              <span>1. تخصص تطوير الويب وشغف الأمن السيبراني</span>
+              <span>1. شغف البرمجة وهواية الأمن السيبراني</span>
             </div>
             <p className="text-xs text-neutral-300 leading-relaxed">
-              تأسست المنصة بمبادرة ذاتية من المطور <strong className="text-neutral-100">محمد يوسف</strong>، المتخصص في <strong className="text-neutral-100">هندسة وبرمجة تطوير الويب (Full-Stack Web Development)</strong> والشغوف كـ <strong className="text-neutral-100">هاوي وباحث في الأمن السيبراني وحماية النظم (Cybersecurity Enthusiast)</strong>. هذا المزيج الفريد ألهم تصميم بيئة برمجية سريعة، نظيفة، ومحصنة أمنياً تلبي احتياجات المبرمج المحترف والهاوي على حد سواء.
+              تأسست المنصة بمبادرة ذاتية من المبرمج <strong className="text-neutral-100">محمد يوسف</strong>، المهتم بمجال <strong className="text-neutral-100">البرمجة وبناء الأنظمة</strong> و<strong className="text-neutral-100">هاوي الأمن السيبراني</strong>. هذا الجمع بين البرمجة والوعي الأمني ألهم تصميم بيئة تقنية سريعة، نظيفة، ومحصّنة تلبي احتياجات المبرمج المحترف والهاوي على حد سواء.
             </p>
           </div>
           <div className="text-[10px] text-emerald-400/90 font-sans font-medium pt-3 border-t border-neutral-800/80 flex flex-wrap items-center justify-between gap-2">
-            <span>• هندسة الويب وتطوير الواجهات والأنظمة</span>
-            <span>🛡️ فكر دفاعي سيبراني</span>
+            <span>• البرمجة وتطوير الأنظمة</span>
+            <span>• هواية ووعي أمني سيبراني</span>
           </div>
         </div>
 
@@ -124,7 +124,7 @@ export const StorySection: React.FC = () => {
               </span>
             </div>
             <p className="text-[11px] text-neutral-300 mt-1">
-              <strong className="text-neutral-100">محمد يوسف (Mohammed Yousef)</strong> — مبرمج ومطور ويب شامل | هاوي وباحث أمن سيبراني 🇸🇦
+              <strong className="text-neutral-100">محمد يوسف</strong> — مبرمج وهاوي أمن سيبراني 🇸🇦
             </p>
           </div>
         </div>
