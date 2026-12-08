@@ -1,0 +1,17 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "FGOM21 AI Developer Studio",
+  "name_for_model": "fgom21_ai_studio",
+  "description_for_human": "Smart software engineering platform with live code sandbox, autonomous agent, and OWASP security scanner.",
+  "description_for_model": "FGOM21 AI provides live code sandbox execution, autonomous full-stack app building, database schema generation, and OWASP security auditing.",
+  "auth": {
+    "type": "none"
+  },
+  "api": {
+    "type": "openapi",
+    "url": "https://fgom21-ai-7jgc.onrender.com/llms.txt"
+  },
+  "logo_url": "https://fgom21-ai-7jgc.onrender.com/logo.png",
+  "contact_email": "fgom900@gmail.com",
+  "legal_info_url": "https://fgom21-ai-7jgc.onrender.com/"
+}

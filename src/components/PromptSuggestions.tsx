@@ -138,6 +138,7 @@ export const PromptSuggestions: React.FC<PromptSuggestionsProps> = ({
           <button
             key={item.title}
             type="button"
+            aria-label={item.title}
             onClick={() => {
               if ("flowMap" in item) {
                 onOpenFlowMap();

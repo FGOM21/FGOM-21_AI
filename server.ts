@@ -4082,8 +4082,18 @@ async function startServer() {
     fs.existsSync(path.join(distPath, "index.html"))
   ) {
     console.log("Serving production static bundle from /dist...");
-    app.use(express.static(distPath));
-    app.use("/FGOM21-AI", express.static(distPath));
+    const staticOptions = {
+      maxAge: "1y",
+      setHeaders: (res: express.Response, filePath: string) => {
+        if (filePath.endsWith(".html")) {
+          res.setHeader("Cache-Control", "no-cache, must-revalidate");
+        } else if (filePath.match(/\.(js|css|png|jpg|jpeg|gif|ico|svg|woff2?)$/)) {
+          res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        }
+      },
+    };
+    app.use(express.static(distPath, staticOptions));
+    app.use("/FGOM21-AI", express.static(distPath, staticOptions));
     app.get("/FGOM21-AI*", (_req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
     });

@@ -1,0 +1,13 @@
+# FGOM21 AI Full Documentation & API Specification
+
+System Description: FGOM21 AI Full Stack Software Engineering Engine
+Developer: Mohammed Yousef (FGOM21)
+Stack: React 19, TypeScript, Express, Arcjet, ESBuild
+
+## Capabilities
+1. Multi-Provider AI Chat with SSE Streaming
+2. Autonomous Agent Code Generation
+3. OWASP Security Code Audit
+4. Live Code Sandbox Preview
+5. Full App Lifecycle Engine (PRD -> SQL -> Auth -> Deployment)
+6. GitHub Open Source Repository Inspection

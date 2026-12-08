@@ -1,0 +1,9 @@
+{
+  "version": "1.0",
+  "name": "FGOM21 AI Agent Protocol",
+  "description": "WebMCP compliant discovery protocol for AI agents and developer tooling.",
+  "endpoints": {
+    "health": "https://fgom21-ai-7jgc.onrender.com/api/health",
+    "documentation": "https://fgom21-ai-7jgc.onrender.com/llms.txt"
+  }
+}

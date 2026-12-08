@@ -1,0 +1,19 @@
+# FGOM21 AI - Smart Software Engineering & Code Studio Platform
+
+> FGOM21 AI is a zero-database, privacy-first Arabic developer suite providing real-time VS Code editing, autonomous coding agents, OWASP security auditing, and one-click app deployment.
+
+## Key Features & Endpoints
+- Live Code Sandbox & Preview: Interactive multi-file code execution environment.
+- Autonomous Coding Agent: Fast AI application builder generating clean HTML/CSS/JS.
+- OWASP Security Auditor: Code vulnerability detection and fix recommendations.
+- GitHub Repository Inspector: Instant architectural inspection for open-source repositories.
+- Full App Lifecycle Engine: PRD generation, SQL schema builder, JWT auth, and deployment guide.
+
+## System Architecture
+- Zero-Database Architecture: 100% client-side privacy with LocalStorage encryption.
+- Multi-Provider AI Engine: Gemini 3.8/3.6, OpenAI GPT-4o/o1, DeepSeek V3/R1, Groq LPU, Anthropic Claude 3.5 Sonnet.
+
+## Canonical Resources
+- Website: https://fgom21-ai-7jgc.onrender.com/
+- Repository: https://github.com/FGOM21/FGOM-21_AI
+- Founder: Mohammed Yousef (FGOM21)
