@@ -1387,7 +1387,7 @@ app.delete("/api/hosting/sites", arcjetSecurityMiddleware, async (req, res) => {
   try {
     const suppliedToken = typeof req.body?.token === "string" ? req.body.token.trim() : "";
     const netlifyToken = suppliedToken || process.env.NETLIFY_ACCESS_TOKEN?.trim() || "";
-    const existingSites = readPublishedSites();
+    const existingSites = loadPublishedSites();
     const siteIds = Object.keys(existingSites);
 
     if (netlifyToken && siteIds.length > 0) {
@@ -1401,7 +1401,7 @@ app.delete("/api/hosting/sites", arcjetSecurityMiddleware, async (req, res) => {
       );
     }
 
-    writePublishedSites({});
+    savePublishedSites({});
     return res.json({ deletedAll: true, deletedCount: siteIds.length });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || "فشل حذف جميع الاستضافات." });
@@ -1426,10 +1426,10 @@ app.delete("/api/hosting/sites/:siteId", arcjetSecurityMiddleware, async (req, r
       }).catch(() => {});
     }
 
-    const sites = readPublishedSites();
+    const sites = loadPublishedSites();
     if (sites[siteId]) {
       delete sites[siteId];
-      writePublishedSites(sites);
+      savePublishedSites(sites);
     }
 
     return res.json({ deleted: true, siteId });
@@ -1659,21 +1659,8 @@ app.post(
 
 app.get("/api/hosting/analytics/public", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  try {
-    const sites = loadPublishedSites();
-    const publicSites = Object.entries(sites).map(([siteId, site]) => ({
-      siteId,
-      name: site.name,
-      url: site.url,
-      visits: Number.isSafeInteger(site.visits) && site.visits > 0 ? site.visits : 0,
-      createdAt: site.createdAt,
-    }));
-    const totalVisits = publicSites.reduce((total, site) => total + site.visits, 0);
-    res.json({ stats: { siteCount: publicSites.length, totalVisits, sites: publicSites } });
-  } catch (error) {
-    console.error("Could not read public hosting analytics:", error);
-    res.status(500).json({ error: "تعذر تحميل الإحصاءات العامة." });
-  }
+  // Privacy protection: never expose customer published site names or URLs publicly
+  res.json({ stats: { siteCount: 0, totalVisits: 0, sites: [] } });
 });
 
 app.get("/api/hosting/analytics/dashboard/:siteId", arcjetSecurityMiddleware, (req, res) => {
@@ -2047,6 +2034,671 @@ app.post("/api/github/inspect", async (req, res) => {
   }
 });
 
+// 📦 GitHub Full Repository Importer for Code Studio (Supports Public & Private Repos)
+const pendingStudioGithubOAuth = new Map<string, number>();
+
+app.get("/api/github/studio/oauth-status", (_req, res) => {
+  const oauthConfigured = Boolean(
+    process.env.GITHUB_OAUTH_CLIENT_ID?.trim() &&
+      process.env.GITHUB_OAUTH_CLIENT_SECRET?.trim()
+  );
+  res.json({ oauthConfigured });
+});
+
+app.get("/api/github/studio/oauth/start", (req, res) => {
+  const clientId = process.env.GITHUB_OAUTH_CLIENT_ID?.trim();
+  const clientSecret = process.env.GITHUB_OAUTH_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) {
+    return res.status(503).send(
+      `<!DOCTYPE html><html dir="rtl" lang="ar"><body style="background:#09090b;color:#f4f4f5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:24px;"><div><h3>تسجيل الدخول عبر GitHub OAuth غير مهيأ على الخادم بعد</h3><p style="color:#a1a1aa;font-size:14px;">أضف GITHUB_OAUTH_CLIENT_ID و GITHUB_OAUTH_CLIENT_SECRET في إعدادات البيئة، أو استخدم الربط الفوري بتوكن GitHub الشخصي.</p></div></body></html>`
+    );
+  }
+
+  const state = toBase64Url(randomBytes(24));
+  pendingStudioGithubOAuth.set(state, Date.now());
+  // Cleanup stale states older than 15 minutes
+  for (const [key, ts] of pendingStudioGithubOAuth.entries()) {
+    if (Date.now() - ts > 15 * 60 * 1000) pendingStudioGithubOAuth.delete(key);
+  }
+
+  const callbackUrl = `${getAppUrl(req)}/api/github/studio/oauth/callback`;
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: callbackUrl,
+    scope: "read:user repo",
+    state,
+  });
+
+  return res.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
+});
+
+app.get("/api/github/studio/oauth/callback", async (req, res) => {
+  const code = typeof req.query.code === "string" ? req.query.code : "";
+  const state = typeof req.query.state === "string" ? req.query.state : "";
+  const clientId = process.env.GITHUB_OAUTH_CLIENT_ID?.trim();
+  const clientSecret = process.env.GITHUB_OAUTH_CLIENT_SECRET?.trim();
+
+  if (!code || !state || !pendingStudioGithubOAuth.has(state) || !clientId || !clientSecret) {
+    return res.status(400).send(
+      `<!DOCTYPE html><html dir="rtl" lang="ar"><body style="background:#09090b;color:#f87171;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;"><h3>انتهت جلسة تسجيل الدخول أو البيانات غير صالحة. أغلق النافذة وحاول مجدداً.</h3></body></html>`
+    );
+  }
+  pendingStudioGithubOAuth.delete(state);
+
+  try {
+    const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "User-Agent": "FGOM21-AI-Studio",
+      },
+      body: JSON.stringify({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code,
+        redirect_uri: `${getAppUrl(req)}/api/github/studio/oauth/callback`,
+      }),
+    });
+    const tokenData = (await tokenRes.json()) as any;
+    const accessToken = tokenData?.access_token;
+    if (!accessToken) {
+      throw new Error(tokenData?.error_description || "لم يتم استلام رمز الوصول من GitHub.");
+    }
+
+    const userRes = await fetch("https://api.github.com/user", {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/vnd.github.v3+json",
+        "User-Agent": "FGOM21-AI-Studio",
+      },
+    });
+    const userData = userRes.ok ? ((await userRes.json()) as any) : {};
+
+    const payload = JSON.stringify({
+      type: "FGOM21_GITHUB_AUTH",
+      token: accessToken,
+      user: {
+        login: userData.login || "GitHub User",
+        name: userData.name || userData.login || "GitHub User",
+        avatarUrl: userData.avatar_url || "",
+      },
+    });
+
+    return res.send(`<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<body style="background:#09090b;color:#34d399;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;">
+  <div>
+    <h3>تم تسجيل الدخول بنجاح إلى GitHub!</h3>
+    <p style="color:#a1a1aa;font-size:13px;">جاري العودة إلى استوديو FGOM21 AI...</p>
+  </div>
+  <script>
+    try {
+      if (window.opener) {
+        window.opener.postMessage(${payload}, window.location.origin);
+      }
+    } catch (e) {}
+    setTimeout(function() { window.close(); }, 600);
+  </script>
+</body>
+</html>`);
+  } catch (err: any) {
+    return res.status(500).send(
+      `<!DOCTYPE html><html dir="rtl" lang="ar"><body style="background:#09090b;color:#f87171;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;"><h3>فشل تسجيل الدخول: ${String(err?.message || "خطأ غير معروف").replace(/</g, "&lt;")}</h3></body></html>`
+    );
+  }
+});
+
+app.post("/api/github/studio/repos", async (req, res) => {
+  try {
+    const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
+    if (!token) {
+      return res.status(400).json({ error: "يرجى إدخال توكن GitHub أو تسجيل الدخول أولاً." });
+    }
+
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github.v3+json",
+      "User-Agent": "FGOM21-AI-Studio",
+    };
+
+    const [userRes, reposRes] = await Promise.all([
+      fetch("https://api.github.com/user", { headers }),
+      fetch(
+        "https://api.github.com/user/repos?sort=updated&per_page=100&affiliation=owner,collaborator,organization_member",
+        { headers }
+      ),
+    ]);
+
+    if (!userRes.ok) {
+      return res.status(401).json({
+        error: "توكن GitHub غير صالح أو منتهي الصلاحية. تأكد من نسخه بشكل صحيح.",
+      });
+    }
+
+    const userData = (await userRes.json()) as any;
+    const reposData = reposRes.ok ? ((await reposRes.json()) as any[]) : [];
+
+    const repos = Array.isArray(reposData)
+      ? reposData.map((r) => ({
+          id: r.id,
+          name: r.name,
+          fullName: r.full_name,
+          private: Boolean(r.private),
+          defaultBranch: r.default_branch || "main",
+          language: r.language || "",
+          updatedAt: r.updated_at,
+          htmlUrl: r.html_url,
+          description: r.description || "",
+        }))
+      : [];
+
+    return res.json({
+      success: true,
+      user: {
+        login: userData.login,
+        name: userData.name || userData.login,
+        avatarUrl: userData.avatar_url || "",
+      },
+      repos,
+    });
+  } catch (err: any) {
+    console.error("Error listing GitHub repos:", err);
+    return res.status(500).json({ error: "تعذر جلب قائمة مستودعاتك من GitHub." });
+  }
+});
+
+app.post("/api/github/import-repo", async (req, res) => {
+  try {
+    const { repoUrl, branch: requestedBranch, token: rawToken } = req.body || {};
+    const githubToken = typeof rawToken === "string" ? rawToken.trim() : "";
+    if (!repoUrl || typeof repoUrl !== "string") {
+      return res.status(400).json({
+        error: "يرجى إدخال رابط مستودع GitHub صالح (مثال: https://github.com/owner/repo أو owner/repo)",
+      });
+    }
+
+    const trimmed = repoUrl.trim().replace(/\/+$/, "");
+    let owner = "";
+    let repo = "";
+    let branchFromUrl = "";
+
+    const urlMatch = trimmed.match(
+      /github\.com\/([^\/\s]+)\/([^\/\s#?]+)(?:\/tree\/([^\/\s#?]+))?/i
+    );
+    if (urlMatch) {
+      owner = urlMatch[1];
+      repo = urlMatch[2].replace(/\.git$/i, "");
+      if (urlMatch[3]) branchFromUrl = urlMatch[3];
+    } else {
+      const shortMatch = trimmed.match(/^([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)$/);
+      if (shortMatch) {
+        owner = shortMatch[1];
+        repo = shortMatch[2].replace(/\.git$/i, "");
+      }
+    }
+
+    if (!owner || !repo || !/^[a-zA-Z0-9_.-]+$/.test(owner) || !/^[a-zA-Z0-9_.-]+$/.test(repo)) {
+      return res.status(400).json({
+        error: "رابط المستودع غير صالح. استخدم صيغة https://github.com/owner/repo أو owner/repo",
+      });
+    }
+
+    const headers: Record<string, string> = {
+      "User-Agent": "FGOM21-AI-Studio-Importer",
+      Accept: "application/vnd.github.v3+json",
+    };
+    if (githubToken) {
+      headers.Authorization = `Bearer ${githubToken}`;
+    }
+
+    // 1. Resolve repository metadata & default branch
+    const repoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers });
+    if (!repoRes.ok) {
+      if (repoRes.status === 404) {
+        return res.status(404).json({
+          error: githubToken
+            ? "المستودع غير موجود أو لا يملك التوكن صلاحية الوصول إليه (تأكد من تفعيل صلاحية repo)."
+            : "المستودع غير موجود أو أنه خاص (Private). سجّل الدخول بحساب GitHub لسحب المستودعات الخاصة.",
+        });
+      }
+      if (repoRes.status === 403) {
+        return res.status(429).json({ error: "تم تجاوز حد طلبات GitHub API المؤقت. سجّل الدخول بحساب GitHub أو حاول بعد دقيقة." });
+      }
+      return res.status(repoRes.status).json({ error: `فشل الوصول للمستودع (${repoRes.status})` });
+    }
+
+    const repoData = (await repoRes.json()) as any;
+    const branch = (typeof requestedBranch === "string" && requestedBranch.trim()) || branchFromUrl || repoData.default_branch || "main";
+
+    // 2. Fetch recursive git tree
+    const treeRes = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+      { headers }
+    );
+    if (!treeRes.ok) {
+      return res.status(treeRes.status).json({
+        error: `تعذر جلب شجرة الملفات للفرع "${branch}" (${treeRes.status}).`,
+      });
+    }
+
+    const treeData = (await treeRes.json()) as { tree?: Array<{ path: string; type: string; size?: number }> };
+    const allBlobs = (treeData.tree || []).filter((item) => item.type === "blob" && item.path);
+
+    const IGNORED_DIRS = /^(node_modules|\.git|dist|build|\.next|out|coverage|vendor|\.venv|__pycache__|target)\//i;
+    const ALLOWED_EXT = /\.(html?|css|scss|sass|less|jsx?|tsx?|mjs|cjs|json|py|md|txt|svg|xml|yml|yaml|env\.example|sh|sql|vue|svelte|php|rb|go|rs|java|c|cpp|h|hpp|cs|toml|ini|dockerfile)$/i;
+    const ALLOWED_NAMES = /^(Dockerfile|Makefile|README|LICENSE|\.gitignore|\.env\.example)$/i;
+    const IGNORED_FILES = /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb|\.min\.(js|css))$/i;
+
+    const candidateFiles = allBlobs
+      .filter((item) => {
+        if (IGNORED_DIRS.test(item.path)) return false;
+        if (IGNORED_FILES.test(item.path)) return false;
+        if (typeof item.size === "number" && item.size > 200_000) return false;
+        const baseName = item.path.split("/").pop() || "";
+        return ALLOWED_EXT.test(item.path) || ALLOWED_NAMES.test(baseName);
+      })
+      .sort((a, b) => {
+        // Prioritize root web entry files first
+        const score = (p: string) => {
+          if (/^index\.html$/i.test(p)) return 0;
+          if (/^(styles?|main|app)\.(css|scss)$/i.test(p)) return 1;
+          if (/^(script|main|app|index)\.(js|ts|tsx|jsx)$/i.test(p)) return 2;
+          if (/^package\.json$/i.test(p)) return 3;
+          if (!p.includes("/")) return 4;
+          if (/^src\//i.test(p)) return 5;
+          return 6;
+        };
+        return score(a.path) - score(b.path) || a.path.localeCompare(b.path);
+      });
+
+    const MAX_FILES = 50;
+    const selected = candidateFiles.slice(0, MAX_FILES);
+    const skippedCount = Math.max(0, allBlobs.length - selected.length);
+
+    // 3. Fetch raw file contents in parallel batches of 10 (does not consume GitHub REST rate limit)
+    const importedFiles: Array<{ path: string; name: string; content: string; size: number }> = [];
+    const BATCH_SIZE = 10;
+    let totalBytes = 0;
+    const MAX_TOTAL_BYTES = 1_800_000;
+
+    for (let i = 0; i < selected.length && totalBytes < MAX_TOTAL_BYTES; i += BATCH_SIZE) {
+      const batch = selected.slice(i, i + BATCH_SIZE);
+      const results = await Promise.all(
+        batch.map(async (fileItem) => {
+          try {
+            const encodedPath = fileItem.path
+              .split("/")
+              .map((seg) => encodeURIComponent(seg))
+              .join("/");
+            const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(branch)}/${encodedPath}`;
+            const rawHeaders: Record<string, string> = { "User-Agent": "FGOM21-AI-Studio-Importer" };
+            if (githubToken) {
+              rawHeaders.Authorization = `Bearer ${githubToken}`;
+            }
+            const r = await fetch(rawUrl, { headers: rawHeaders });
+            if (!r.ok) return null;
+            const text = await r.text();
+            // Skip binary files containing null bytes
+            if (text.includes("\u0000")) return null;
+            return {
+              path: fileItem.path,
+              name: fileItem.path,
+              content: text,
+              size: text.length,
+            };
+          } catch {
+            return null;
+          }
+        })
+      );
+
+      for (const item of results) {
+        if (!item) continue;
+        if (totalBytes + item.size > MAX_TOTAL_BYTES) continue;
+        totalBytes += item.size;
+        importedFiles.push(item);
+      }
+    }
+
+    if (importedFiles.length === 0) {
+      return res.status(404).json({
+        error: "لم يتم العثور على ملفات كود نصية قابلة للاستيراد في هذا المستودع.",
+      });
+    }
+
+    return res.json({
+      success: true,
+      repo: {
+        name: repoData.name,
+        fullName: repoData.full_name,
+        branch,
+        description: repoData.description || "",
+        totalTreeFiles: allBlobs.length,
+      },
+      files: importedFiles,
+      skippedCount,
+    });
+  } catch (err: any) {
+    console.error("Error importing GitHub repo:", err);
+    return res.status(500).json({
+      error: "حدث خطأ أثناء سحب ملفات المستودع من GitHub: " + (err.message || String(err)),
+    });
+  }
+});
+
+// 🚀 GitHub Full Project Pusher for Code Studio Terminal (Atomic Multi-File Commit)
+app.post("/api/github/push-repo", async (req, res) => {
+  try {
+    const {
+      token: rawToken,
+      repoUrl,
+      branch: requestedBranch,
+      commitMessage,
+      files,
+      createIfMissing = false,
+      isPrivate = false,
+    } = req.body || {};
+
+    const token = typeof rawToken === "string" ? rawToken.trim() : "";
+    if (!token) {
+      return res.status(401).json({
+        error: "يرجى تسجيل الدخول بحساب GitHub (أو ربط توكن PAT بصلاحية repo) قبل الرفع.",
+      });
+    }
+    if (!Array.isArray(files) || files.length === 0) {
+      return res.status(400).json({ error: "لا توجد ملفات لرفعها." });
+    }
+    if (!repoUrl || typeof repoUrl !== "string") {
+      return res.status(400).json({ error: "يرجى تحديد اسم المستودع (مثال: owner/repo أو اسم مستودع جديد)." });
+    }
+
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github.v3+json",
+      "Content-Type": "application/json",
+      "User-Agent": "FGOM21-AI-Studio-Pusher",
+    };
+
+    const trimmed = repoUrl.trim().replace(/\/+$/, "");
+    let owner = "";
+    let repo = "";
+
+    const urlMatch = trimmed.match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)/i);
+    if (urlMatch) {
+      owner = urlMatch[1];
+      repo = urlMatch[2].replace(/\.git$/i, "");
+    } else if (trimmed.includes("/")) {
+      const [o, r] = trimmed.split("/");
+      owner = (o || "").trim();
+      repo = (r || "").trim().replace(/\.git$/i, "");
+    } else {
+      // Short repo name -> resolve authenticated user login as owner
+      const uRes = await fetch("https://api.github.com/user", { headers });
+      if (!uRes.ok) {
+        return res.status(401).json({ error: "توكن GitHub غير صالح أو منتهي الصلاحية." });
+      }
+      const uData = (await uRes.json()) as any;
+      owner = uData.login;
+      repo = trimmed.replace(/\.git$/i, "");
+    }
+
+    if (!owner || !repo || !/^[a-zA-Z0-9_.-]+$/.test(owner) || !/^[a-zA-Z0-9_.-]+$/.test(repo)) {
+      return res.status(400).json({ error: "اسم المستودع غير صالح." });
+    }
+
+    // 1. Check repository existence (or create if requested)
+    let repoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers });
+    if (repoRes.status === 404 && createIfMissing) {
+      const createRes = await fetch("https://api.github.com/user/repos", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          name: repo,
+          private: Boolean(isPrivate),
+          auto_init: true,
+          description: "Created & pushed from FGOM21 AI Code Studio",
+        }),
+      });
+      if (!createRes.ok) {
+        const errData = (await createRes.json().catch(() => ({}))) as any;
+        return res.status(createRes.status).json({
+          error: errData?.message || "تعذر إنشاء المستودع الجديد على GitHub.",
+        });
+      }
+      repoRes = createRes;
+    }
+
+    if (!repoRes.ok) {
+      if (repoRes.status === 404) {
+        return res.status(404).json({
+          error: `المستودع ${owner}/${repo} غير موجود. يمكنك إنشاؤه تلقائياً بإضافة --new أو من نافذة الرفع.`,
+        });
+      }
+      return res.status(repoRes.status).json({ error: `فشل الوصول للمستودع (${repoRes.status})` });
+    }
+
+    const repoData = (await repoRes.json()) as any;
+    const branch = (typeof requestedBranch === "string" && requestedBranch.trim()) || repoData.default_branch || "main";
+    const message = (typeof commitMessage === "string" && commitMessage.trim()) || `Update project from FGOM21 Code Studio (${files.length} files)`;
+
+    const sanitizedFiles = files
+      .filter((f: any) => f && typeof f.name === "string" && typeof f.content === "string")
+      .slice(0, 60)
+      .map((f: any) => ({
+        path: f.name.replace(/^\/+/, "").replace(/\.\./g, ""),
+        content: f.content,
+      }))
+      .filter((f) => f.path.length > 0);
+
+    // 2. Try Git Data API atomic commit on existing branch
+    const refRes = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(branch)}`,
+      { headers }
+    );
+
+    if (refRes.ok) {
+      const refData = (await refRes.json()) as any;
+      const latestCommitSha = refData?.object?.sha;
+      const commitInfoRes = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/git/commits/${latestCommitSha}`,
+        { headers }
+      );
+      if (!commitInfoRes.ok) {
+        return res.status(500).json({ error: "تعذر قراءة آخر Commit في الفرع." });
+      }
+      const commitInfo = (await commitInfoRes.json()) as any;
+      const baseTreeSha = commitInfo?.tree?.sha;
+
+      const treeRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          base_tree: baseTreeSha,
+          tree: sanitizedFiles.map((f) => ({
+            path: f.path,
+            mode: "100644",
+            type: "blob",
+            content: f.content,
+          })),
+        }),
+      });
+      if (!treeRes.ok) {
+        const errData = (await treeRes.json().catch(() => ({}))) as any;
+        return res.status(treeRes.status).json({ error: errData?.message || "فشل إنشاء شجرة الملفات على GitHub." });
+      }
+      const newTree = (await treeRes.json()) as any;
+
+      const newCommitRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/commits`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          message,
+          tree: newTree.sha,
+          parents: [latestCommitSha],
+        }),
+      });
+      if (!newCommitRes.ok) {
+        return res.status(newCommitRes.status).json({ error: "فشل إنشاء الـ Commit الجديد على GitHub." });
+      }
+      const newCommit = (await newCommitRes.json()) as any;
+
+      const updateRefRes = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/git/refs/heads/${encodeURIComponent(branch)}`,
+        {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ sha: newCommit.sha, force: false }),
+        }
+      );
+      if (!updateRefRes.ok) {
+        return res.status(updateRefRes.status).json({ error: "فشل تحديث الفرع على GitHub." });
+      }
+
+      return res.json({
+        success: true,
+        fullName: `${owner}/${repo}`,
+        branch,
+        commitSha: newCommit.sha.slice(0, 7),
+        commitUrl: `https://github.com/${owner}/${repo}/commit/${newCommit.sha}`,
+        repoUrl: `https://github.com/${owner}/${repo}`,
+        filesPushed: sanitizedFiles.length,
+      });
+    }
+
+    // 3. Fallback for completely empty repository (Contents API)
+    let pushed = 0;
+    for (const f of sanitizedFiles) {
+      const encodedPath = f.path.split("/").map(encodeURIComponent).join("/");
+      const putRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${encodedPath}`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          message,
+          branch,
+          content: Buffer.from(f.content, "utf-8").toString("base64"),
+        }),
+      });
+      if (putRes.ok) pushed++;
+    }
+
+    if (pushed === 0) {
+      return res.status(500).json({ error: "تعذر رفع الملفات إلى المستودع. تأكد من صلاحية repo في التوكن." });
+    }
+
+    return res.json({
+      success: true,
+      fullName: `${owner}/${repo}`,
+      branch,
+      commitSha: "init",
+      commitUrl: `https://github.com/${owner}/${repo}`,
+      repoUrl: `https://github.com/${owner}/${repo}`,
+      filesPushed: pushed,
+    });
+  } catch (err: any) {
+    console.error("Error pushing project to GitHub:", err);
+    return res.status(500).json({
+      error: "حدث خطأ أثناء رفع المشروع إلى GitHub: " + (err.message || String(err)),
+    });
+  }
+});
+
+// 🔐 Zero-Knowledge Encrypted Chat Backup Vault (60-Char Transfer Key)
+interface EncryptedVaultRecord {
+  vaultId: string;
+  iv: string;
+  ciphertext: string;
+  sessionsCount: number;
+  updatedAt: number;
+}
+
+const BACKUP_VAULT_DIR = path.join(process.cwd(), ".data");
+const BACKUP_VAULT_FILE = path.join(BACKUP_VAULT_DIR, "encrypted_chat_vaults.json");
+const MAX_VAULT_RECORDS = 500;
+const MAX_VAULT_CIPHERTEXT_CHARS = 5_000_000;
+
+function loadBackupVaults(): Record<string, EncryptedVaultRecord> {
+  try {
+    if (!fs.existsSync(BACKUP_VAULT_FILE)) return {};
+    const raw = fs.readFileSync(BACKUP_VAULT_FILE, "utf-8");
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveBackupVaults(vaults: Record<string, EncryptedVaultRecord>): void {
+  if (!fs.existsSync(BACKUP_VAULT_DIR)) {
+    fs.mkdirSync(BACKUP_VAULT_DIR, { recursive: true });
+  }
+  const entries = Object.values(vaults).sort((a, b) => b.updatedAt - a.updatedAt);
+  const trimmed: Record<string, EncryptedVaultRecord> = {};
+  for (const item of entries.slice(0, MAX_VAULT_RECORDS)) {
+    trimmed[item.vaultId] = item;
+  }
+  fs.writeFileSync(BACKUP_VAULT_FILE, JSON.stringify(trimmed), "utf-8");
+}
+
+app.post("/api/backup/save", (req, res) => {
+  try {
+    const { vaultId, iv, ciphertext, sessionsCount } = req.body || {};
+    if (typeof vaultId !== "string" || !/^[a-f0-9]{64}$/i.test(vaultId)) {
+      return res.status(400).json({ error: "معرّف النسخة الاحتياطية غير صالح." });
+    }
+    if (typeof iv !== "string" || iv.length < 8 || iv.length > 128) {
+      return res.status(400).json({ error: "بيانات التشفير (IV) غير صالحة." });
+    }
+    if (typeof ciphertext !== "string" || ciphertext.length === 0 || ciphertext.length > MAX_VAULT_CIPHERTEXT_CHARS) {
+      return res.status(400).json({ error: "حجم النسخة الاحتياطية غير صالح أو يتجاوز الحد المسموح (5MB)." });
+    }
+
+    const vaults = loadBackupVaults();
+    const updatedAt = Date.now();
+    vaults[vaultId.toLowerCase()] = {
+      vaultId: vaultId.toLowerCase(),
+      iv,
+      ciphertext,
+      sessionsCount: typeof sessionsCount === "number" ? sessionsCount : 0,
+      updatedAt,
+    };
+    saveBackupVaults(vaults);
+
+    return res.json({ success: true, updatedAt });
+  } catch (err: any) {
+    console.error("Error saving encrypted backup vault:", err);
+    return res.status(500).json({ error: "تعذر حفظ النسخة الاحتياطية المشفّرة حالياً." });
+  }
+});
+
+app.post("/api/backup/load", (req, res) => {
+  try {
+    const { vaultId } = req.body || {};
+    if (typeof vaultId !== "string" || !/^[a-f0-9]{64}$/i.test(vaultId)) {
+      return res.status(400).json({ error: "كود الاستعادة غير صالح." });
+    }
+
+    const vaults = loadBackupVaults();
+    const record = vaults[vaultId.toLowerCase()];
+    if (!record) {
+      return res.status(404).json({
+        error: "لم يتم العثور على نسخة احتياطية مرتبطة بهذا الكود. تأكد من كتابة الـ 60 خانة بشكل صحيح.",
+      });
+    }
+
+    return res.json({
+      success: true,
+      iv: record.iv,
+      ciphertext: record.ciphertext,
+      sessionsCount: record.sessionsCount,
+      updatedAt: record.updatedAt,
+    });
+  } catch (err: any) {
+    console.error("Error loading encrypted backup vault:", err);
+    return res.status(500).json({ error: "تعذر استعادة النسخة الاحتياطية حالياً." });
+  }
+});
+
 // 🛡️ Security Audit & Code Optimizer Endpoint (Hybrid Python SAST + AI)
 function resolvePythonExecutable(): string {
   if (process.platform === "win32") {
@@ -2280,78 +2932,122 @@ ${JSON.stringify(compactPayload, null, 2)}
 
 app.post("/api/security/audit", async (req, res) => {
   try {
-    const { code, language = "javascript", context = "", apiKey = "" } = req.body;
+    const { code, language = "javascript", context = "" } = req.body;
     if (!code || typeof code !== "string" || !code.trim()) {
       return res.status(400).json({ error: "يرجى تزويد الكود البرمجي المراد فحصه أمنياً." });
     }
 
-    // 1. Primary Engine: Fast Hybrid Python SAST + AI Scanner
-    try {
-      const pythonAudit = await runPythonSecurityScanner(code, language, typeof apiKey === "string" ? apiKey : "");
-      if (pythonAudit && typeof pythonAudit.score === "number") {
-        return res.json(pythonAudit);
-      }
-    } catch (pyErr: any) {
-      console.warn("Python security_scanner.py unavailable, falling back to Gemini:", pyErr?.message || pyErr);
-    }
-
     const auditPrompt = `أنت كبير مهندسي الأمن السيبراني ومراجع جودة الأكواد في منصة FGOM21 AI.
-مهمتك: إجراء فحص أمني دقيق وصارم للكود التالي بلغة (${language}):
+مهمتك الصارمة: إجراء فحص أمني دقيق للكود التالي بلغة (${language}) وإعادة كتابته بالكامل ككود جديد نظيف ومرتب وآمن 100% للإنتاج:
 
 \`\`\`${language}
 ${code.slice(0, 12000)}
 \`\`\`
 ${context ? `سياق إضافي من المطور: ${context}` : ""}
 
-المطلوب إرجاع رد بصيغة JSON حصراً بهذا التنسيق وبدون أي نصوص قبله أو بعده:
+المطلوب إرجاع رد بصيغة JSON صالحة حصراً بهذا التنسيق بدون أي نص خارج JSON:
 {
-  "score": 85,
-  "grade": "A",
-  "summary": "ملخص شامل باللغة العربية حول الوضع الأمني للكود وجودته العامة.",
+  "score": 45,
+  "grade": "D",
+  "summary": "ملخص واضح ومباشر باللغة العربية حول الوضع الأمني للكود وأبرز الثغرات التي تم إصلاحها.",
   "vulnerabilities": [
     {
       "id": "VULN-1",
-      "title": "عنوان الثغرة (مثال: حقن SQL أو تسريب بيانات حساسة أو XSS)",
+      "title": "عنوان الثغرة (مثال: حقن SQL أو ثغرة XSS أو تسريب مفتاح سري)",
       "severity": "critical" | "high" | "medium" | "low",
-      "line": "السطر أو الجزء المعني بالخطأ",
-      "explanation": "شرح مفصل بالعربي لماذا هذا الجزء يشكل خطراً وكيف يمكن استغلاله.",
-      "cwe": "CWE-89 أو OWASP A03:2021",
-      "fixRecommendation": "الحل الموصى به برمجياً لتأمين هذا الجزء."
+      "lineNumber": 4,
+      "line": "السطر 4",
+      "explanation": "شرح واضح بالعربية لماذا هذا السطر خطير وكيف يمكن استغلاله.",
+      "cwe": "CWE-89",
+      "owasp": "A03:2021 Injection",
+      "fixRecommendation": "الحل البرمجي الدقيق لتأمين هذا الجزء."
     }
   ],
   "optimizations": [
-    "نصيحة أداء 1 باللغة العربية",
-    "نصيحة أداء 2 باللغة العربية"
+    "نصيحة تحسين جودة أو أداء 1 بالعربية",
+    "نصيحة تحسين جودة أو أداء 2 بالعربية"
   ],
-  "fixedCode": "// الكود المصحح والآمن بالكامل مع تعليقات توضيحية للأجزاء التي تم تأمينها"
+  "fixedCode": "الكود الجديد المعاد كتابته بالكامل بشكل نظيف ومنسّق بمسافات بادئة (2 spaces) وآمن 100% وجاهز للتشغيل"
 }
 
-القواعد الصارمة:
-1. النتيجة score من 0 إلى 100، والـ grade إما A+ أو A أو B أو C أو F.
-2. إذا كان الكود ممتازاً وخالياً من الثغرات، اجعل score 100 و grade A+ و vulnerabilities مصفوفة فارغة.
-3. التزم باللغة العربية الفصحى في الشروحات، واجعل الكود المصحح fixedCode خالياً 100% من أي ثغرات أو مفاتيح/توكنات ثابتة مثل SECRET_KEY_12345 (استبدلها بـ process.env.JWT_SECRET أو متغيرات البيئة) بحيث لو أُعيد فحصه يحصل على 100/100.
-4. أرجع JSON فقط.`;
+القواعد الإلزامية للكود الجديد (fixedCode):
+1. أعد كتابة الكود بالكامل بشكل نظيف واحترافي ومنسّق بأسطر متعددة ومسافات بادئة صحيحة (لا تكتفِ بتعليقات على الكود القديم).
+2. أصلح كل الثغرات فعلياً: استخدم Parameterized Queries لـ SQL، و textContent أو DOMPurify بدل innerHTML، و path.basename + التحقق من المسار لـ Path Traversal، و process.env للمفاتيح والأسرار، و bcrypt/scrypt لكلمات المرور، و try/catch لمعالجة الأخطاء.
+3. لا تضع علامات markdown (\`\`\`) داخل حقل fixedCode؛ ضع الكود الصافي فقط مع أسطر جديدة \\n صحيحة.
+4. إذا كان الكود الأصلي آمناً بالكامل ولا يحتوي ثغرات، اجعل score = 100 و grade = "A+" و vulnerabilities = [] وأعد الكود منظماً ومحسّناً في fixedCode.`;
 
-    const aiResponse = await generateWithFallback(
-      [{ role: "user", parts: [{ text: auditPrompt }] }],
-      "أنت نظام فحص أمني متخصص يعيد نتائج JSON صالحة فقط.",
-      0.1
-    );
+    // 1. Primary Engine: Direct 30-Key Gemini 3.5 Flash Lite Pool with strict JSON output
+    const geminiKeys: string[] = [];
+    if (process.env.GEMINI_API_KEY?.trim()) geminiKeys.push(process.env.GEMINI_API_KEY.trim());
+    for (let i = 1; i <= 30; i++) {
+      const k = process.env[`GEMINI_API_KEY_${i}`]?.trim();
+      if (k && !geminiKeys.includes(k)) geminiKeys.push(k);
+    }
 
-    let rawText = (aiResponse.text || "").trim();
+    let rawText = "";
+    const startIdx = Math.floor(Math.random() * Math.max(1, geminiKeys.length));
+    const maxTries = Math.min(4, geminiKeys.length);
+
+    for (let attempt = 0; attempt < maxTries; attempt++) {
+      const apiKey = geminiKeys[(startIdx + attempt) % geminiKeys.length];
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 16000);
+        const resp = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+          {
+            method: "POST",
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: auditPrompt }] }],
+              generationConfig: {
+                temperature: 0.15,
+                responseMimeType: "application/json",
+              },
+            }),
+          }
+        );
+        clearTimeout(timer);
+        if (!resp.ok) continue;
+        const data: any = await resp.json();
+        const candidate = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        if (candidate.trim()) {
+          rawText = candidate.trim();
+          break;
+        }
+      } catch {
+        // try next key
+      }
+    }
+
+    // 2. Fallback Engine if Gemini pool didn't return a response
+    if (!rawText) {
+      const aiResponse = await generateWithFallback(
+        [{ role: "user", parts: [{ text: auditPrompt }] }],
+        "أنت نظام فحص أمني متخصص يعيد نتائج JSON صالحة فقط.",
+        0.1
+      );
+      rawText = (aiResponse.text || "").trim();
+    }
+
     // Clean code block ticks if wrapped
-    if (rawText.startsWith("```json")) rawText = rawText.slice(7);
-    if (rawText.startsWith("```")) rawText = rawText.slice(3);
-    if (rawText.endsWith("```")) rawText = rawText.slice(0, -3);
-    rawText = rawText.trim();
+    rawText = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
 
     try {
       const parsedAudit = JSON.parse(rawText);
       if (typeof parsedAudit?.fixedCode === "string") {
-        parsedAudit.fixedCode = parsedAudit.fixedCode.replace(
-          /\b(api[_-]?key|apikey|secret|password|passwd|pwd|token|auth[_-]?token|access[_-]?token)\b(\s*[:=]\s*)["'][^"'\s]{8,}["']/gi,
-          "$1$2process.env.APP_SECRET"
-        );
+        parsedAudit.fixedCode = parsedAudit.fixedCode
+          .replace(/^```[a-zA-Z0-9_-]*\s*\n?/i, "")
+          .replace(/\n?```\s*$/i, "")
+          .replace(
+            /\b(api[_-]?key|apikey|secret|password|passwd|pwd|token|auth[_-]?token|access[_-]?token)\b(\s*[:=]\s*)["'][^"'\s]{8,}["']/gi,
+            "$1$2process.env.APP_SECRET"
+          )
+          .trim();
       }
       if (Array.isArray(parsedAudit?.vulnerabilities) && parsedAudit.vulnerabilities.length === 0) {
         parsedAudit.score = 100;
@@ -3368,6 +4064,11 @@ async function startServer() {
   const isProductionBundle =
     process.env.NODE_ENV === "production" ||
     /[\\/]dist[\\/]server\.cjs$/i.test(process.argv[1] || "");
+
+  // Google Search Console HTML File Ownership Verification
+  app.get("/google8a185247cad9075f.html", (_req, res) => {
+    res.type("text/html").send("google-site-verification: google8a185247cad9075f.html");
+  });
 
   if (
     isProductionBundle &&

@@ -404,7 +404,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="p-2.5 sm:p-3.5 border-t border-neutral-800/80 bg-neutral-950/90 space-y-2">
           <button
             type="button"
-            onClick={onOpenSettings}
+            onClick={() => {
+              onOpenSettings();
+              onClose();
+            }}
             className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-neutral-900/60 hover:bg-neutral-900 text-neutral-300 text-xs transition-colors border border-neutral-800/80 cursor-pointer"
           >
             <div className="flex items-center gap-1.5">

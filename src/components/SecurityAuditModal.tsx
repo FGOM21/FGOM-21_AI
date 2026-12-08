@@ -523,7 +523,10 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
             : buildGuestResult().optimizations,
         fixedCode:
           typeof aiData.fixedCode === "string" && aiData.fixedCode.trim().length > 10
-            ? stripCodeComments(aiData.fixedCode)
+            ? aiData.fixedCode
+                .replace(/^```[a-zA-Z0-9_-]*\s*\n?/i, "")
+                .replace(/\n?```\s*$/i, "")
+                .trim()
             : deterministicPatch,
         mode: "hybrid-ai",
       };
@@ -1684,7 +1687,19 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                       <span>الكود المصحح والمؤمن بالكامل:</span>
                     </span>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCode(auditResult.fixedCode);
+                          setActiveTab("findings");
+                        }}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-600/20 hover:bg-teal-600/30 border border-teal-500/40 text-xs font-bold text-teal-200 transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>اعتماد الكود الجديد بالمحرر</span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => {
@@ -1692,7 +1707,7 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                           setCopiedFixed(true);
                           setTimeout(() => setCopiedFixed(false), 2000);
                         }}
-                        className="flex items-center gap-1 px-3 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs text-neutral-300 transition-colors cursor-pointer"
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs text-neutral-300 transition-colors cursor-pointer"
                       >
                         {copiedFixed ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                         <span>نسخ الكود الآمن</span>
@@ -1705,7 +1720,7 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                             onApplyFixedCode(auditResult.fixedCode);
                             onClose();
                           }}
-                          className="flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer"
                         >
                           <span>تطبيق في مشروعي</span>
                         </button>
@@ -1713,10 +1728,28 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex-1 min-h-[300px] bg-black/90 border border-neutral-800 rounded-xl p-3 overflow-auto" dir="ltr">
-                    <pre className="text-xs font-mono text-emerald-300 leading-relaxed whitespace-pre-wrap">
-                      {auditResult.fixedCode}
-                    </pre>
+                  <div
+                    className="flex-1 min-h-[300px] bg-[#06070a] border border-neutral-800 rounded-xl p-3 sm:p-4 overflow-auto font-mono text-[12px] sm:text-[13px] text-left"
+                    dir="ltr"
+                    style={{
+                      direction: "ltr",
+                      textAlign: "left",
+                      unicodeBidi: "isolate",
+                      fontVariantLigatures: "none",
+                    }}
+                  >
+                    <div className="min-w-max">
+                      {auditResult.fixedCode.split("\n").map((line, idx) => (
+                        <div key={idx} className="flex items-start hover:bg-white/[0.04] rounded px-1 leading-6">
+                          <span className="select-none w-8 sm:w-10 pr-2.5 mr-2.5 text-right text-neutral-600 text-[11px] border-r border-white/[0.06] shrink-0">
+                            {idx + 1}
+                          </span>
+                          <span className="whitespace-pre text-left text-emerald-300">
+                            {line || " "}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

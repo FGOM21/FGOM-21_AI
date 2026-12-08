@@ -324,55 +324,6 @@ export const StaticSiteDeploymentPanel: React.FC = () => {
         </div>
       )}
 
-      <section aria-label="إحصاءات عامة" className="rounded-2xl border border-cyan-500/20 bg-cyan-500/[0.04] p-4 sm:p-5 space-y-4">
-        <div className="flex items-center gap-2">
-          <Globe2 className="h-4 w-4 text-cyan-300 shrink-0" />
-          <h3 className="text-sm font-bold text-white">إحصاءات عامة للجميع</h3>
-        </div>
-        {publicStats ? (
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-neutral-800 bg-neutral-950/60 p-3.5 space-y-1">
-              <p className="text-2xl font-bold text-cyan-200">{publicStats.siteCount}</p>
-              <p className="text-xs text-neutral-400">مواقع منشورة</p>
-            </div>
-            <div className="rounded-xl border border-neutral-800 bg-neutral-950/60 p-3.5 space-y-1">
-              <p className="text-2xl font-bold text-emerald-200">{publicStats.totalVisits}</p>
-              <p className="text-xs text-neutral-400">إجمالي الزيارات المسجلة</p>
-            </div>
-          </div>
-        ) : publicStatsError ? (
-          <p role="status" className="text-xs text-amber-200 leading-relaxed">{publicStatsError}</p>
-        ) : (
-          <p className="text-xs text-neutral-400">جارٍ تحميل الإحصاءات العامة...</p>
-        )}
-        {publicStats && publicStats.sites.length > 0 && (
-          <div className="space-y-3 pt-1">
-            <h4 className="text-xs font-semibold text-neutral-300">إحصاءات كل موقع منشور</h4>
-            <div className="space-y-2.5">
-              {publicStats.sites.map((site) => (
-                <div key={site.siteId} className="flex items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3.5">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <a href={site.url} target="_blank" rel="noreferrer" className="block truncate text-sm font-semibold text-cyan-200 hover:underline">
-                      {site.name}
-                    </a>
-                    <span className="block truncate text-xs text-neutral-500" dir="ltr">
-                      {site.url}
-                    </span>
-                  </div>
-                  <div className="shrink-0 text-center px-2">
-                    <span className="block text-lg font-bold text-emerald-200">{site.visits}</span>
-                    <span className="text-[11px] text-neutral-500">زيارة</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        <p className="border-t border-cyan-500/15 pt-3 text-xs leading-relaxed text-neutral-500">
-          أسماء المواقع وروابطها وأعداد زياراتها ظاهرة للجميع. مفاتيح لوحة التحكم لا تُعرض ضمن الإحصاءات العامة.
-        </p>
-      </section>
-
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
         {[
           ["المواقع المنشورة", String(sites.length), Globe2, "text-cyan-300"],

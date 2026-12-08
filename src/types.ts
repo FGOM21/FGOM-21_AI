@@ -68,6 +68,7 @@ export interface CustomApiKeys {
 
 export interface AppSettings {
   theme: "dark" | "light";
+  language?: "ar" | "en";
   developerModeDefault: boolean;
   preferredModel: string;
   selectedProvider?: AIProviderId | string;

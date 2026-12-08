@@ -1,3 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+
+Sitemap: https://fgom21-ai-7jgc.onrender.com/sitemap.xml

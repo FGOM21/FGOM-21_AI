@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   X,
   Cpu,
@@ -30,11 +31,34 @@ import {
   Image,
   RotateCcw,
   ServerOff,
+  Star,
+  GitFork,
+  GitBranch,
+  Copy,
+  Code2,
+  ArrowRight,
+  ArrowLeft,
+  Search,
+  Menu,
+  Download,
+  HardDrive,
+  FileText,
 } from "lucide-react";
-import { AppSettings, ModelInfo, AIProviderId, CustomApiKeys } from "../types";
+import { AppSettings, ModelInfo, AIProviderId, CustomApiKeys, ChatSession } from "../types";
 import { AI_PROVIDERS } from "../data/providers";
 import { StorySection } from "./StorySection";
 import { BrandLogo, getStoredCustomLogo, setStoredCustomLogo } from "./BrandLogo";
+import {
+  exportAllSessionsBackup,
+  exportAllSessionsMarkdown,
+  parseSessionsBackup,
+  generateRecoveryCode60,
+  getSavedRecoveryCode,
+  saveRecoveryCodeLocally,
+  deriveVaultIdFromCode,
+  encryptSessionsWithCode,
+  decryptSessionsWithCode,
+} from "../utils/storage";
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -43,6 +67,8 @@ interface SettingsModalProps {
   onSaveSettings: (settings: AppSettings) => void;
   models: ModelInfo[];
   healthStatus: { hasGeminiKey: boolean; hasCloudflareKey: boolean } | null;
+  sessions?: ChatSession[];
+  onRestoreSessions?: (sessions: ChatSession[], mode: "merge" | "replace") => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -52,6 +78,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSaveSettings,
   models,
   healthStatus,
+  sessions = [],
+  onRestoreSessions,
 }) => {
   const [selectedProvider, setSelectedProvider] = useState<string>(
     settings.selectedProvider || "builtin"
@@ -67,8 +95,61 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   );
   const [customSystemPrompt, setCustomSystemPrompt] = useState(settings.customSystemPrompt || "");
 
-  // Active Tab: Support (default as requested), Keys, Site Policy, or Founder Story
-  const [activeTab, setActiveTab] = useState<"keys" | "support" | "privacy" | "story">("keys");
+  // Active Tab: Keys, Backups, GitHub Repo, Support, Site Policy, or Founder Story
+  const [activeTab, setActiveTab] = useState<"keys" | "backup" | "repo" | "support" | "privacy" | "story">("keys");
+  const [restoreMode, setRestoreMode] = useState<"merge" | "replace">("merge");
+  const [backupFeedback, setBackupFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [generatedCode60, setGeneratedCode60] = useState<string>(() => getSavedRecoveryCode());
+  const [copiedCode60, setCopiedCode60] = useState(false);
+  const [restoreCodeInput, setRestoreCodeInput] = useState("");
+  const [isSyncingCode, setIsSyncingCode] = useState(false);
+  const [isRestoringCode, setIsRestoringCode] = useState(false);
+  const [language, setLanguage] = useState<"ar" | "en">(settings.language === "en" ? "en" : "ar");
+  const isEn = language === "en";
+  const [settingsSearch, setSettingsSearch] = useState("");
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [copiedClone, setCopiedClone] = useState(false);
+  const [repoInfo, setRepoInfo] = useState<{
+    stars: number;
+    forks: number;
+    watchers: number;
+    openIssues: number;
+    language: string;
+    defaultBranch: string;
+    updatedAt: string;
+    description: string;
+  } | null>(null);
+  const [repoLoading, setRepoLoading] = useState(false);
+
+  const handleToggleLanguage = (nextLang: "ar" | "en") => {
+    setLanguage(nextLang);
+    document.documentElement.lang = nextLang;
+    document.documentElement.dir = nextLang === "en" ? "ltr" : "rtl";
+    onSaveSettings({ ...settings, language: nextLang });
+  };
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== "repo" || repoInfo || repoLoading) return;
+    setRepoLoading(true);
+    fetch("https://api.github.com/repos/FGOM21/FGOM-21_AI")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data.stargazers_count === "number") {
+          setRepoInfo({
+            stars: data.stargazers_count,
+            forks: data.forks_count ?? 0,
+            watchers: data.subscribers_count ?? data.watchers_count ?? 0,
+            openIssues: data.open_issues_count ?? 0,
+            language: data.language || "TypeScript",
+            defaultBranch: data.default_branch || "main",
+            updatedAt: data.updated_at ? new Date(data.updated_at).toLocaleDateString(isEn ? "en-US" : "ar-SA") : "",
+            description: data.description || "",
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => setRepoLoading(false));
+  }, [isOpen, activeTab, repoInfo, repoLoading, isEn]);
   const [customLogoNotice, setCustomLogoNotice] = useState<string | null>(null);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -314,39 +395,68 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const modalTabs = [
     {
       id: "keys" as const,
-      label: "مفاتيح الذكاء",
-
+      label: isEn ? "AI Keys" : "مفاتيح الذكاء",
       icon: Key,
-      title: "إعدادات مزودي الذكاء الاصطناعي والمفاتيح",
-      subtitle: "اختر المزود الافتراضي وأدخل مفتاح API لتشغيل كافة الميزات البرمجية مباشرة",
+      title: isEn ? "AI Providers & API Keys" : "إعدادات مزودي الذكاء الاصطناعي والمفاتيح",
+      subtitle: isEn
+        ? "Choose your default AI engine or connect your personal API key"
+        : "اختر المزود الافتراضي وأدخل مفتاح API لتشغيل كافة الميزات البرمجية مباشرة",
       badge: "API Keys",
       accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
     },
     {
+      id: "backup" as const,
+      label: isEn ? "Chat Backups" : "النسخ الاحتياطي",
+      icon: HardDrive,
+      title: isEn ? "Conversations Backup & Restore" : "النسخ الاحتياطي واستعادة المحادثات",
+      subtitle: isEn
+        ? "Export all your local conversations securely to JSON or Markdown and restore them anytime"
+        : "صدّر جميع محادثاتك المحلية إلى ملف آمن على جهازك واستعدها أو ادمجها في أي وقت",
+      badge: isEn ? "Local Backup" : "نسخ احتياطي",
+      accent: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
+    },
+    {
+      id: "repo" as const,
+      label: isEn ? "GitHub Repo" : "المستودع",
+      icon: GitBranch,
+      title: isEn ? "FGOM21 AI Open-Source Repository" : "مستودع مشروع FGOM21 AI على GitHub",
+      subtitle: isEn
+        ? "Full open-source repository overview, live stats, and architecture"
+        : "استعراض المستودع الرسمي المفتوح المصدر، الإحصاءات الحية، وبنية المنصة بالكامل",
+      badge: "Open Source",
+      accent: "text-violet-400 bg-violet-500/10 border-violet-500/20",
+    },
+    {
       id: "support" as const,
-      label: "الدعم الفني",
+      label: isEn ? "Support" : "الدعم الفني",
       icon: Headphones,
-      title: "مركز الدعم والمساعدة الفنية",
-      subtitle: "تواصل مع المطور أو أرسل تذكرة برمجية لمتابعة أي استفسار أو مشكلة فوراً",
-      badge: "دعم فني مباشر",
+      title: isEn ? "Technical Support Center" : "مركز الدعم والمساعدة الفنية",
+      subtitle: isEn
+        ? "Contact the developer or submit a support ticket directly"
+        : "تواصل مع المطور أو أرسل تذكرة برمجية لمتابعة أي استفسار أو مشكلة فوراً",
+      badge: isEn ? "Direct Support" : "دعم فني مباشر",
       accent: "text-teal-400 bg-teal-500/10 border-teal-500/20",
     },
     {
       id: "privacy" as const,
-      label: "سياسة الموقع",
+      label: isEn ? "Privacy" : "سياسة الموقع",
       icon: Shield,
-      title: "سياسة الموقع وحماية البيانات",
-      subtitle: "ميثاق الأمان وحفظ الخصوصية وحماية الأكواد وحقوق الملكية الفكرية",
-      badge: "ميثاق الأمان",
+      title: isEn ? "Site Policy & Data Protection" : "سياسة الموقع وحماية البيانات",
+      subtitle: isEn
+        ? "Zero-database privacy charter and code security standards"
+        : "ميثاق الأمان وحفظ الخصوصية وحماية الأكواد وحقوق الملكية الفكرية",
+      badge: isEn ? "Security" : "ميثاق الأمان",
       accent: "text-blue-400 bg-blue-500/10 border-blue-500/20",
     },
     {
       id: "story" as const,
-      label: "قصة التأسيس",
+      label: isEn ? "Story" : "قصة التأسيس",
       icon: Sparkles,
-      title: "قصة التأسيس ورؤية FGOM21 AI",
-      subtitle: "قصة المطور الفردي، شغف البرمجة، ومعمارية الخصوصية المطلقة بدون قواعد بيانات مركزية",
-      badge: "قصة المطور",
+      title: isEn ? "FGOM21 AI Origin & Vision" : "قصة التأسيس ورؤية FGOM21 AI",
+      subtitle: isEn
+        ? "Built with passion for programming, cybersecurity, and privacy"
+        : "قصة المطور الفردي، شغف البرمجة، ومعمارية الخصوصية المطلقة بدون قواعد بيانات مركزية",
+      badge: isEn ? "Founder" : "قصة المطور",
       accent: "text-[#00E676] bg-emerald-500/10 border-emerald-500/20",
     },
   ];
@@ -354,72 +464,329 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const currentTabInfo = modalTabs.find((t) => t.id === activeTab) || modalTabs[0];
   const CurrentTabIcon = currentTabInfo.icon;
 
+  const sidebarGroups: Array<{
+    heading: string;
+    items: Array<(typeof modalTabs)[number]["id"]>;
+  }> = [
+    {
+      heading: isEn ? "Platform & AI" : "المنصة والذكاء",
+      items: ["keys", "backup"],
+    },
+    {
+      heading: isEn ? "Project & Open Source" : "المشروع والمجتمع",
+      items: ["repo", "story"],
+    },
+    {
+      heading: isEn ? "Security & Support" : "الأمان والدعم",
+      items: ["privacy", "support"],
+    },
+  ];
+
+  const normalizedSearch = settingsSearch.trim().toLowerCase();
+
   return (
     <div
-      dir="rtl"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto text-right"
+      dir={isEn ? "ltr" : "rtl"}
+      className={`fixed inset-0 z-50 flex w-screen h-screen bg-neutral-950 overflow-hidden ${isEn ? "text-left" : "text-right"}`}
     >
       <div
         id="settings-modal"
-        className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden my-auto"
+        className="bg-neutral-950 w-full h-full flex flex-col md:flex-row overflow-hidden"
       >
-        {/* Dynamic Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-neutral-800 bg-neutral-900/95 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className={`p-2.5 rounded-xl border shrink-0 ${currentTabInfo.accent}`}>
-              <CurrentTabIcon className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                <h2 className="text-sm sm:text-base font-extrabold text-neutral-100">
-                  {currentTabInfo.title}
-                </h2>
-                <span className="inline-block px-2 py-0.5 text-[10px] font-bold rounded-md bg-neutral-800 text-[#00E676] border border-emerald-500/30 shrink-0">
-                  {currentTabInfo.badge}
-                </span>
-              </div>
-              <p className="text-[11px] sm:text-xs text-neutral-400 mt-0.5 leading-relaxed">
-                {currentTabInfo.subtitle}
-              </p>
+        {/* Desktop Sidebar Navigation (Clean Modern Settings Layout) */}
+        <aside className={`hidden md:flex md:w-72 shrink-0 flex-col bg-[#0a0a0c] ${isEn ? "border-r" : "border-l"} border-neutral-800/80`}>
+          {/* Back to App */}
+          <div className="p-4 pb-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-neutral-200 hover:bg-neutral-900 hover:text-white transition-colors cursor-pointer"
+            >
+              {isEn ? <ArrowLeft className="w-4 h-4 text-neutral-400" /> : <ArrowRight className="w-4 h-4 text-neutral-400" />}
+              <span>{isEn ? "Back to Platform" : "الرجوع إلى المنصة"}</span>
+            </button>
+          </div>
+
+          {/* Search Box */}
+          <div className="px-4 pb-4">
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-neutral-900/90 border border-neutral-800 focus-within:border-emerald-500/50 transition-colors">
+              <Search className="w-4 h-4 text-neutral-500 shrink-0" />
+              <input
+                type="text"
+                value={settingsSearch}
+                onChange={(e) => setSettingsSearch(e.target.value)}
+                placeholder={isEn ? "Search settings..." : "البحث في الإعدادات..."}
+                className="w-full bg-transparent text-xs text-neutral-100 placeholder-neutral-500 outline-none"
+              />
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors border border-transparent hover:border-neutral-700 cursor-pointer"
-            title="إغلاق النافذة"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
-        {/* Tab Navigation - Crisp Grid on Mobile, Horizontal Bar on Desktop */}
-        <div className="px-3 sm:px-6 py-2 border-b border-neutral-800/80 bg-neutral-950/60 shrink-0">
-          <div className="grid grid-cols-4 sm:flex sm:items-center gap-1 p-1 bg-neutral-950 rounded-xl border border-neutral-800/90 text-xs max-w-full">
-            {modalTabs.map((tab) => {
-              const TabIcon = tab.icon;
-              const isActive = activeTab === tab.id;
+          {/* Grouped Sidebar Navigation */}
+          <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-5">
+            {sidebarGroups.map((group) => {
+              const visibleTabs = group.items
+                .map((id) => modalTabs.find((t) => t.id === id))
+                .filter((t): t is (typeof modalTabs)[number] => Boolean(t))
+                .filter(
+                  (t) =>
+                    !normalizedSearch ||
+                    t.label.toLowerCase().includes(normalizedSearch) ||
+                    t.title.toLowerCase().includes(normalizedSearch) ||
+                    t.subtitle.toLowerCase().includes(normalizedSearch)
+                );
+
+              if (visibleTabs.length === 0) return null;
+
               return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`min-w-0 sm:flex-1 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 px-0.5 sm:px-3 rounded-lg font-bold transition-all cursor-pointer select-none ${
-                    isActive
-                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-xs"
-                      : "text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900 border border-transparent"
-                  }`}
-                >
-                  <TabIcon className={`w-4 h-4 shrink-0 ${isActive ? "text-emerald-400" : "text-neutral-400"}`} />
-                  <span className="w-full text-center truncate font-bold text-[9px] sm:text-xs md:text-sm leading-tight sm:whitespace-nowrap">{tab.label}</span>
-                </button>
+                <div key={group.heading} className="space-y-1">
+                  <div className="px-3 pb-1 text-[11px] font-bold text-neutral-500">
+                    {group.heading}
+                  </div>
+                  {visibleTabs.map((tab) => {
+                    const TabIcon = tab.icon;
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          isActive
+                            ? "bg-neutral-800/90 text-white shadow-xs"
+                            : "text-neutral-400 hover:bg-neutral-900/80 hover:text-neutral-100"
+                        }`}
+                      >
+                        <TabIcon className={`w-4 h-4 shrink-0 ${isActive ? "text-emerald-400" : "text-neutral-400"}`} />
+                        <span className="truncate">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               );
             })}
-          </div>
-        </div>
+          </nav>
 
-        {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 text-sm text-neutral-300">
+          {/* Sidebar Bottom: Language Switcher + Brand */}
+          <div className="p-4 border-t border-neutral-800/80 space-y-3">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-neutral-500" />
+                <span>{isEn ? "Language" : "اللغة"}</span>
+              </span>
+              <div className="flex items-center rounded-xl bg-neutral-900 border border-neutral-800 p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => handleToggleLanguage("ar")}
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                    language === "ar"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  عربي
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleLanguage("en")}
+                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                    language === "en"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+            </div>
+            <div className="px-3 py-2 rounded-xl bg-neutral-900/70 border border-neutral-800/80 flex items-center justify-between text-[11px]">
+              <span className="font-bold text-neutral-200">FGOM21 AI</span>
+              <span className="text-[10px] font-mono text-emerald-400">Zero-DB</span>
+            </div>
+          </div>
+        </aside>
+
+        {/* Mobile Slide-Over Sidebar Drawer with Smooth Spring Animation */}
+        <AnimatePresence>
+          {mobileSidebarOpen && (
+            <div className="fixed inset-0 z-50 md:hidden flex" dir={isEn ? "ltr" : "rtl"}>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22, ease: "easeOut" }}
+                className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+                onClick={() => setMobileSidebarOpen(false)}
+              />
+              <motion.aside
+                initial={{ x: isEn ? "-100%" : "100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: isEn ? "-100%" : "100%" }}
+                transition={{ type: "spring", stiffness: 360, damping: 34, mass: 0.85 }}
+                className={`relative z-10 w-72 max-w-[85vw] h-full flex flex-col bg-[#0a0a0c] ${isEn ? "border-r" : "border-l"} border-neutral-800 shadow-2xl`}
+              >
+              <div className="p-4 pb-3 flex items-center justify-between gap-2 border-b border-neutral-800/80">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-bold text-neutral-200 hover:bg-neutral-900 cursor-pointer"
+                >
+                  {isEn ? <ArrowLeft className="w-4 h-4 text-neutral-400" /> : <ArrowRight className="w-4 h-4 text-neutral-400" />}
+                  <span>{isEn ? "Back to Platform" : "الرجوع إلى المنصة"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileSidebarOpen(false)}
+                  className="p-2 rounded-xl bg-neutral-900 text-neutral-400 hover:text-white cursor-pointer"
+                  aria-label="إغلاق القائمة"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-4 pb-3">
+                <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-neutral-900/90 border border-neutral-800 focus-within:border-emerald-500/50">
+                  <Search className="w-4 h-4 text-neutral-500 shrink-0" />
+                  <input
+                    type="text"
+                    value={settingsSearch}
+                    onChange={(e) => setSettingsSearch(e.target.value)}
+                    placeholder={isEn ? "Search settings..." : "البحث في الإعدادات..."}
+                    className="w-full bg-transparent text-xs text-neutral-100 placeholder-neutral-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-5">
+                {sidebarGroups.map((group) => {
+                  const visibleTabs = group.items
+                    .map((id) => modalTabs.find((t) => t.id === id))
+                    .filter((t): t is (typeof modalTabs)[number] => Boolean(t))
+                    .filter(
+                      (t) =>
+                        !normalizedSearch ||
+                        t.label.toLowerCase().includes(normalizedSearch) ||
+                        t.title.toLowerCase().includes(normalizedSearch) ||
+                        t.subtitle.toLowerCase().includes(normalizedSearch)
+                    );
+                  if (visibleTabs.length === 0) return null;
+                  return (
+                    <div key={group.heading} className="space-y-1">
+                      <div className="px-3 pb-1 text-[11px] font-bold text-neutral-500">
+                        {group.heading}
+                      </div>
+                      {visibleTabs.map((tab) => {
+                        const TabIcon = tab.icon;
+                        const isActive = activeTab === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => {
+                              setActiveTab(tab.id);
+                              setMobileSidebarOpen(false);
+                            }}
+                            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                              isActive
+                                ? "bg-neutral-800/90 text-white shadow-xs"
+                                : "text-neutral-400 hover:bg-neutral-900/80 hover:text-neutral-100"
+                            }`}
+                          >
+                            <TabIcon className={`w-4 h-4 shrink-0 ${isActive ? "text-emerald-400" : "text-neutral-400"}`} />
+                            <span className="truncate">{tab.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </nav>
+
+              <div className="p-4 border-t border-neutral-800/80 space-y-3">
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1.5">
+                    <Globe className="w-3.5 h-3.5 text-neutral-500" />
+                    <span>{isEn ? "Language" : "اللغة"}</span>
+                  </span>
+                  <div className="flex items-center rounded-xl bg-neutral-900 border border-neutral-800 p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleLanguage("ar")}
+                      className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                        language === "ar"
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "text-neutral-400 hover:text-neutral-200"
+                      }`}
+                    >
+                      عربي
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleLanguage("en")}
+                      className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                        language === "en"
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "text-neutral-400 hover:text-neutral-200"
+                      }`}
+                    >
+                      EN
+                    </button>
+                  </div>
+                </div>
+              </div>
+              </motion.aside>
+            </div>
+          )}
+        </AnimatePresence>
+
+        {/* Main Right/Left Content Column */}
+        <div className="flex-1 min-w-0 flex flex-col bg-neutral-950 overflow-hidden">
+          {/* Top Header */}
+          <div className="flex items-center justify-between gap-2.5 px-3.5 sm:px-8 py-3.5 sm:py-4 border-b border-neutral-800/80 bg-neutral-950/95 shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              {/* Mobile-Only Sidebar Menu Button */}
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                className="md:hidden flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-neutral-200 hover:border-emerald-500/40 text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-all"
+                aria-label="فتح قائمة الإعدادات"
+              >
+                <Menu className="w-4 h-4 text-emerald-400" />
+                <span>{isEn ? "Menu" : "القائمة"}</span>
+              </button>
+
+              <div className={`hidden sm:flex p-2.5 rounded-xl border shrink-0 ${currentTabInfo.accent}`}>
+                <CurrentTabIcon className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                  <h2 className="text-xs sm:text-base font-extrabold text-neutral-100 truncate">
+                    <span className="sm:hidden">{currentTabInfo.label}</span>
+                    <span className="hidden sm:inline">{currentTabInfo.title}</span>
+                  </h2>
+                  <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-bold rounded-md bg-neutral-900 text-[#00E676] border border-emerald-500/30 shrink-0">
+                    {currentTabInfo.badge}
+                  </span>
+                </div>
+                <p className="hidden sm:block text-xs text-neutral-400 mt-0.5 leading-relaxed line-clamp-1">
+                  {currentTabInfo.subtitle}
+                </p>
+              </div>
+            </div>
+
+            {/* Mobile-Only Close Button */}
+            <button
+              type="button"
+              onClick={onClose}
+              className="md:hidden p-2 rounded-xl bg-neutral-900 border border-neutral-800 text-neutral-300 hover:text-white transition-colors shrink-0 cursor-pointer"
+              title={isEn ? "Close" : "إغلاق النافذة"}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Content Body */}
+          <div className="flex-1 overflow-y-auto pt-7 pb-6 px-4 sm:p-6 lg:p-8 text-sm text-neutral-300">
+            <div className="max-w-4xl mx-auto w-full space-y-6">
           {activeTab === "keys" && (
             <>
           {/* Main Request Feature: Choose AI Provider */}
@@ -499,7 +866,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 const nextProvider = selectedProvider === provider.id ? "builtin" : selectedProvider;
                                 setSelectedProvider(nextProvider);
                                 setTestResult(null);
-                                onSave({
+                                onSaveSettings({
                                   ...settings,
                                   selectedProvider: nextProvider,
                                   apiKeys: nextKeys,
@@ -1007,36 +1374,642 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
       )}
 
+      {/* 1.5 Chat Backup & Restore Tab */}
+      {activeTab === "backup" && (() => {
+        const totalMessages = sessions.reduce((acc, s) => acc + (s.messages?.length || 0), 0);
+        const approxBytes = new Blob([JSON.stringify(sessions)]).size;
+        const sizeLabel =
+          approxBytes >= 1024 * 1024
+            ? `${(approxBytes / (1024 * 1024)).toFixed(2)} MB`
+            : `${Math.max(1, Math.round(approxBytes / 1024))} KB`;
+
+        const handleBackupFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const raw = typeof reader.result === "string" ? reader.result : "";
+              const { sessions: parsed } = parseSessionsBackup(raw);
+              if (onRestoreSessions) {
+                onRestoreSessions(parsed, restoreMode);
+              }
+              setBackupFeedback({
+                type: "success",
+                text: isEn
+                  ? `Successfully ${restoreMode === "merge" ? "merged" : "restored"} ${parsed.length} conversation(s)!`
+                  : restoreMode === "merge"
+                    ? `تم دمج ${parsed.length} محادثة بنجاح مع محادثاتك الحالية!`
+                    : `تم استعادة ${parsed.length} محادثة بنجاح!`,
+              });
+            } catch (err: any) {
+              setBackupFeedback({
+                type: "error",
+                text: err?.message || (isEn ? "Invalid backup file." : "ملف النسخة الاحتياطية غير صالح."),
+              });
+            }
+          };
+          reader.onerror = () => {
+            setBackupFeedback({
+              type: "error",
+              text: isEn ? "Failed to read the selected file." : "تعذرت قراءة الملف المحدد.",
+            });
+          };
+          reader.readAsText(file, "utf-8");
+        };
+
+        const handleGenerateAndSyncCode = async (reuseExisting = false) => {
+          if (sessions.length === 0) {
+            setBackupFeedback({
+              type: "error",
+              text: isEn
+                ? "You have no conversations to back up yet."
+                : "لا توجد محادثات حالياً لإنشاء نسخة احتياطية لها.",
+            });
+            return;
+          }
+
+          setIsSyncingCode(true);
+          setBackupFeedback(null);
+          try {
+            const code60 = reuseExisting && generatedCode60.length === 60
+              ? generatedCode60
+              : generateRecoveryCode60();
+            const encrypted = await encryptSessionsWithCode(sessions, code60);
+
+            const res = await fetch("/api/backup/save", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                vaultId: encrypted.vaultId,
+                iv: encrypted.iv,
+                ciphertext: encrypted.ciphertext,
+                sessionsCount: sessions.length,
+              }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+              throw new Error(data.error || "تعذر حفظ النسخة الاحتياطية المشفّرة.");
+            }
+
+            setGeneratedCode60(code60);
+            saveRecoveryCodeLocally(code60);
+            setBackupFeedback({
+              type: "success",
+              text: isEn
+                ? `Encrypted ${sessions.length} conversation(s) with AES-256! Copy your 60-character key to restore on any device.`
+                : `تم تشفير وحفظ ${sessions.length} محادثة بنجاح! انسخ كود الـ 60 خانة واحتفظ به لتفعيله على أي جهاز جديد.`,
+            });
+          } catch (err: any) {
+            setBackupFeedback({
+              type: "error",
+              text: err?.message || (isEn ? "Failed to create encrypted backup code." : "تعذر إنشاء كود النسخ الاحتياطي."),
+            });
+          } finally {
+            setIsSyncingCode(false);
+          }
+        };
+
+        const handleActivateRestoreCode = async () => {
+          const cleanCode = restoreCodeInput.replace(/\s+/g, "").trim();
+          if (cleanCode.length !== 60 || !/^[A-Za-z0-9]{60}$/.test(cleanCode)) {
+            setBackupFeedback({
+              type: "error",
+              text: isEn
+                ? `Recovery key must be exactly 60 English letters & numbers (currently ${cleanCode.length}).`
+                : `يجب أن يتكون الكود من 60 خانة بالضبط (أحرف إنجليزية وأرقام) — المدخل حالياً ${cleanCode.length} خانة.`,
+            });
+            return;
+          }
+
+          setIsRestoringCode(true);
+          setBackupFeedback(null);
+          try {
+            const vaultId = await deriveVaultIdFromCode(cleanCode);
+            const res = await fetch("/api/backup/load", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ vaultId }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+              throw new Error(data.error || "لم يتم العثور على نسخة احتياطية لهذا الكود.");
+            }
+
+            const decryptedSessions = await decryptSessionsWithCode(data.iv, data.ciphertext, cleanCode);
+            if (onRestoreSessions) {
+              onRestoreSessions(decryptedSessions, restoreMode);
+            }
+            setGeneratedCode60(cleanCode);
+            saveRecoveryCodeLocally(cleanCode);
+            setRestoreCodeInput("");
+            setBackupFeedback({
+              type: "success",
+              text: isEn
+                ? `Activated! Restored ${decryptedSessions.length} conversation(s) to this device.`
+                : `تم التفعيل بنجاح! تمت استعادة ${decryptedSessions.length} محادثة إلى هذا الجهاز فوراً.`,
+            });
+          } catch (err: any) {
+            setBackupFeedback({
+              type: "error",
+              text: err?.message || (isEn ? "Failed to restore from code." : "تعذرت استعادة المحادثات من هذا الكود."),
+            });
+          } finally {
+            setIsRestoringCode(false);
+          }
+        };
+
+        return (
+          <div className="space-y-4 animate-in fade-in duration-150">
+            {/* Live Local Storage Metrics */}
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="p-3.5 rounded-2xl bg-neutral-900/70 border border-neutral-800 flex flex-col items-center justify-center text-center gap-1">
+                <span className="text-[11px] text-neutral-400">
+                  {isEn ? "Conversations" : "عدد المحادثات"}
+                </span>
+                <span className="text-xl font-black font-mono text-cyan-300">
+                  {sessions.length}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-neutral-900/70 border border-neutral-800 flex flex-col items-center justify-center text-center gap-1">
+                <span className="text-[11px] text-neutral-400">
+                  {isEn ? "Total Messages" : "إجمالي الرسائل"}
+                </span>
+                <span className="text-xl font-black font-mono text-emerald-300">
+                  {totalMessages}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-neutral-900/70 border border-neutral-800 flex flex-col items-center justify-center text-center gap-1">
+                <span className="text-[11px] text-neutral-400">
+                  {isEn ? "Local Size" : "حجم البيانات"}
+                </span>
+                <span className="text-base sm:text-xl font-black font-mono text-violet-300" dir="ltr">
+                  {sizeLabel}
+                </span>
+              </div>
+            </div>
+
+            {backupFeedback && (
+              <div
+                className={`p-3.5 rounded-xl border flex items-center gap-2.5 text-xs font-bold ${
+                  backupFeedback.type === "success"
+                    ? "bg-emerald-950/50 border-emerald-500/40 text-emerald-300"
+                    : "bg-red-950/50 border-red-500/40 text-red-300"
+                }`}
+              >
+                {backupFeedback.type === "success" ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                )}
+                <span>{backupFeedback.text}</span>
+              </div>
+            )}
+
+            {/* 🔐 60-Character Encrypted Transfer Key Section (Move Chats to Any New Device) */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-950/35 via-neutral-950 to-violet-950/35 border border-emerald-500/35 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shrink-0">
+                  <Key className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-extrabold text-neutral-100">
+                      {isEn ? "60-Character Encrypted Transfer Key" : "كود النقل السحابي المشفّر (60 خانة)"}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">
+                      AES-256 E2EE
+                    </span>
+                  </div>
+                  <p className="text-xs text-neutral-300 leading-relaxed">
+                    {isEn
+                      ? "Generate a random 60-character English & numbers key. Enter it on any new device to instantly restore all your conversations without creating an account."
+                      : "أنشئ كوداً عشوائياً من 60 خانة (أحرف إنجليزية وأرقام) مشفّراً بالكامل؛ ثم ضعه في أي جهاز جديد لتنتقل إليه جميع محادثاتك فوراً بدون تسجيل دخول."}
+                  </p>
+                </div>
+              </div>
+
+              {/* Generate / Update 60-Char Code */}
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={isSyncingCode || sessions.length === 0}
+                    onClick={() => handleGenerateAndSyncCode(false)}
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    {isSyncingCode ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>
+                      {generatedCode60
+                        ? isEn ? "Generate New 60-Char Key" : "توليد كود جديد (60 خانة)"
+                        : isEn ? "Generate 60-Char Backup Key" : "توليد كود 60 خانة وحفظ المحادثات"}
+                    </span>
+                  </button>
+
+                  {generatedCode60 && (
+                    <button
+                      type="button"
+                      disabled={isSyncingCode || sessions.length === 0}
+                      onClick={() => handleGenerateAndSyncCode(true)}
+                      className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isEn ? "Update Existing Key" : "تحديث النسخة على نفس الكود"}</span>
+                    </button>
+                  )}
+                </div>
+
+                {generatedCode60 && (
+                  <div className="p-3.5 rounded-xl bg-black/70 border border-emerald-500/30 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-emerald-300 font-bold">
+                        {isEn ? "Your Active 60-Character Key (Keep Safe):" : "كود الاستعادة الخاص بك (احفظه في مكان آمن):"}
+                      </span>
+                      <span className="font-mono text-neutral-400" dir="ltr">
+                        {generatedCode60.length} / 60
+                      </span>
+                    </div>
+                    <div
+                      dir="ltr"
+                      className="p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 font-mono text-xs text-emerald-300 break-all select-all text-center leading-relaxed tracking-wide"
+                    >
+                      {generatedCode60}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(generatedCode60);
+                        setCopiedCode60(true);
+                        setTimeout(() => setCopiedCode60(false), 2000);
+                      }}
+                      className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      {copiedCode60 ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedCode60 ? (isEn ? "Key Copied!" : "تم نسخ الكود!") : (isEn ? "Copy 60-Char Key" : "نسخ كود الـ 60 خانة")}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Activate / Restore on New Device */}
+              <div className="pt-3 border-t border-neutral-800/80 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <label className="font-bold text-neutral-200">
+                    {isEn ? "Have a 60-char key from another device?" : "هل لديك كود 60 خانة من جهاز آخر؟ ضعه هنا للتفعيل:"}
+                  </label>
+                  <span className="text-[11px] font-mono text-neutral-400 shrink-0" dir="ltr">
+                    {restoreCodeInput.replace(/\s+/g, "").length} / 60
+                  </span>
+                </div>
+                <textarea
+                  rows={2}
+                  dir="ltr"
+                  value={restoreCodeInput}
+                  onChange={(e) => setRestoreCodeInput(e.target.value)}
+                  placeholder="Paste your 60-character recovery key here (A-Z, a-z, 0-9)..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-neutral-950 border border-neutral-800 focus:border-emerald-500 font-mono text-xs text-neutral-100 placeholder-neutral-600 outline-none resize-none break-all"
+                />
+                <button
+                  type="button"
+                  disabled={isRestoringCode || restoreCodeInput.replace(/\s+/g, "").length === 0}
+                  onClick={handleActivateRestoreCode}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  {isRestoringCode ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>{isEn ? "Decrypting & Restoring..." : "جاري فك التشفير واستعادة المحادثات..."}</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>{isEn ? "Activate Key & Restore All Chats" : "تفعيل الكود واستعادة جميع المحادثات"}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Export Section */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-3.5">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 shrink-0">
+                  <Download className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-sm font-extrabold text-neutral-100">
+                    {isEn ? "Export Full Backup" : "إنشاء وتنزيل نسخة احتياطية"}
+                  </h3>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    {isEn
+                      ? "Download all your conversations in one portable file so you never lose your work when clearing browser cache or switching devices."
+                      : "احفظ نسخة كاملة من محادثاتك على جهازك بضغطة زر؛ حتى لا تفقد عملك عند مسح المتصفح أو الانتقال إلى جهاز آخر."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={sessions.length === 0}
+                  onClick={() => {
+                    exportAllSessionsBackup(sessions);
+                    setBackupFeedback({
+                      type: "success",
+                      text: isEn
+                        ? `Exported ${sessions.length} conversation(s) as JSON backup.`
+                        : `تم تنزيل نسخة احتياطية كاملة (${sessions.length} محادثة) بصيغة JSON.`,
+                    });
+                  }}
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>{isEn ? "Download JSON Backup" : "تنزيل نسخة احتياطية (.json)"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={sessions.length === 0}
+                  onClick={() => {
+                    exportAllSessionsMarkdown(sessions);
+                    setBackupFeedback({
+                      type: "success",
+                      text: isEn
+                        ? `Exported ${sessions.length} conversation(s) as readable Markdown.`
+                        : `تم تصدير جميع المحادثات كملف نصي مقروء (.md).`,
+                    });
+                  }}
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed border border-neutral-700 text-neutral-200 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 shrink-0 text-emerald-400" />
+                  <span>{isEn ? "Export Readable Markdown" : "تصدير كملف نصي (.md)"}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Restore Section */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shrink-0">
+                  <Upload className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-sm font-extrabold text-neutral-100">
+                    {isEn ? "Restore from Backup File" : "استعادة نسخة احتياطية (.json)"}
+                  </h3>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    {isEn
+                      ? "Choose whether to merge imported chats with your existing ones or replace them completely."
+                      : "اختر طريقة الاستعادة ثم ارفع ملف النسخة الاحتياطية السابق بصيغة JSON."}
+                  </p>
+                </div>
+              </div>
+
+              {/* Restore Mode Selector */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRestoreMode("merge")}
+                  className={`p-3 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center ${
+                    restoreMode === "merge"
+                      ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300"
+                      : "bg-neutral-900/60 border-neutral-800 text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  {isEn ? "Merge with current (Safe)" : "دمج مع الحالية (آمن)"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRestoreMode("replace")}
+                  className={`p-3 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center ${
+                    restoreMode === "replace"
+                      ? "bg-amber-500/15 border-amber-500/50 text-amber-300"
+                      : "bg-neutral-900/60 border-neutral-800 text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  {isEn ? "Replace all chats" : "استبدال جميع المحادثات"}
+                </button>
+              </div>
+
+              <label className="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border-2 border-dashed border-neutral-800 hover:border-emerald-500/50 bg-neutral-900/40 hover:bg-neutral-900/70 transition-all cursor-pointer text-center">
+                <Upload className="w-5 h-5 text-emerald-400" />
+                <span className="text-xs font-bold text-neutral-200">
+                  {isEn ? "Click to select .json backup file" : "اضغط لاختيار ملف النسخة الاحتياطية (.json)"}
+                </span>
+                <span className="text-[11px] text-neutral-500">
+                  {isEn ? "100% processed locally in your browser" : "تتم المعالجة محلياً 100% داخل متصفحك بدون رفع لأي خادم"}
+                </span>
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleBackupFileUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* 2. GitHub Repository Tab */}
+      {activeTab === "repo" && (
+        <div className="space-y-4 animate-in fade-in duration-150">
+          {/* Custom FGOM21 AI × GitHub Hero Banner Card (Always Crisp, Zero Broken External Image) */}
+          <div className="rounded-2xl border border-violet-500/30 bg-neutral-950 overflow-hidden shadow-lg">
+            <div className="relative w-full px-5 sm:px-7 py-7 sm:py-8 bg-gradient-to-br from-emerald-950/50 via-neutral-950 to-violet-950/60 border-b border-neutral-800 overflow-hidden">
+              <div className="absolute -top-16 -left-16 w-48 h-48 rounded-full bg-violet-500/15 blur-3xl pointer-events-none" />
+              <div className="absolute -bottom-16 -right-16 w-48 h-48 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
+
+              <div className="relative flex flex-col sm:flex-row items-center justify-between gap-5">
+                <div className="flex flex-col sm:flex-row items-center gap-3.5 sm:gap-4 text-center sm:text-start">
+                  <div className="shrink-0">
+                    <div className="sm:hidden">
+                      <BrandLogo size="lg" />
+                    </div>
+                    <div className="hidden sm:block">
+                      <BrandLogo size="xl" />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-[10px] sm:text-[11px] font-mono text-emerald-400 font-bold tracking-wider uppercase" dir="ltr">
+                      OFFICIAL OPEN-SOURCE REPOSITORY
+                    </div>
+                    <h3 className="text-lg sm:text-2xl font-black text-white tracking-tight font-mono" dir="ltr">
+                      FGOM21 / FGOM-21_AI
+                    </h3>
+                    <p className="text-[11px] sm:text-xs text-neutral-300 leading-relaxed max-w-md mx-auto sm:mx-0">
+                      {isEn
+                        ? "AI Developer Studio • Live Sandbox • Security Observatory"
+                        : "استوديو الذكاء الاصطناعي للمطورين • معاينة حية • مرصد أمان شامل"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Official GitHub Mark + Open Source Pill — Exact Same Height & Pill Shape */}
+                <div className="flex items-center justify-center gap-2.5 flex-wrap shrink-0 pt-1 sm:pt-0">
+                  <div className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full bg-black/55 border border-white/15" dir="ltr">
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white shrink-0" aria-hidden="true">
+                      <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+                    </svg>
+                    <span className="text-xs font-bold text-white leading-none">GitHub</span>
+                    <span className="text-[10px] font-mono text-neutral-400 leading-none">Public</span>
+                  </div>
+                  <span className="inline-flex items-center justify-center h-9 px-3.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold leading-none">
+                    {isEn ? "Open Source" : "مفتوح المصدر"}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 text-center sm:text-start">
+                <p className="text-xs text-neutral-300 leading-relaxed max-w-2xl mx-auto sm:mx-0">
+                  {isEn
+                    ? "FGOM21 AI is a full-stack AI developer studio featuring Live Sandbox, OWASP Code & URL Security Observatory, Autonomous Builder, and 9 AI providers with Zero-Database privacy."
+                    : "منصة FGOM21 AI مفتوحة المصدر بالكامل: تجمع استوديو المعاينة الحية، فاحص أمان الأكواد والروابط، الوكيل البرمجي الذاتي، ودعم 9 مزودي ذكاء اصطناعي مع خصوصية Zero-Database."}
+                </p>
+
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
+                  <a
+                    href="https://github.com/FGOM21/FGOM-21_AI"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isEn ? "Open on GitHub" : "فتح المستودع"}</span>
+                  </a>
+                  <a
+                    href="https://github.com/FGOM21/FGOM-21_AI"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-bold transition-colors"
+                  >
+                    <Star className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isEn ? "Star" : "نجمة"}</span>
+                  </a>
+                </div>
+              </div>
+
+              {/* Live GitHub Metrics — Centered & Balanced on Mobile */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3.5 rounded-xl bg-neutral-900/70 border border-neutral-800 flex flex-col items-center justify-center text-center sm:items-start sm:text-start gap-1">
+                  <div className="flex items-center gap-1.5 text-[11px] text-neutral-400">
+                    <Star className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>{isEn ? "Stars" : "النجوم"}</span>
+                  </div>
+                  <div className="text-lg font-black font-mono text-neutral-100">
+                    {repoLoading ? "..." : repoInfo ? repoInfo.stars : "★"}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-neutral-900/70 border border-neutral-800 flex flex-col items-center justify-center text-center sm:items-start sm:text-start gap-1">
+                  <div className="flex items-center gap-1.5 text-[11px] text-neutral-400">
+                    <GitFork className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                    <span>{isEn ? "Forks" : "النسخ (Forks)"}</span>
+                  </div>
+                  <div className="text-lg font-black font-mono text-neutral-100">
+                    {repoLoading ? "..." : repoInfo ? repoInfo.forks : "0"}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-neutral-900/70 border border-neutral-800 flex flex-col items-center justify-center text-center sm:items-start sm:text-start gap-1">
+                  <div className="flex items-center gap-1.5 text-[11px] text-neutral-400">
+                    <Code2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>{isEn ? "Language" : "اللغة الرئيسية"}</span>
+                  </div>
+                  <div className="text-sm font-bold font-mono text-emerald-300" dir="ltr">
+                    {repoInfo?.language || "TypeScript"}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-neutral-900/70 border border-neutral-800 flex flex-col items-center justify-center text-center sm:items-start sm:text-start gap-1">
+                  <div className="flex items-center gap-1.5 text-[11px] text-neutral-400">
+                    <GitBranch className="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                    <span>{isEn ? "Branch" : "الفرع الرئيسي"}</span>
+                  </div>
+                  <div className="text-sm font-bold font-mono text-violet-300" dir="ltr">
+                    {repoInfo?.defaultBranch || "main"}
+                  </div>
+                </div>
+              </div>
+
+              {/* Tech Stack — Symmetrical Centered Alignment on Mobile */}
+              <div className="space-y-2.5 pt-1">
+                <div className="text-xs font-bold text-neutral-200 text-center sm:text-start">
+                  {isEn ? "Project Tech Stack:" : "التقنيات المبنية بها المنصة:"}
+                </div>
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+                  {["React 19", "TypeScript", "Vite", "Tailwind CSS v4", "Node.js", "Express", "Docker", "Helmet & Arcjet"].map((tech) => (
+                    <span
+                      key={tech}
+                      dir="ltr"
+                      className="px-2.5 py-1 rounded-lg bg-neutral-900 border border-neutral-800 text-[11px] font-mono text-neutral-300"
+                    >
+                      {tech}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quick Clone Command */}
+              <div className="p-3 sm:p-3.5 rounded-xl bg-black/60 border border-neutral-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5" dir="ltr">
+                <code className="text-[11px] font-mono text-emerald-300 break-all text-center sm:text-left leading-relaxed select-all">
+                  git clone https://github.com/FGOM21/FGOM-21_AI.git
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText("git clone https://github.com/FGOM21/FGOM-21_AI.git");
+                    setCopiedClone(true);
+                    setTimeout(() => setCopiedClone(false), 2000);
+                  }}
+                  className="flex items-center justify-center gap-1.5 w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs sm:text-[11px] font-bold text-neutral-200 shrink-0 cursor-pointer transition-colors"
+                >
+                  {copiedClone ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedClone ? (isEn ? "Copied" : "تم النسخ") : (isEn ? "Copy Command" : "نسخ الأمر")}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 4. Founder & Platform Story Tab */}
       {activeTab === "story" && (
         <StorySection />
       )}
-    </div>
+          </div>
+        </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-neutral-800 bg-neutral-900/95 shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-8 py-3.5 border-t border-neutral-800/80 bg-neutral-950/95 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-xs text-neutral-300 transition-colors"
+            className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs text-neutral-300 transition-colors cursor-pointer"
           >
-            إلغاء
+            {isEn ? "Cancel" : "إلغاء"}
           </button>
 
           <button
             type="button"
             onClick={handleSave}
-            className="flex items-center gap-1.5 px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-all shadow-md shadow-emerald-950/50"
+            className="flex items-center gap-1.5 px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-all shadow-md shadow-emerald-950/50 cursor-pointer"
           >
             {savedSuccess ? (
               <>
                 <Check className="w-4 h-4" />
-                <span>تم التفعيل والحفظ بنجاح!</span>
+                <span>{isEn ? "Saved Successfully!" : "تم التفعيل والحفظ بنجاح!"}</span>
               </>
             ) : (
-              <span>حفظ وتفعيل الإعدادات</span>
+              <span>{isEn ? "Save & Apply Settings" : "حفظ وتفعيل الإعدادات"}</span>
             )}
           </button>
+        </div>
         </div>
       </div>
     </div>

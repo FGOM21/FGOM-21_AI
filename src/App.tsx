@@ -136,6 +136,13 @@ export default function App() {
     }
   });
 
+  // Sync document language & RTL/LTR direction from user settings
+  useEffect(() => {
+    const lang = settings.language === "en" ? "en" : "ar";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
+  }, [settings.language]);
+
   // OAuth providers return the customer to the workspace after consent. Reopen
   // the relevant panel so the successful connection is immediately visible.
   useEffect(() => {
@@ -988,6 +995,23 @@ export default function App() {
             onSaveSettings={handleSaveSettings}
             models={models}
             healthStatus={healthStatus}
+            sessions={sessions}
+            onRestoreSessions={(restoredSessions, mode) => {
+              let nextSessions: ChatSession[];
+              if (mode === "replace") {
+                nextSessions = restoredSessions;
+              } else {
+                const existingIds = new Set(sessions.map((s) => s.id));
+                const fresh = restoredSessions.filter((s) => !existingIds.has(s.id));
+                nextSessions = [...fresh, ...sessions];
+              }
+              setSessions(nextSessions);
+              saveSessions(nextSessions);
+              if (nextSessions.length > 0 && (mode === "replace" || !currentSessionId)) {
+                setCurrentSessionIdState(nextSessions[0].id);
+                setCurrentSessionId(nextSessions[0].id);
+              }
+            }}
           />
         )}
 
@@ -999,6 +1023,8 @@ export default function App() {
             initialHtml={sandboxInitialCode.html}
             initialCss={sandboxInitialCode.css}
             initialJs={sandboxInitialCode.js}
+            settings={settings}
+            activeModel={activeModel}
             onSendToChat={(prompt) => {
               handleSendMessage(prompt);
             }}

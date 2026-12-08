@@ -255,7 +255,7 @@ function inspectTlsDeep(hostname: string, port = 443): Promise<TlsInspectionRepo
             cipherVersion: cipher?.version || "",
             authorized,
             authorizationError: authErr,
-            subjectCN,
+            subjectCN: Array.isArray(subjectCN) ? subjectCN.join(", ") : String(subjectCN || hostname),
             issuer,
             validFrom,
             validTo,
