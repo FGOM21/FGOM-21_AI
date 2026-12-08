@@ -1003,10 +1003,18 @@ app.get("/api/health", (req, res) => {
 });
 
 // 🌐 Google Search Console Verification Routes
-app.get(["/f2jbx7t4zl4v", "/f2jbx7t4zl4v.html", "/googlef2jbx7t4zl4v.html"], (_req, res) => {
-  res.setHeader("Content-Type", "text/plain; charset=utf-8");
-  res.send("google-site-verification: f2jbx7t4zl4v.html\ngv-54d66r66v4wpbz.dv.googlehosted.com\n");
-});
+app.get(
+  [
+    "/f2jbx7t4zl4v",
+    "/f2jbx7t4zl4v.html",
+    "/googlef2jbx7t4zl4v.html",
+    "/google-site-verification.txt",
+  ],
+  (_req, res) => {
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.send("google-site-verification=-MTJlR2teoTCHBNgGjCfPyBBDJFip-gW5AKFGLu4K3w\ngv-54d66r66v4wpbz.dv.googlehosted.com\n");
+  }
+);
 
 app.get("/api/platform/config", (_req, res) => {
   res.json({
