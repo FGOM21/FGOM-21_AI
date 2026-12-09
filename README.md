@@ -1,4 +1,5 @@
 <div align="center">
+<img width="1916" height="868" alt="image" src="https://github.com/user-attachments/assets/a8a97266-62aa-4cc7-85ad-adb877e099d5" />
 
 # 🚀 FGOM21 AI – Intelligent Software Engineering & Security Platform
 
