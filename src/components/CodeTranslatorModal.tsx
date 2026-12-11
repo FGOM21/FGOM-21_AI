@@ -176,7 +176,7 @@ ${sourceCode}
               className="bg-neutral-900 border border-neutral-800 text-neutral-200 text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:border-emerald-500/60"
             >
               {SUPPORTED_LANGUAGES.map((l) => (
-                <option key={l.id} value={l.id}>
+                <option key={l.id} value={l.id} dir={l.id === "cpp" ? "ltr" : undefined}>
                   {l.name}
                 </option>
               ))}
@@ -198,7 +198,7 @@ ${sourceCode}
               className="bg-neutral-900 border border-neutral-800 text-emerald-300 font-semibold text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:border-emerald-500/60"
             >
               {SUPPORTED_LANGUAGES.map((l) => (
-                <option key={l.id} value={l.id}>
+                <option key={l.id} value={l.id} dir={l.id === "cpp" ? "ltr" : undefined}>
                   {l.name}
                 </option>
               ))}

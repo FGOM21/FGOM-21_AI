@@ -109,6 +109,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [settingsSearch, setSettingsSearch] = useState("");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [copiedClone, setCopiedClone] = useState(false);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [repoInfo, setRepoInfo] = useState<{
     stars: number;
     forks: number;
@@ -450,13 +451,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     },
     {
       id: "story" as const,
-      label: isEn ? "Story" : "قصة التأسيس",
+      label: isEn ? "About Us" : "من نحن",
       icon: Sparkles,
-      title: isEn ? "FGOM21 AI Origin & Vision" : "قصة التأسيس ورؤية FGOM21 AI",
+      title: isEn ? "About Us — Founder Profile" : "من نحن — التعريف بالمؤسس",
       subtitle: isEn
-        ? "Built with passion for programming, cybersecurity, and privacy"
-        : "قصة المطور الفردي، شغف البرمجة، ومعمارية الخصوصية المطلقة بدون قواعد بيانات مركزية",
-      badge: isEn ? "Founder" : "قصة المطور",
+        ? "Mohammed Yousef (20) • Web Developer & Cybersecurity Enthusiast"
+        : "محمد يوسف (20 سنة) • المؤسس • تخصص البرمجة وتطوير الويب وهاوي الأمن السيبراني",
+      badge: isEn ? "About Us" : "من نحن",
       accent: "text-[#00E676] bg-emerald-500/10 border-emerald-500/20",
     },
   ];
@@ -1285,17 +1286,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       {/* 3. Privacy Policy & Terms Tab */}
       {activeTab === "privacy" && (
         <div className="space-y-4 animate-in fade-in duration-150 text-xs text-neutral-300 leading-relaxed">
-          <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-950/40 to-neutral-900 border border-emerald-500/30 space-y-2">
-            <h3 className="font-bold text-[13px] sm:text-sm text-neutral-100 flex items-start gap-1.5 leading-snug">
-              <Shield className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>ميثاق الخصوصية والسياسة الأمنية في FGOM21 AI 🇸🇦</span>
+          <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-950/40 via-neutral-900 to-teal-950/30 border border-emerald-500/30 space-y-3">
+            <h3 className="font-bold text-[13px] sm:text-sm text-neutral-100 flex items-center gap-2 leading-snug">
+              <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>ميثاق الخصوصية والسياسة الأمنية في FGOM21 AI</span>
             </h3>
-            <div className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-[#00E676] font-bold border border-emerald-500/30 inline-block mb-1">
-              🇸🇦 منصة وبرمجة سعودية 100% | حماية سيادية تامة
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div className="p-2 rounded-lg bg-black/35 border border-white/[0.06]">
+                <div className="text-neutral-400 text-[10px]">حسابات المنصة</div>
+                <div className="font-bold text-emerald-300 mt-0.5">بدون تسجيل دخول</div>
+              </div>
+              <div className="p-2 rounded-lg bg-black/35 border border-white/[0.06]">
+                <div className="text-neutral-400 text-[10px]">دخول n8n الرسمي</div>
+                <div className="font-bold text-teal-300 mt-0.5">محلي 100% على جهازك</div>
+              </div>
+              <div className="p-2 rounded-lg bg-black/35 border border-white/[0.06]">
+                <div className="text-neutral-400 text-[10px]">حفظ المحادثات</div>
+                <div className="font-bold text-sky-300 mt-0.5">LocalStorage فقط</div>
+              </div>
+              <div className="p-2 rounded-lg bg-black/35 border border-white/[0.06]">
+                <div className="text-neutral-400 text-[10px]">الخصوصية والأمان</div>
+                <div className="font-bold text-amber-300 mt-0.5">تشفير ومحلي بالكامل</div>
+              </div>
             </div>
-            <p className="text-neutral-400 text-xs">
-              تاريخ آخر تحديث: 2026 | سياسة صارمة تحمي أمان الأكواد والملفات والمفاتيح لكل مطور ومستخدم.
-            </p>
           </div>
 
           <div className="space-y-2.5">
@@ -1348,27 +1361,108 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 تمنحك المنصة التحكم الكامل: يمكنك تصدير أي محادثة كملف Markdown، أو حذف أي جلسة، أو مسح سجل المحادثات بالكامل بضغطة زر واحدة دون ترك أي أثر في متصفحك.
               </p>
             </div>
+
+            <div className="p-3 rounded-xl bg-neutral-950 border border-emerald-500/25 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
+                <Bot className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>6. تسجيل الدخول الخاص بأتمتة n8n الرسمية فقط</span>
+              </h4>
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
+                المنصة الأساسية لا تطلب أي تسجيل دخول أو حساب مستخدم. شاشة إنشاء الحساب أو تسجيل الدخول الوحيدة داخل قسم الأتمتة هي خاصة بنظام <strong className="text-neutral-200">n8n الرسمي</strong> وتعمل محلياً بالكامل لإدارة مسارات الأتمتة والوكيل الخاص بك؛ ولا يتم إرسال بيانات هذا الحساب أو مشاركتها مع أي جهة خارجية.
+              </p>
+            </div>
           </div>
 
-          {/* Moved FAQ Accordion into Privacy Tab */}
+          {/* Interactive FAQ Accordion into Privacy Tab */}
           <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
-            <h4 className="font-bold text-xs text-neutral-200 flex items-center gap-1.5">
-              <HelpCircle className="w-4 h-4 text-emerald-400" />
-              <span>الأسئلة الشائعة والسياسة التقنية (FAQ & Policy):</span>
-            </h4>
-            <div className="space-y-2 text-xs text-neutral-400">
-              <div className="p-2.5 rounded-lg bg-neutral-900/60 border border-neutral-800/60">
-                <strong className="text-neutral-200 block mb-1">س: هل أحتاج لدفع أي رسوم لاستخدام المنصة؟</strong>
-                <span>ج: لا، المنصة مجانية 100% وتعمل افتراضياً بمحرك ذكاء اصطناعي مجاني، ويمكنك وضع مفتاحك الخاص إن رغبت في استخدام نماذج إضافية متقدمة.</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-neutral-900/60 border border-neutral-800/60">
-                <strong className="text-neutral-200 block mb-1">س: هل يتم تخزين مفاتيح الـ API في خوادمكم؟</strong>
-                <span>ج: لا إطلاقاً، مفاتيحك تُحفظ محلياً على جهازك فقط عبر (LocalStorage) وتُرسل مباشرة إلى مزود الخدمة دون أي تخزين خارجي.</span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-neutral-900/60 border border-neutral-800/60">
-                <strong className="text-neutral-200 block mb-1">س: كيف أقوم بتشغيل ومعاينة الكود الناتج لايف؟</strong>
-                <span>ج: اضغط على زر "تشغيل الكود" الموجود بجانب أي كود يكتبه الذكاء الاصطناعي، أو افتح "استوديو الأكواد" من القائمة الجانبية لتعديل وتشغيل الكود مباشرة.</span>
-              </div>
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="font-bold text-xs sm:text-sm text-neutral-100 flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>الأسئلة الشائعة والسياسة التقنية</span>
+              </h4>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
+                8 أسئلة
+              </span>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              {[
+                {
+                  tag: "عام",
+                  q: "هل أحتاج لدفع أي رسوم لاستخدام المنصة؟",
+                  a: "لا، المنصة مجانية 100% وتعمل افتراضياً بمحرك ذكاء اصطناعي مجاني، ويمكنك إضافة مفتاحك الخاص إن رغبت في استخدام مزودات أو نماذج إضافية متقدمة.",
+                },
+                {
+                  tag: "الخصوصية",
+                  q: "هل يتم تخزين مفاتيح الـ API أو الأكواد في خوادمكم؟",
+                  a: "لا إطلاقاً، مفاتيحك ومحادثاتك تُحفظ محلياً على جهازك فقط عبر (LocalStorage) ولا تُخزّن في أي قواعد بيانات خارجية.",
+                },
+                {
+                  tag: "الأتمتة n8n",
+                  q: "لماذا يظهر تسجيل دخول داخل قسم الأتمتة (n8n)؟",
+                  a: "شاشة إنشاء الحساب في قسم الأتمتة خاصة بأداة n8n الرسمية وتعمل محلياً بالكامل على جهازك لإدارة مسارات الأتمتة والوكيل الخاص بك؛ المنصة نفسها لا تطلب أي حساب.",
+                },
+                {
+                  tag: "استوديو الأكواد",
+                  q: "كيف يعمل استوديو الأكواد (VS Code) المدمج في المنصة؟",
+                  a: "يعمل استوديو الأكواد عبر خادم Microsoft VS Code المحلي داخل مسار مخصص ومعزول بالكامل عن كود المنصة، مما يتيح لك كتابة وتعديل مشاريعك ببيئة احترافية كاملة.",
+                },
+                {
+                  tag: "GitHub",
+                  q: "ماذا يقدم مستكشف مستودعات GitHub الجديد؟",
+                  a: "يتيح لك فحص أي مستودع عام، تصفح شجرة الملفات وقراءة الأكواد، توليد حزمة موحدة للذكاء الاصطناعي بأسلوب Repomix، واستعراض الخريطة ثلاثية الأبعاد (3D) ومخطط الطبقات.",
+                },
+                {
+                  tag: "الأمان",
+                  q: "كيف يعمل فاحص الأمان والثغرات البرمجية (OWASP)؟",
+                  a: "يفحص الكود البرمجي لاكتشاف الثغرات (مثل SQLi و XSS وتسريب المفاتيح) ويقوم بتأمين الكود وتعديله تلقائياً داخل المحرر، كما يتيح فحص أمان المواقع الخارجية وترويساتها.",
+                },
+                {
+                  tag: "النشر والقواعد",
+                  q: "كيف تعمل مساحة النشر واستضافة المواقع ومساعد قواعد البيانات؟",
+                  a: "يمكنك رفع مواقعك الثابتة مباشرة عبر مفتاح Netlify الشخصي والحصول على رابط مباشر، بالإضافة لاستخدام مساعد قواعد البيانات لربط واستعلام قواعد البيانات بسهولة.",
+                },
+                {
+                  tag: "النسخ الاحتياطي",
+                  q: "كيف يمكنني حفظ محادثاتي أو نقلها إلى جهاز آخر؟",
+                  a: "من تبويب (النسخ الاحتياطي) في الإعدادات يمكنك تصدير جميع محادثاتك كملف JSON أو Markdown، أو توليد كود استعادة مشفر لنقلها إلى أي متصفح أو جهاز آخر.",
+                },
+              ].map((item, idx) => {
+                const isExpanded = openFaqIdx === idx;
+                return (
+                  <div
+                    key={item.q}
+                    className={`rounded-xl border transition-colors ${
+                      isExpanded
+                        ? "bg-neutral-900/80 border-emerald-500/35"
+                        : "bg-neutral-900/40 border-neutral-800/80 hover:border-neutral-700"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaqIdx(isExpanded ? null : idx)}
+                      className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-right cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-bold shrink-0">
+                          {item.tag}
+                        </span>
+                        <span className="font-bold text-neutral-100 text-xs truncate sm:whitespace-normal">
+                          {item.q}
+                        </span>
+                      </div>
+                      <span className="text-xs font-mono text-emerald-400 shrink-0 px-1">
+                        {isExpanded ? "−" : "+"}
+                      </span>
+                    </button>
+                    {isExpanded && (
+                      <div className="px-3 pb-3 pt-1 text-[11px] sm:text-xs text-neutral-300 leading-relaxed border-t border-neutral-800/60">
+                        {item.a}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

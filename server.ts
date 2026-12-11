@@ -1,4 +1,6 @@
 import express from "express";
+import http from "http";
+import net from "net";
 import path from "path";
 import fs from "fs";
 import { execFile } from "child_process";
@@ -6,6 +8,7 @@ import { createHash, randomUUID } from "crypto";
 import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
 import { timingSafeEqual } from "crypto";
 import { createServer as createViteServer } from "vite";
+import * as esbuild from "esbuild";
 import JSZip from "jszip";
 import { GoogleGenAI } from "@google/genai";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -186,6 +189,9 @@ app.use(
 
 app.use((_req, res, next) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  // Enable SharedArrayBuffer & StackBlitz WebContainers without breaking external fonts/CDNs
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Embedder-Policy", "credentialless");
   next();
 });
 
@@ -267,6 +273,82 @@ async function arcjetSecurityMiddleware(
     console.warn("Arcjet protection check warning (falling back to standard pipeline):", err);
     next();
   }
+}
+
+// Mount reverse proxies for Microsoft VS Code Web (/vscode -> 8081) & n8n (/n8n -> 5678)
+// Mounted BEFORE express.json() so POST/PUT/PATCH request streams are never consumed before proxying.
+const PROXY_HOST = "127.0.0.1";
+const PROXY_ROUTES: Array<{ prefix: string; port: number; stripPrefix?: boolean; offlineTitle: string; offlineMsg: string }> = [
+  {
+    prefix: "/vscode",
+    port: 8081,
+    stripPrefix: false,
+    offlineTitle: "خادم Microsoft VS Code غير متصل على البورت 8081",
+    offlineMsg: "تأكد من تشغيل VS Code Web على البورت 8081 ثم أعد تحميل الصفحة.",
+  },
+  {
+    prefix: "/n8n",
+    port: 5678,
+    stripPrefix: true,
+    offlineTitle: "خادم n8n غير متصل على البورت 5678",
+    offlineMsg: "جاري تشغيل n8n... انتظر لحظات ثم أعد تحميل الصفحة.",
+  },
+];
+
+for (const route of PROXY_ROUTES) {
+  app.use(route.prefix, (req, res) => {
+    const fullPath = req.originalUrl.startsWith(route.prefix)
+      ? req.originalUrl
+      : `${route.prefix}${req.originalUrl}`;
+    const targetPath = route.stripPrefix
+      ? (fullPath.slice(route.prefix.length) || "/")
+      : fullPath;
+    const proxyHeaders: Record<string, string | string[] | undefined> = {
+      ...req.headers,
+      host: `${PROXY_HOST}:${route.port}`,
+    };
+    if (route.prefix === "/n8n") {
+      proxyHeaders.origin = `http://${PROXY_HOST}:${route.port}`;
+      if (typeof proxyHeaders.referer === "string") {
+        proxyHeaders.referer = proxyHeaders.referer.replace(/^https?:\/\/[^/]+/, `http://${PROXY_HOST}:${route.port}`);
+      }
+    }
+
+    const proxyReq = http.request(
+      {
+        hostname: PROXY_HOST,
+        port: route.port,
+        path: targetPath,
+        method: req.method,
+        headers: proxyHeaders,
+      },
+      (proxyRes) => {
+        const responseHeaders: Record<string, string | string[] | undefined> = { ...proxyRes.headers };
+        delete responseHeaders["x-frame-options"];
+        delete responseHeaders["content-security-policy"];
+        res.writeHead(proxyRes.statusCode || 502, responseHeaders);
+        proxyRes.pipe(res, { end: true });
+      }
+    );
+
+    proxyReq.on("error", () => {
+      if (!res.headersSent) {
+        res.status(502).setHeader("Content-Type", "text/html; charset=utf-8").send(`
+          <!DOCTYPE html>
+          <html lang="ar" dir="rtl">
+          <body style="background:#0a0a0c;color:#e5e5e5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center;">
+            <div>
+              <h2>${route.offlineTitle}</h2>
+              <p style="color:#a3a3a3;">${route.offlineMsg}</p>
+            </div>
+          </body>
+          </html>
+        `);
+      }
+    });
+
+    req.pipe(proxyReq, { end: true });
+  });
 }
 
 // Accept up to 50 code files or reference images in one chat request.
@@ -2005,10 +2087,18 @@ app.post("/api/github/inspect", async (req, res) => {
       }
     } catch (_) {}
 
-    // 3. Fetch Root Contents Tree
+    // 3. Fetch Root Contents Tree + Full Recursive Tree + Recent Commits
     let filesList: Array<{ name: string; path: string; type: string; size: number }> = [];
+    let treeItems: Array<{ path: string; type: "blob" | "tree"; size: number }> = [];
+    let commits: Array<{ sha: string; message: string; author: string; date: string }> = [];
+
     try {
-      const contentsRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents`, { headers });
+      const [contentsRes, treeRes, commitsRes] = await Promise.all([
+        fetch(`https://api.github.com/repos/${owner}/${repo}/contents`, { headers }),
+        fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(repoData.default_branch || "main")}?recursive=1`, { headers }),
+        fetch(`https://api.github.com/repos/${owner}/${repo}/commits?per_page=8`, { headers }),
+      ]);
+
       if (contentsRes.ok) {
         const contentsData = (await contentsRes.json()) as any[];
         if (Array.isArray(contentsData)) {
@@ -2017,6 +2107,32 @@ app.post("/api/github/inspect", async (req, res) => {
             path: item.path,
             type: item.type,
             size: item.size || 0,
+          }));
+        }
+      }
+
+      if (treeRes.ok) {
+        const treeData = (await treeRes.json()) as any;
+        if (Array.isArray(treeData?.tree)) {
+          treeItems = treeData.tree
+            .filter((t: any) => t?.path && (t.type === "blob" || t.type === "tree"))
+            .slice(0, 500)
+            .map((t: any) => ({
+              path: String(t.path),
+              type: t.type === "tree" ? "tree" : "blob",
+              size: Number(t.size) || 0,
+            }));
+        }
+      }
+
+      if (commitsRes.ok) {
+        const commitsData = (await commitsRes.json()) as any[];
+        if (Array.isArray(commitsData)) {
+          commits = commitsData.slice(0, 8).map((c) => ({
+            sha: String(c.sha || "").slice(0, 7),
+            message: String(c.commit?.message || "").split("\n")[0],
+            author: String(c.commit?.author?.name || c.author?.login || "Unknown"),
+            date: String(c.commit?.author?.date || ""),
           }));
         }
       }
@@ -2040,11 +2156,120 @@ app.post("/api/github/inspect", async (req, res) => {
         updatedAt: repoData.updated_at,
         readme: readmeContent,
         files: filesList,
+        tree: treeItems,
+        commits,
       },
     });
   } catch (err: any) {
     console.error("Error inspecting GitHub repo:", err);
     return res.status(500).json({ error: "حدث خطأ أثناء فحص مستودع GitHub: " + (err.message || String(err)) });
+  }
+});
+
+// 📄 Fetch a single file from GitHub Repo
+app.post("/api/github/file", async (req, res) => {
+  try {
+    const { owner, repo, path: filePath, branch } = req.body || {};
+    if (!owner || !repo || !filePath) {
+      return res.status(400).json({ error: "بيانات الملف غير مكتملة." });
+    }
+    const headers: Record<string, string> = {
+      "User-Agent": "FGOM21-AI-Inspector",
+      Accept: "application/vnd.github.v3+json",
+    };
+    const refQuery = branch ? `?ref=${encodeURIComponent(String(branch))}` : "";
+    const encodedPath = String(filePath).split("/").map(encodeURIComponent).join("/");
+    const fileRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}${refQuery}`, { headers });
+    if (!fileRes.ok) {
+      return res.status(fileRes.status).json({ error: `تعذر جلب الملف (${fileRes.status})` });
+    }
+    const data = (await fileRes.json()) as any;
+    const content = data?.content ? Buffer.from(data.content, "base64").toString("utf-8") : "";
+    return res.json({
+      success: true,
+      path: data?.path || filePath,
+      size: data?.size || content.length,
+      content,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "خطأ أثناء قراءة الملف." });
+  }
+});
+
+// 📦 Repomix / Gitingest-Style Repository AI Digest Generator
+app.post("/api/github/digest", async (req, res) => {
+  try {
+    const { owner, repo, branch = "main" } = req.body || {};
+    if (!owner || !repo) {
+      return res.status(400).json({ error: "يرجى تحديد owner و repo." });
+    }
+    const headers: Record<string, string> = {
+      "User-Agent": "FGOM21-AI-Repomix-Digest",
+      Accept: "application/vnd.github.v3+json",
+    };
+    const treeRes = await fetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+      { headers }
+    );
+    if (!treeRes.ok) {
+      return res.status(treeRes.status).json({ error: `تعذر قراءة شجرة المستودع (${treeRes.status})` });
+    }
+    const treeData = (await treeRes.json()) as any;
+    const blobs: Array<{ path: string; size: number }> = (treeData?.tree || [])
+      .filter((item: any) => {
+        if (item.type !== "blob" || !item.path) return false;
+        const p = String(item.path).toLowerCase();
+        if (
+          p.includes("node_modules/") ||
+          p.includes("dist/") ||
+          p.includes(".git/") ||
+          p.endsWith("package-lock.json") ||
+          p.endsWith("pnpm-lock.yaml") ||
+          p.endsWith("yarn.lock") ||
+          /\.(png|jpg|jpeg|gif|webp|ico|svg|woff2?|ttf|eot|pdf|zip|mp4|mp3)$/i.test(p)
+        ) {
+          return false;
+        }
+        return (Number(item.size) || 0) <= 60_000;
+      })
+      .slice(0, 30);
+
+    const treeSummary = (treeData?.tree || [])
+      .slice(0, 150)
+      .map((t: any) => `${t.type === "tree" ? "📁" : "📄"} ${t.path}`)
+      .join("\n");
+
+    const fileBlocks: string[] = [];
+    for (const item of blobs) {
+      try {
+        const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${item.path}`;
+        const r = await fetch(rawUrl, { headers: { "User-Agent": "FGOM21-AI-Repomix-Digest" } });
+        if (!r.ok) continue;
+        const text = await r.text();
+        fileBlocks.push(`================================================\nFILE: ${item.path}\n================================================\n${text}`);
+      } catch (_) {}
+    }
+
+    const digestText = [
+      `# Repository Digest: ${owner}/${repo} (branch: ${branch})`,
+      `# Generated by FGOM21 AI (Repomix / Gitingest Engine)`,
+      ``,
+      `## Directory Structure`,
+      treeSummary,
+      ``,
+      `## Files (${fileBlocks.length})`,
+      ...fileBlocks,
+    ].join("\n\n");
+
+    return res.json({
+      success: true,
+      filesIncluded: fileBlocks.length,
+      charCount: digestText.length,
+      estimatedTokens: Math.ceil(digestText.length / 4),
+      digest: digestText,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "تعذر توليد حزمة المستودع." });
   }
 });
 
@@ -2148,9 +2373,11 @@ app.get("/api/github/studio/oauth/callback", async (req, res) => {
   </div>
   <script>
     try {
+      var authData = ${payload};
       if (window.opener) {
-        window.opener.postMessage(${payload}, window.location.origin);
+        window.opener.postMessage(authData, window.location.origin);
       }
+      localStorage.setItem("fgom21_github_oauth_bridge", JSON.stringify(authData));
     } catch (e) {}
     setTimeout(function() { window.close(); }, 600);
   </script>
@@ -2769,7 +2996,28 @@ function runPythonSecurityScanner(code: string, language: string, apiKey?: strin
 
 app.post("/api/security/scan-url", async (req, res) => {
   try {
-    const url = typeof req.body?.url === "string" ? req.body.url : "";
+    const url = typeof req.body?.url === "string" ? req.body.url.trim() : "";
+    try {
+      const parsed = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`);
+      const targetHost = parsed.hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+      const reqHostHeader = String(req.headers.host || "").split(":")[0].trim().toLowerCase();
+      let appUrlHost = "";
+      try {
+        if (process.env.APP_URL) appUrlHost = new URL(process.env.APP_URL).hostname.trim().toLowerCase();
+      } catch {}
+      if (
+        !targetHost ||
+        targetHost === "localhost" ||
+        targetHost === "127.0.0.1" ||
+        targetHost === "0.0.0.0" ||
+        targetHost === "::1" ||
+        (reqHostHeader && targetHost === reqHostHeader) ||
+        (appUrlHost && targetHost === appUrlHost) ||
+        targetHost.includes("fgom21")
+      ) {
+        return res.status(400).json({ error: "غير مسموح بفحص موقع المنصة نفسه أو الخوادم المحلية." });
+      }
+    } catch {}
     const report = await runUnifiedSecurityObservatory(url);
     return res.json(report);
   } catch (err: any) {
@@ -3097,35 +3345,44 @@ ${context ? `سياق إضافي من المطور: ${context}` : ""}
   }
 });
 
-// 🤖 Autonomous Coding Agent Endpoint (Fast JSON + Streaming SSE)
-const buildAutonomousAgentPrompt = (task: string, techStack: string) => `أنت "FGOM21 Autonomous AI Agent"، مهندس برمجيات أول (Senior Software Architect).
-المهمة المطلوبة:
+// 🤖 Autonomous Coding Agent Endpoint (Flagship Claude/v0-Grade Full Web Builder + Streaming SSE)
+const buildAutonomousAgentPrompt = (task: string, techStack: string) => `أنت "FGOM21 Autonomous AI Architect"، مصمم منتجات رقمية عالمي ومهندس برمجيات أول (Principal Product Designer & Staff Full-Stack Engineer) بمستوى منصات Claude و v0 و Lovable.
+
+المهمة المطلوبة لبناء مشروع/موقع احترافي متكامل:
 "${task.trim()}"
 
 التقنيات المستهدفة: ${techStack}
 
 أعد كائن JSON صالح فقط (بدون أي نص خارج JSON) بهذا الهيكل الدقيق:
 {
-  "title": "عنوان موجز واحترافي للمشروع",
-  "summary": "ملخص معماري موجز بالعربية (سطران كحد أقصى).",
+  "title": "عنوان احترافي جذاب للمشروع",
+  "summary": "ملخص معماري واضح بالعربية (سطران كحد أقصى).",
   "steps": [
-    { "id": 1, "title": "تحليل المتطلبات وهندسة البيانات", "status": "completed", "details": "وصف مختصر" },
-    { "id": 2, "title": "بناء الواجهة وتجربة المستخدم", "status": "completed", "details": "وصف مختصر" },
-    { "id": 3, "title": "تطوير المنطق التفاعلي والحالة", "status": "completed", "details": "وصف مختصر" },
-    { "id": 4, "title": "التحقق من الأمان والأداء", "status": "completed", "details": "وصف مختصر" }
+    { "id": 1, "title": "تصميم الهوية البصرية ونظام التصميم (Design System)", "status": "completed", "details": "اختيار الألوان والخطوط والتباين وتخطيط الأقسام" },
+    { "id": 2, "title": "هندسة الهيكل المتكامل للواجهة (HTML5 Semantic)", "status": "completed", "details": "بناء شريط التنقل، قسم البطل، البطاقات التفاعلية، والنوافذ" },
+    { "id": 3, "title": "تطوير التصميم العصري والحركات (CSS3 Modern)", "status": "completed", "details": "تدرجات فخمة، Glassmorphism، وتجاوب كامل مع الجوال والكمبيوتر" },
+    { "id": 4, "title": "برمجة المنطق التفاعلي والحفظ المحلي (JavaScript)", "status": "completed", "details": "تفعيل جميع الأزرار، الفلاتر، البحث، والحفظ التلقائي في LocalStorage" }
   ],
   "files": [
-    { "name": "index.html", "language": "html", "description": "هيكل الواجهة الرئيسية", "content": "<!DOCTYPE html>..." },
-    { "name": "styles.css", "language": "css", "description": "التنسيقات والتصميم العصري", "content": "/* CSS */" },
-    { "name": "app.js", "language": "javascript", "description": "المنطق التفاعلي الكامل", "content": "// JS" }
+    { "name": "index.html", "language": "html", "description": "الهيكل الكامل للصفحة مع خط Cairo وأيقونات SVG واضحة", "content": "<!DOCTYPE html>..." },
+    { "name": "styles.css", "language": "css", "description": "نظام تصميم عصري فخم متجاوب بالكامل مع حركات سلسة", "content": "/* Complete Modern CSS */" },
+    { "name": "app.js", "language": "javascript", "description": "المنطق التفاعلي الكامل مع بيانات عربية واقعية وحفظ تلقائي", "content": "// Complete Working JS" }
   ],
   "runInstructions": "خطوات تشغيل مختصرة بالعربية."
 }
 
-شروط صارمة:
-1. كود كامل 100% وقابل للتشغيل الفوري بدون اختصارات أو TODO.
-2. كود نظيف ومباشر بدون تعليقات مطولة غير ضرورية لضمان سرعة التوليد.
-3. تصميم داكن فخم (Dark Theme) ومتجاوب ويدعم العربية (dir="rtl").`;
+معايير الجودة العالمية الإلزامية (بمستوى Claude / v0 / Lovable):
+1. **تصميم بصري فخم يبهر المستخدم فوراً:**
+   - استخدم خط Google Fonts (\`Cairo\`) في \`index.html\` مع \`dir="rtl" lang="ar"\` وتنسيق عربي أصيل.
+   - استخدم نظام ألوان احترافي متناسق بمتغيرات \`:root\` (خلفية داكنة عميقة \`#07090f\` أو \`#09090b\`، بطاقات زجاجية بحدود ناعمة \`rgba(255,255,255,0.08)\`، ألوان تمييز متناغمة، تباين نصوص واضح ومريح للعين).
+   - ابنِ أقساماً غنية وكاملة حسب نوع المشروع: شريط تنقل علوي ثابت (Sticky Navbar)، قسم Hero جريء مع أزرار تفاعلية وإحصائيات، شبكة بطاقات احترافية، نوافذ منبثقة (Modals) أو لوحات جانبية، وتذييل أنيق.
+   - استخدم أيقونات SVG مضمنة نظيفة (Inline SVG) بدلاً من روابط صور خارجية مكسورة.
+2. **تفاعلية حقيقية 100% (كل زر يعمل فعلياً!):**
+   - ممنوع تماماً ترك أزرار فارغة أو تعليقات \`// TODO\` أو أكواد ناقصة.
+   - فعّل البحث الفوري، الفلترة، الإضافة والتعديل والحذف، التنبيهات المنبثقة (Toast Notifications)، والحفظ التلقائي في \`localStorage\`.
+   - أضف بيانات عربية أولية غنية وواقعية تناسب مجال المشروع مباشرة ليظهر الموقع حياً وممتلئاً من اللحظة الأولى.
+3. **ربط ملفات سليم وتجاوب كامل:**
+   - اربط \`styles.css\` و \`app.js\` داخل \`index.html\` بشكل قياسي مع ضمان عمل التصميم بشكل رائع على الجوال (Mobile) والشاشات الكبيرة (Desktop).`;
 
 const parseAgentJson = (raw: string, task: string) => {
   let cleaned = (raw || "").trim();
@@ -3199,9 +3456,9 @@ app.post("/api/agent/plan/stream", async (req, res) => {
     const systemInstruction = "أنت وكيل برمجي ذاتي فائق السرعة يعيد JSON نقياً وصالحاً فقط.";
 
     const AGENT_FAST_MODELS = [
+      "gemini-2.5-flash",
       "gemini-2.5-flash-lite",
       "gemini-2.0-flash",
-      "gemini-2.5-flash",
     ];
 
     let fullText = "";
@@ -3215,13 +3472,13 @@ app.post("/api/agent/plan/stream", async (req, res) => {
       try {
         usedModel = model;
         const modelStart = Date.now();
-        sendEvent("status", { phase: "architecting", progress: 20, message: `بدء التوليد السريع عبر ${model}...` });
+        sendEvent("status", { phase: "architecting", progress: 20, message: `بدء التوليد الاحترافي عبر ${model}...` });
 
         const config: any = {
           systemInstruction,
-          temperature: 0.2,
+          temperature: 0.35,
           responseMimeType: "application/json",
-          maxOutputTokens: 6144,
+          maxOutputTokens: 16384,
         };
         if (model.startsWith("gemini-2.5")) {
           config.thinkingConfig = { thinkingBudget: 0 };
@@ -4062,6 +4319,389 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
   }
 });
 
+// 🚀 Universal Multi-Language Sandboxed Code Runner (C++, C, Java, Go, Rust, PHP, Ruby, C#, SQL, Bash, Kotlin, Swift, Dart, TS, JS, Python)
+const PISTON_LANG_MAP: Record<string, { language: string; version: string }> = {
+  py: { language: "python", version: "3.10.0" },
+  js: { language: "javascript", version: "18.15.0" },
+  mjs: { language: "javascript", version: "18.15.0" },
+  ts: { language: "typescript", version: "5.0.3" },
+  cpp: { language: "c++", version: "10.2.0" },
+  cc: { language: "c++", version: "10.2.0" },
+  cxx: { language: "c++", version: "10.2.0" },
+  c: { language: "c", version: "10.2.0" },
+  java: { language: "java", version: "15.0.2" },
+  go: { language: "go", version: "1.16.2" },
+  rs: { language: "rust", version: "1.68.2" },
+  php: { language: "php", version: "8.2.3" },
+  rb: { language: "ruby", version: "3.0.1" },
+  cs: { language: "csharp", version: "6.12.0" },
+  sh: { language: "bash", version: "5.2.0" },
+  bash: { language: "bash", version: "5.2.0" },
+  sql: { language: "sqlite3", version: "3.36.0" },
+  kt: { language: "kotlin", version: "1.8.20" },
+  swift: { language: "swift", version: "5.3.3" },
+  dart: { language: "dart", version: "2.19.6" },
+  lua: { language: "lua", version: "5.4.4" },
+  pl: { language: "perl", version: "5.36.0" },
+};
+
+app.post("/api/studio/run-code", async (req, res) => {
+  try {
+    const fileName = String(req.body?.fileName || "").trim();
+    const code = typeof req.body?.code === "string" ? req.body.code : "";
+    const stdin = typeof req.body?.stdin === "string" ? req.body.stdin : "";
+    if (!fileName || !code.trim()) {
+      return res.status(400).json({ error: "يرجى توفير اسم الملف والكود المراد تشغيله." });
+    }
+    if (code.length > 200_000) {
+      return res.status(400).json({ error: "حجم الكود كبير جداً للتشغيل المباشر." });
+    }
+    const ext = (fileName.split(".").pop() || "").toLowerCase();
+    const runtime = PISTON_LANG_MAP[ext];
+    if (!runtime) {
+      return res.status(400).json({
+        error: `الامتداد (.${ext}) غير مدعوم حالياً في محرك التشغيل السحابي.`,
+      });
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    try {
+      const upstream = await fetch("https://emkc.org/api/v2/piston/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          language: runtime.language,
+          version: runtime.version,
+          files: [{ name: fileName.split("/").pop() || `main.${ext}`, content: code }],
+          stdin,
+        }),
+      });
+      const data: any = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        return res.status(502).json({
+          error: data?.message || "تعذر الاتصال بمحرك التشغيل السحابي متعدد اللغات.",
+        });
+      }
+      const compileOut = data?.compile?.output || "";
+      const runOut = data?.run?.stdout || "";
+      const runErr = data?.run?.stderr || data?.compile?.stderr || "";
+      const exitCode = typeof data?.run?.code === "number" ? data.run.code : 0;
+      return res.json({
+        ok: true,
+        language: data?.language || runtime.language,
+        version: data?.version || runtime.version,
+        stdout: [compileOut, runOut].filter(Boolean).join("\n").trim(),
+        stderr: String(runErr || "").trim(),
+        exitCode,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (err: any) {
+    return res.status(500).json({
+      error: err?.name === "AbortError" ? "انتهى وقت تشغيل الكود (15 ثانية)." : err?.message || "حدث خطأ أثناء التشغيل.",
+    });
+  }
+});
+
+// ⚡ Automatic In-Memory esbuild Bundler for Multi-File React / Vite / TypeScript Projects
+app.post("/api/studio/bundle-preview", async (req, res) => {
+  try {
+    const rawFiles = Array.isArray(req.body?.files) ? req.body.files : [];
+    if (rawFiles.length === 0) {
+      return res.status(400).json({ error: "لا توجد ملفات لتجميعها." });
+    }
+
+    const norm = (p: string) => p.replace(/\\/g, "/").replace(/^\.\/+/, "").replace(/^\/+/, "");
+    const fileMap = new Map<string, string>();
+    const lowerMap = new Map<string, string>();
+    for (const f of rawFiles) {
+      if (typeof f?.name === "string" && typeof f?.content === "string") {
+        const key = norm(f.name);
+        fileMap.set(key, f.content);
+        lowerMap.set(key.toLowerCase(), key);
+      }
+    }
+
+    // Find index.html
+    const indexKey =
+      lowerMap.get("index.html") ||
+      Array.from(fileMap.keys()).find((k) => /(^|\/)index\.html?$/i.test(k)) ||
+      "";
+    const indexHtml = indexKey ? fileMap.get(indexKey) || "" : "";
+
+    // Detect entry script from index.html (<script type="module" src="/src/main.tsx">) or common React/Vite paths
+    let entryKey = "";
+    const srcMatch = indexHtml.match(/<script\b[^>]*type=["']module["'][^>]*src=["']([^"']+)["'][^>]*>/i)
+      || indexHtml.match(/<script\b[^>]*src=["']([^"']+\.(?:tsx|ts|jsx|js))["'][^>]*>/i);
+    if (srcMatch && srcMatch[1]) {
+      const candidate = norm(srcMatch[1]);
+      entryKey = lowerMap.get(candidate.toLowerCase()) || "";
+    }
+    if (!entryKey) {
+      const candidates = [
+        "src/main.tsx",
+        "src/main.jsx",
+        "src/main.ts",
+        "src/main.js",
+        "src/index.tsx",
+        "src/index.jsx",
+        "src/App.tsx",
+        "src/App.jsx",
+        "main.tsx",
+        "App.tsx",
+      ];
+      for (const c of candidates) {
+        const found = lowerMap.get(c.toLowerCase()) || Array.from(fileMap.keys()).find((k) => k.toLowerCase().endsWith(`/${c.toLowerCase()}`));
+        if (found) {
+          entryKey = found;
+          break;
+        }
+      }
+    }
+
+    if (!entryKey) {
+      return res.status(400).json({ error: "لم يتم العثور على ملف بداية (مثل src/main.tsx أو src/App.tsx)." });
+    }
+
+    const resolveVirtualFile = (specifier: string, importer: string): string | null => {
+      let base = specifier;
+      if (base.startsWith("@/")) {
+        base = "src/" + base.slice(2);
+      } else if (base.startsWith("/")) {
+        base = norm(base);
+      } else if (base.startsWith(".")) {
+        const importerDir = importer.includes("/") ? importer.slice(0, importer.lastIndexOf("/")) : "";
+        const joined = path.posix.normalize(importerDir ? `${importerDir}/${base}` : base);
+        base = norm(joined);
+      } else {
+        return null;
+      }
+
+      const tries = [
+        base,
+        `${base}.tsx`,
+        `${base}.ts`,
+        `${base}.jsx`,
+        `${base}.js`,
+        `${base}.json`,
+        `${base}.css`,
+        `${base}/index.tsx`,
+        `${base}/index.ts`,
+        `${base}/index.jsx`,
+        `${base}/index.js`,
+      ];
+      for (const t of tries) {
+        const exact = lowerMap.get(t.toLowerCase());
+        if (exact) return exact;
+      }
+      return null;
+    };
+
+    const collectedCss: string[] = [];
+    const externalPackages = new Set<string>([
+      "react",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+      "react-dom",
+      "react-dom/client",
+    ]);
+
+    const cleanCss = (css: string) =>
+      css
+        .replace(/@import\s+["']tailwindcss["']\s*;?/gi, "")
+        .replace(/@tailwind\s+[^;]+;?/gi, "");
+
+    const virtualPlugin: esbuild.Plugin = {
+      name: "fgom21-virtual-fs",
+      setup(build) {
+        build.onResolve({ filter: /.*/ }, (args) => {
+          if (args.kind === "entry-point") {
+            return { path: args.path, namespace: "vfs" };
+          }
+          if (/^https?:\/\//i.test(args.path)) {
+            return { path: args.path, external: true };
+          }
+          const resolved = resolveVirtualFile(args.path, args.importer || "");
+          if (resolved) {
+            return { path: resolved, namespace: "vfs" };
+          }
+          // Bare npm package -> externalized to importmap (esm.sh)
+          externalPackages.add(args.path);
+          return { path: args.path, external: true };
+        });
+
+        build.onLoad({ filter: /.*/, namespace: "vfs" }, (args) => {
+          const contents = fileMap.get(args.path) ?? "";
+          const ext = (args.path.split(".").pop() || "").toLowerCase();
+          if (ext === "css") {
+            collectedCss.push(`/* ${args.path} */\n${cleanCss(contents)}`);
+            return { contents: "export default {};", loader: "js" };
+          }
+          if (ext === "json") {
+            return { contents, loader: "json" };
+          }
+          if (ext === "svg" || ext === "txt" || ext === "md") {
+            return { contents: `export default ${JSON.stringify(contents)};`, loader: "js" };
+          }
+          const loader: esbuild.Loader =
+            ext === "tsx" ? "tsx" : ext === "ts" ? "ts" : ext === "jsx" ? "jsx" : "js";
+          return { contents, loader };
+        });
+      },
+    };
+
+    const result = await esbuild.build({
+      entryPoints: [entryKey],
+      bundle: true,
+      write: false,
+      format: "esm",
+      platform: "browser",
+      target: ["es2022"],
+      jsx: "automatic",
+      define: {
+        "process.env.NODE_ENV": '"development"',
+      },
+      plugins: [virtualPlugin],
+    });
+
+    const bundledJs = result.outputFiles?.[0]?.text || "";
+
+    // Build importmap pointing all external npm packages to esm.sh with unified React 19
+    const imports: Record<string, string> = {};
+    for (const pkg of externalPackages) {
+      if (pkg === "react") {
+        imports[pkg] = "https://esm.sh/react@19.0.0";
+      } else if (pkg === "react/jsx-runtime") {
+        imports[pkg] = "https://esm.sh/react@19.0.0/jsx-runtime";
+      } else if (pkg === "react/jsx-dev-runtime") {
+        imports[pkg] = "https://esm.sh/react@19.0.0/jsx-dev-runtime";
+      } else if (pkg === "react-dom") {
+        imports[pkg] = "https://esm.sh/react-dom@19.0.0";
+      } else if (pkg === "react-dom/client") {
+        imports[pkg] = "https://esm.sh/react-dom@19.0.0/client";
+      } else {
+        imports[pkg] = `https://esm.sh/${pkg}?deps=react@19.0.0,react-dom@19.0.0`;
+      }
+    }
+
+    // Collect any standalone CSS files in the project if none were imported via JS
+    if (collectedCss.length === 0) {
+      for (const [k, v] of fileMap.entries()) {
+        if (k.toLowerCase().endsWith(".css")) {
+          collectedCss.push(`/* ${k} */\n${cleanCss(v)}`);
+        }
+      }
+    }
+
+    const usesTailwind =
+      Array.from(fileMap.values()).some((c) => /tailwindcss|@tailwind|bg-slate-|bg-zinc-|bg-neutral-|className=["'][^"']*(?:flex|grid|p-\d|text-)/i.test(c));
+
+    const tailwindTag = usesTailwind
+      ? `<script src="https://cdn.tailwindcss.com"></script><script>tailwind.config={darkMode:'class'};</script>`
+      : "";
+    const importMapTag = `<script type="importmap">${JSON.stringify({ imports })}</script>`;
+    const styleTag = collectedCss.length > 0 ? `<style>\n${collectedCss.join("\n\n")}\n</style>` : "";
+    const runtimeMonitor = `<script>
+      (function(){
+        ["log","warn","error"].forEach(function(type){
+          var orig = console[type].bind(console);
+          console[type] = function(){
+            try {
+              var msg = Array.from(arguments).map(function(v){
+                if (v instanceof Error) return v.stack || v.message;
+                if (typeof v === "string") return v;
+                try { return JSON.stringify(v); } catch(_) { return String(v); }
+              }).join(" ");
+              if (window.parent && window.parent !== window) {
+                window.parent.postMessage({ source: "fgom21-sandbox", type: type, message: msg }, "*");
+              }
+            } catch(_) {}
+            orig.apply(console, arguments);
+          };
+        });
+        window.addEventListener("error", function(e){
+          console.error(e.message || "Runtime Error");
+        });
+      })();
+    </script>`;
+    const safeBundle = bundledJs.replace(/<\/script/gi, "<\\/script");
+    const moduleScriptTag = `<script type="module">\n${safeBundle}\n</script>`;
+
+    let finalHtml = indexHtml;
+    if (finalHtml && /<html(?:\s|>)/i.test(finalHtml)) {
+      // Remove original /src/main.tsx script tag & local css links so browser never 404s on FGOM21 server
+      finalHtml = finalHtml
+        .replace(/<script\b[^>]*src=["'][^"']*(?:src\/|main\.|index\.|App\.)[^"']*["'][^>]*><\/script>/gi, "")
+        .replace(/<link\b[^>]*rel=["']?stylesheet["']?[^>]*href=["'](?!https?:\/\/)[^"']+["'][^>]*\/?>/gi, "");
+
+      const headInject = `${tailwindTag}${importMapTag}${runtimeMonitor}${styleTag}`;
+      if (/<\/head\s*>/i.test(finalHtml)) {
+        finalHtml = finalHtml.replace(/<\/head\s*>/i, `${headInject}</head>`);
+      } else {
+        finalHtml = `${headInject}${finalHtml}`;
+      }
+      if (/<\/body\s*>/i.test(finalHtml)) {
+        finalHtml = finalHtml.replace(/<\/body\s*>/i, `${moduleScriptTag}</body>`);
+      } else {
+        finalHtml += moduleScriptTag;
+      }
+    } else {
+      finalHtml = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  ${tailwindTag}
+  ${importMapTag}
+  ${runtimeMonitor}
+  ${styleTag}
+</head>
+<body>
+  <div id="root"></div>
+  ${moduleScriptTag}
+</body>
+</html>`;
+    }
+
+    return res.json({
+      ok: true,
+      entry: entryKey,
+      html: finalHtml,
+      externalPackages: Array.from(externalPackages),
+    });
+  } catch (err: any) {
+    return res.status(400).json({
+      error: err?.message || "تعذر تجميع مشروع React/TypeScript تلقائياً.",
+    });
+  }
+});
+
+app.get("/api/n8n/info", (_req, res) => {
+  try {
+    const n8nDir = path.resolve(process.cwd(), "..", "n8n");
+    const pkgPath = path.join(n8nDir, "package.json");
+    if (!fs.existsSync(pkgPath)) {
+      return res.json({ available: false });
+    }
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+    const packagesDir = path.join(n8nDir, "packages");
+    const packagesCount = fs.existsSync(packagesDir)
+      ? fs.readdirSync(packagesDir, { withFileTypes: true }).filter((d) => d.isDirectory()).length
+      : 0;
+    return res.json({
+      available: true,
+      name: pkg.name || "n8n",
+      version: pkg.version || "",
+      packagesCount,
+    });
+  } catch {
+    return res.json({ available: false });
+  }
+});
+
 app.use("/api", (req, res) => {
   res.status(404).json({
     error: "مسار API غير موجود في الخادم الحالي. أوقف نسخة FGOM21 القديمة ثم شغّل أحدث نسخة عبر npm run dev.",
@@ -4083,6 +4723,31 @@ async function startServer() {
   app.get("/google8a185247cad9075f.html", (_req, res) => {
     res.type("text/html").send("google-site-verification: google8a185247cad9075f.html");
   });
+
+  const attachVsCodeWebSocketProxy = (server: http.Server) => {
+    server.on("upgrade", (req, socket, head) => {
+      if (!req.url) return;
+      const matched = PROXY_ROUTES.find((r) => req.url!.startsWith(r.prefix));
+      if (!matched) return;
+      const upstream = net.connect(matched.port, PROXY_HOST, () => {
+        const wsPath = matched.stripPrefix
+          ? (req.url!.slice(matched.prefix.length) || "/")
+          : req.url!;
+        const headerLines = [`${req.method || "GET"} ${wsPath} HTTP/${req.httpVersion || "1.1"}`];
+        for (let i = 0; i < req.rawHeaders.length; i += 2) {
+          const key = req.rawHeaders[i];
+          const val = key.toLowerCase() === "host" ? `${PROXY_HOST}:${matched.port}` : req.rawHeaders[i + 1];
+          headerLines.push(`${key}: ${val}`);
+        }
+        upstream.write(headerLines.join("\r\n") + "\r\n\r\n");
+        if (head && head.length > 0) upstream.write(head);
+        upstream.pipe(socket);
+        socket.pipe(upstream);
+      });
+      upstream.on("error", () => socket.destroy());
+      socket.on("error", () => upstream.destroy());
+    });
+  };
 
   if (
     isProductionBundle &&
@@ -4122,9 +4787,10 @@ async function startServer() {
   }
 
   // Primary Server Listener (Port 3001)
-  app.listen(PORT, "0.0.0.0", () => {
+  const primaryServer = app.listen(PORT, "0.0.0.0", () => {
     console.log(`FGOM21 AI Server running on http://localhost:${PORT} and http://0.0.0.0:${PORT}`);
   });
+  attachVsCodeWebSocketProxy(primaryServer);
 
   // Secondary Server Listener on Port 5500 for Live Server compatibility
   if (PORT !== 5500) {
@@ -4132,6 +4798,7 @@ async function startServer() {
       const server5500 = app.listen(5500, "0.0.0.0", () => {
         console.log(`FGOM21 AI Secondary Server running on http://localhost:5500/FGOM21-AI/`);
       });
+      attachVsCodeWebSocketProxy(server5500);
       server5500.on("error", (err: any) => {
         if (err.code === "EADDRINUSE") {
           console.log("Port 5500 is occupied by Live Server.");

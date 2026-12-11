@@ -117,19 +117,6 @@ interface ObservatoryScanResult {
   scannedAt: string;
 }
 
-interface AiUrlAnalysis {
-  projectUnderstanding: string;
-  detectedStackSummary: string;
-  priorityFixes: Array<{
-    priority: "critical" | "high" | "medium";
-    title: string;
-    whereToFix: string;
-    whyItMatters: string;
-    exactSolution: string;
-  }>;
-  executiveVerdict: string;
-}
-
 interface SecurityAuditModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -150,48 +137,6 @@ interface AuditHistoryEntry {
 
 const AUDIT_HISTORY_KEY = "fgom21_owasp_audit_history_v1";
 const MAX_HISTORY_ITEMS = 20;
-
-const SAMPLE_CODES = [
-  {
-    name: "حقن SQL غير مفلتر (SQLi)",
-    lang: "javascript",
-    code: `// ثغرة حقن SQL واضحة بسبب دمج المدخلات مباشرة
-app.post('/api/login', async (req, res) => {
-  const { username, password } = req.body;
-  const query = "SELECT * FROM users WHERE user = '" + username + "' AND pass = '" + password + "'";
-  const user = await db.query(query);
-  
-  if (user.length > 0) {
-    res.json({ token: "SECRET_KEY_12345", role: user[0].role });
-  } else {
-    res.status(401).send("Invalid credentials");
-  }
-});`,
-  },
-  {
-    name: "ثغرة XSS وتسريب مفاتيح API",
-    lang: "javascript",
-    code: `// ثغرة XSS مباشرة عبر innerHTML ومفتاح سري مكشوف في الكود
-const GEMINI_API_SECRET = "AIzaSyD-TEST-UNSAFE-KEY-99999";
-
-function renderComment(userInput) {
-  // خطر: إدخال وسم HTML بدون تنظيف يسبب Cross-Site Scripting
-  document.getElementById("comments").innerHTML += "<div class='item'>" + userInput + "</div>";
-  console.log("Logged with token:", GEMINI_API_SECRET);
-}`,
-  },
-  {
-    name: "تضمين ملفات غير آمن (Path Traversal)",
-    lang: "javascript",
-    code: `// ثغرة قراءة ملفات النظام
-app.get('/download', (req, res) => {
-  const fileName = req.query.file;
-  // خطر: المستخدم يستطيع إرسال ../../etc/passwd
-  const filePath = path.join(__dirname, 'public', fileName);
-  res.sendFile(filePath);
-});`,
-  },
-];
 
 function detectCodeLanguage(code: string): { id: string; label: string } {
   const src = code.trim();
@@ -237,7 +182,9 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
   onClose,
   onApplyFixedCode,
 }) => {
-  const [code, setCode] = useState(SAMPLE_CODES[0].code);
+  const [code, setCode] = useState("");
+  const [previousCode, setPreviousCode] = useState<string | null>(null);
+  const [autoPatchedNotice, setAutoPatchedNotice] = useState(false);
   const detectedLang = useMemo(() => detectCodeLanguage(code), [code]);
   const [isAuditing, setIsAuditing] = useState(false);
   const [auditResult, setAuditResult] = useState<HybridAuditResult | null>(null);
@@ -258,31 +205,30 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
   const [urlScanError, setUrlScanError] = useState("");
   const [copiedUrlReport, setCopiedUrlReport] = useState(false);
   const [urlResultTab, setUrlResultTab] = useState<"checks" | "positives" | "negatives" | "tls" | "webcheck">("checks");
-  const [aiUrlAnalysis, setAiUrlAnalysis] = useState<AiUrlAnalysis | null>(null);
-  const [isAnalyzingUrlAi, setIsAnalyzingUrlAi] = useState(false);
-  const [aiUrlError, setAiUrlError] = useState("");
 
-  const handleAnalyzeUrlWithAi = async (reportToAnalyze?: ObservatoryScanResult) => {
-    const target = reportToAnalyze ?? urlScanResult;
-    if (!target) return;
-    setIsAnalyzingUrlAi(true);
-    setAiUrlError("");
+  const isPlatformOrLocalUrl = (rawUrl: string): boolean => {
     try {
-      const res = await fetch("/api/security/analyze-url-ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scanResult: target }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setAiUrlError(data?.error || "تعذر تحليل المشروع بالذكاء الاصطناعي حالياً.");
-      } else {
-        setAiUrlAnalysis(data as AiUrlAnalysis);
+      const normalized = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+      const parsed = new URL(normalized);
+      const host = parsed.hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+      const currentHost = typeof window !== "undefined" ? window.location.hostname.trim().toLowerCase() : "";
+      if (!host) return true;
+      if (
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host === "0.0.0.0" ||
+        host === "::1" ||
+        host.endsWith(".localhost") ||
+        host.endsWith(".local") ||
+        host.endsWith(".internal") ||
+        (currentHost && host === currentHost) ||
+        host.includes("fgom21")
+      ) {
+        return true;
       }
-    } catch (err: any) {
-      setAiUrlError(err?.message || "حدث خطأ في الاتصال أثناء تحليل الذكاء الاصطناعي.");
-    } finally {
-      setIsAnalyzingUrlAi(false);
+      return false;
+    } catch {
+      return false;
     }
   };
 
@@ -290,6 +236,11 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
     const urlToScan = (overrideUrl ?? targetUrl).trim();
     if (!urlToScan) {
       setUrlScanError("يرجى إدخال رابط الموقع المراد فحصه.");
+      return;
+    }
+    if (isPlatformOrLocalUrl(urlToScan)) {
+      setUrlScanError("غير مسموح بفحص موقع المنصة نفسه أو الخوادم المحلية.");
+      setUrlScanResult(null);
       return;
     }
     if (overrideUrl) setTargetUrl(overrideUrl);
@@ -306,11 +257,7 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
         setUrlScanError(data?.error || "تعذر فحص الموقع حالياً.");
         setUrlScanResult(null);
       } else {
-        const scanned = data as ObservatoryScanResult;
-        setUrlScanResult(scanned);
-        setAiUrlAnalysis(null);
-        setAiUrlError("");
-        void handleAnalyzeUrlWithAi(scanned);
+        setUrlScanResult(data as ObservatoryScanResult);
       }
     } catch (err: any) {
       setUrlScanError(err?.message || "حدث خطأ في الاتصال بالخادم.");
@@ -460,6 +407,11 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
         // Seamless Guest Demo Mode fallback — never fails for visitors without an API key
         const guestRes = buildGuestResult();
         setAuditResult(guestRes);
+        if (guestRes.fixedCode && guestRes.fixedCode.trim() !== code.trim()) {
+          setPreviousCode(code);
+          setCode(guestRes.fixedCode);
+          setAutoPatchedNotice(true);
+        }
         persistScan(code, detectedLang.label, guestRes);
         setActiveTab("findings");
         return;
@@ -532,6 +484,11 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
       };
 
       setAuditResult(hybridResult);
+      if (hybridResult.fixedCode && hybridResult.fixedCode.trim() !== code.trim()) {
+        setPreviousCode(code);
+        setCode(hybridResult.fixedCode);
+        setAutoPatchedNotice(true);
+      }
       persistScan(code, detectedLang.label, hybridResult);
       setActiveTab("findings");
     } catch {
@@ -946,126 +903,7 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                   </div>
                 </section>
 
-                {/* SECTION 2: Automatic AI Project-Aware Analysis */}
-                {(isAnalyzingUrlAi || aiUrlAnalysis || aiUrlError) && (
-                  <section className="space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-bold text-purple-300">
-                      <span className="w-1.5 h-4 rounded-full bg-purple-500" />
-                      <span>تحليل الذكاء الاصطناعي وأهم الأولويات</span>
-                    </div>
-                    {isAnalyzingUrlAi && (
-                      <div className="rounded-2xl border border-purple-500/30 bg-purple-950/15 p-4 flex items-center gap-3">
-                        <RefreshCw className="w-5 h-5 text-purple-400 animate-spin shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-bold text-purple-200">
-                            جاري قراءة بنية المشروع وتحليل أهم الأخطاء ومسارات إصلاحها...
-                          </p>
-                          <p className="text-[11px] text-neutral-400">
-                            يقرأ الذكاء الاصطناعي التقنيات والترويسات المرصودة أولاً قبل ترتيب الأولويات.
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    {aiUrlError && !isAnalyzingUrlAi && (
-                      <div className="p-3.5 rounded-2xl bg-red-950/30 border border-red-500/30 text-red-300 text-xs flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <AlertTriangle className="w-4 h-4 shrink-0" />
-                          <span>{aiUrlError}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleAnalyzeUrlWithAi()}
-                          className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold cursor-pointer shrink-0"
-                        >
-                          إعادة التحليل
-                        </button>
-                      </div>
-                    )}
-
-                    {aiUrlAnalysis && !isAnalyzingUrlAi && (
-                      <div className="bg-purple-950/15 border border-purple-500/30 rounded-2xl p-4 space-y-3.5">
-                        <div className="space-y-2">
-                          <h4 className="text-xs sm:text-sm font-bold text-purple-200 flex items-center gap-2">
-                            <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
-                            <span>تحليل الذكاء الاصطناعي لبنية المشروع وأهم الأخطاء</span>
-                          </h4>
-                          <p className="text-xs text-neutral-200 leading-relaxed">
-                            {aiUrlAnalysis.projectUnderstanding}
-                          </p>
-                          {aiUrlAnalysis.detectedStackSummary && (
-                            <div className="text-[11px] font-mono text-purple-200/90 bg-black/40 border border-purple-500/20 rounded-xl px-3 py-2">
-                              {aiUrlAnalysis.detectedStackSummary}
-                            </div>
-                          )}
-                        </div>
-
-                        {aiUrlAnalysis.priorityFixes.length > 0 && (
-                          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                            {aiUrlAnalysis.priorityFixes.map((fix, idx) => (
-                              <div
-                                key={`${fix.title}-${idx}`}
-                                className={`p-3 rounded-xl border space-y-2 ${
-                                  fix.priority === "critical"
-                                    ? "bg-red-950/25 border-red-500/35"
-                                    : fix.priority === "high"
-                                    ? "bg-orange-950/20 border-orange-500/30"
-                                    : "bg-yellow-950/15 border-yellow-500/25"
-                                }`}
-                              >
-                                <div className="flex items-start justify-between gap-2">
-                                  <span className="text-xs font-bold text-neutral-100">
-                                    {idx + 1}. {fix.title}
-                                  </span>
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-[9px] font-bold shrink-0 ${
-                                      fix.priority === "critical"
-                                        ? "bg-red-500/20 text-red-300 border border-red-500/40"
-                                        : fix.priority === "high"
-                                        ? "bg-orange-500/20 text-orange-300 border border-orange-500/40"
-                                        : "bg-yellow-500/20 text-yellow-300 border border-yellow-500/40"
-                                    }`}
-                                  >
-                                    {fix.priority === "critical"
-                                      ? "حرج"
-                                      : fix.priority === "high"
-                                      ? "عالي"
-                                      : "متوسط"}
-                                  </span>
-                                </div>
-
-                                <div className="text-[11px] bg-black/50 border border-neutral-800 rounded-lg px-3 py-2 text-right space-y-1" dir="rtl">
-                                  <div className="text-[10px] text-neutral-400 font-bold">مسار الإصلاح:</div>
-                                  <div className="text-emerald-300 font-medium break-words leading-relaxed">
-                                    <bdi>{fix.whereToFix}</bdi>
-                                  </div>
-                                </div>
-
-                                <p className="text-xs text-neutral-300 leading-relaxed text-right" dir="rtl">
-                                  {fix.whyItMatters}
-                                </p>
-
-                                <div className="text-xs text-emerald-200 bg-emerald-950/25 border border-emerald-500/25 rounded-lg px-3 py-2 leading-relaxed text-right" dir="rtl">
-                                  <span className="font-bold text-emerald-300">الحل: </span>
-                                  <bdi>{fix.exactSolution}</bdi>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {aiUrlAnalysis.executiveVerdict && (
-                          <div className="bg-black/40 border border-purple-500/20 rounded-xl px-3 py-2 text-xs text-neutral-200 leading-relaxed">
-                            <span className="font-bold text-purple-300">الخلاصة التنفيذية: </span>
-                            {aiUrlAnalysis.executiveVerdict}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </section>
-                )}
-
-                {/* SECTION 3: Detailed Security Checks & Technical Reports */}
+                {/* SECTION 2: Detailed Security Checks & Technical Reports */}
                 <section className="space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-neutral-400">
                     <span className="w-1.5 h-4 rounded-full bg-emerald-500" />
@@ -1414,22 +1252,41 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                 </span>
               </div>
 
-              {/* Sample vulnerability presets */}
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                <span className="text-[11px] text-neutral-500 hidden sm:inline">أمثلة سريعة:</span>
-                {SAMPLE_CODES.map((sample, idx) => (
+              <div className="flex items-center gap-2 shrink-0">
+                {autoPatchedNotice && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-300">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>تم تأمين الكود وتعديله تلقائياً</span>
+                  </span>
+                )}
+                {previousCode !== null && (
                   <button
-                    key={idx}
                     type="button"
                     onClick={() => {
-                      setCode(sample.code);
-                      setAuditResult(null);
+                      setCode(previousCode);
+                      setPreviousCode(null);
+                      setAutoPatchedNotice(false);
                     }}
-                    className="px-2 py-0.5 rounded bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-[10px] text-neutral-300 whitespace-nowrap transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[11px] text-neutral-300 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    {sample.name}
+                    استعادة الأصلي
                   </button>
-                ))}
+                )}
+                {code.trim().length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCode("");
+                      setPreviousCode(null);
+                      setAutoPatchedNotice(false);
+                      setAuditResult(null);
+                      setErrorMessage("");
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-red-950/40 border border-neutral-800 hover:border-red-500/30 text-[11px] text-neutral-400 hover:text-red-300 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    مسح
+                  </button>
+                )}
               </div>
             </div>
 

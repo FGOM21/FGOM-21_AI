@@ -3728,9 +3728,8 @@ for _d in ${dirsJson}:
                     <input
                       type="file"
                       multiple
-                      // @ts-ignore - webkitdirectory is supported across Chromium/Firefox/Safari
-                      webkitdirectory=""
-                      directory=""
+                      // @ts-ignore - webkitdirectory/directory are supported across Chromium/Firefox/Safari
+                      {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
                       onChange={(e) => {
                         if (e.target.files) handleImportLocalFiles(e.target.files);
                         e.target.value = "";

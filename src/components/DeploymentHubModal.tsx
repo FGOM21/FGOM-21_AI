@@ -380,8 +380,8 @@ export const DeploymentHubModal: React.FC<DeploymentHubModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-6" dir="rtl">
-      <section className="flex max-h-[95vh] w-full max-w-7xl flex-col overflow-hidden rounded-3xl border border-neutral-800 bg-neutral-950 shadow-2xl">
+    <div className="fixed inset-0 z-[100] flex flex-col bg-neutral-950 overflow-hidden" dir="rtl">
+      <section className="flex h-full w-full flex-col overflow-hidden bg-neutral-950">
         <header className="flex items-center justify-between border-b border-neutral-800 px-5 py-4 sm:px-7">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300">

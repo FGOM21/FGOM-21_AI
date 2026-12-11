@@ -307,3 +307,13 @@ a span,
     margin-right: auto;
   }
 }
+
+/* 💻 Force authentic left-aligned LTR rendering inside xterm.js VS Code Terminal */
+.xterm,
+.xterm-viewport,
+.xterm-screen,
+.xterm-rows,
+.xterm-rows > div {
+  direction: ltr !important;
+  text-align: left !important;
+}

@@ -369,14 +369,11 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
   const mapSize = useMemo(() => {
     if (!flowMap) return { width: 900, height: 480 };
     const maxStage = Math.max(...flowMap.nodes.map((node) => node.stage));
-    const maxRows = Math.max(
-      ...Array.from(
-        flowMap.nodes.reduce((counts, node) => {
-          counts.set(node.stage, (counts.get(node.stage) || 0) + 1);
-          return counts;
-        }, new Map<number, number>()).values()
-      )
-    );
+    const stageCounts = new Map<number, number>();
+    for (const node of flowMap.nodes) {
+      stageCounts.set(node.stage, (stageCounts.get(node.stage) || 0) + 1);
+    }
+    const maxRows = Math.max(1, ...Array.from(stageCounts.values()));
     return {
       width: PADDING * 2 + (maxStage + 1) * CARD_WIDTH + maxStage * COLUMN_GAP,
       height: PADDING * 2 + maxRows * CARD_HEIGHT + Math.max(0, maxRows - 1) * ROW_GAP,

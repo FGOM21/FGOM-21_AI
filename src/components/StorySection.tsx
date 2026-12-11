@@ -1,137 +1,178 @@
 import React from "react";
 import {
-  Sparkles,
-  Lock,
-  Cpu,
   Code2,
   ShieldCheck,
-  ServerOff,
-  Terminal,
+  User,
   Globe2,
+  Sparkles,
+  Award,
+  Terminal,
+  Compass,
 } from "lucide-react";
-import { BrandLogo } from "./BrandLogo";
 
 export const StorySection: React.FC = () => {
   return (
-    <div className="w-full max-w-5xl mx-auto space-y-5 lg:space-y-6 text-right animate-in fade-in duration-200 font-sans" dir="rtl">
-      {/* Header Banner with Saudi Pride Badge */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/70 via-teal-950/50 to-neutral-900 border border-emerald-500/40 space-y-3 relative overflow-hidden shadow-lg shadow-emerald-950/30">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <span className="p-1.5 rounded-xl bg-emerald-500/20 text-[#00E676] font-bold text-sm">
-              🇸🇦
-            </span>
-            <span className="text-[11px] sm:text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-[#00E676] border border-emerald-500/30 flex items-center gap-1.5">
-              <span>مشروع سعودي 100%</span>
-              <span className="text-[10px] sm:text-[11px] text-neutral-300 font-medium">| فخر الصناعة البرمجية الوطنية</span>
-            </span>
+    <div
+      className="w-full max-w-5xl mx-auto space-y-5 lg:space-y-6 text-right font-sans"
+      dir="rtl"
+    >
+      {/* Personal Founder Hero Card — About Me Only */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-emerald-950/60 via-[#101216] to-neutral-950 border border-emerald-500/35 space-y-4 relative overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0">
+              <User className="w-7 h-7 sm:w-8 sm:h-8" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-lg sm:text-xl font-black text-white">
+                  محمد يوسف
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold">
+                  المؤسس
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-neutral-900 border border-neutral-700 text-neutral-200 text-[11px] font-bold">
+                  العمر: 20 سنة
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-emerald-300/90 font-semibold">
+                مبرمج ومطوّر ويب • هاوي الأمن السيبراني 🇸🇦
+              </p>
+            </div>
           </div>
-          <span dir="ltr" className="font-mono text-xs text-neutral-400 font-bold">FGOM21 AI Origin & Mission</span>
+
+          <span
+            dir="ltr"
+            className="w-fit px-3 py-1.5 rounded-xl bg-black/50 border border-white/10 font-mono text-[11px] text-neutral-300 font-bold"
+          >
+            About the Founder
+          </span>
         </div>
 
-        <h3 className="text-sm sm:text-base font-extrabold text-neutral-100 leading-snug">
-          قصة التأسيس: من شغف البرمجة وهواية الأمن السيبراني إلى منصة ذكاء اصطناعي متكاملة
-        </h3>
-        <p className="text-xs sm:text-[13px] text-neutral-300 leading-relaxed max-w-4xl">
-          تأسست منصة <strong className="text-emerald-400">FGOM21 AI</strong> على أرض <strong className="text-emerald-400">المملكة العربية السعودية</strong> لتكون الرفيق الذكي لكل مطوّر يبحث عن السرعة والأمان معاً. نوفر لك أدوات متقدمة لكتابة الأكواد واختبارها لحظياً في بيئة معزولة تماماً، بدون تخزين بياناتك على خوادم خارجية أو تتبع نشاطك، لتبقى أفكارك وأكوادك ملكاً لك وحدك.
+        <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-4xl">
+          مرحباً بك! أنا <strong className="text-white">محمد يوسف</strong>، شاب سعودي عمري{" "}
+          <strong className="text-emerald-300">20 سنة</strong>، مؤسس هذا المشروع. بدأ شغفي بعالم التقنية مبكراً من حب الاستطلاع لفهم كيف تعمل المواقع والأنظمة خلف الكواليس، وتحوّل هذا الشغف إلى تخصص عملي في{" "}
+          <strong className="text-white">البرمجة وتطوير الويب</strong> إلى جانب هوايتي واهتمامي المستمر بمجال{" "}
+          <strong className="text-emerald-300">الأمن السيبراني</strong>.
         </p>
       </div>
 
-      {/* Grid of Story Cards (2 columns on Desktop, 1 on Mobile) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-5">
-
-        {/* Card 1: شغف البرمجة وهواية الأمن السيبراني */}
-        <div className="p-4 rounded-2xl bg-[#121214] border border-neutral-800 hover:border-emerald-500/40 transition-all space-y-3 flex flex-col justify-between">
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-[#00E676] font-bold text-xs sm:text-sm">
-              <Code2 className="w-4 h-4 shrink-0 text-emerald-400" />
-              <span>1. شغف البرمجة وهواية الأمن السيبراني</span>
-            </div>
-            <p className="text-xs text-neutral-300 leading-relaxed">
-              تأسست المنصة بمبادرة ذاتية من المبرمج <strong className="text-neutral-100">محمد يوسف</strong>، المهتم بمجال <strong className="text-neutral-100">البرمجة وبناء الأنظمة</strong> و<strong className="text-neutral-100">هاوي الأمن السيبراني</strong>. هذا الجمع بين البرمجة والوعي الأمني ألهم تصميم بيئة تقنية سريعة، نظيفة، ومحصّنة تلبي احتياجات المبرمج المحترف والهاوي على حد سواء.
-            </p>
-          </div>
-          <div className="text-[10px] text-emerald-400/90 font-sans font-medium pt-3 border-t border-neutral-800/80 flex flex-wrap items-center justify-between gap-2">
-            <span>• البرمجة وتطوير الأنظمة</span>
-            <span>• هواية ووعي أمني سيبراني</span>
-          </div>
+      {/* Quick Personal Identity Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="p-3.5 rounded-2xl bg-[#111115] border border-neutral-800 space-y-1">
+          <div className="text-[11px] text-neutral-400">الاسم</div>
+          <div className="text-sm font-extrabold text-white">محمد يوسف</div>
         </div>
-
-        {/* Card 2: معمارية الخصوصية وانعدام قواعد البيانات تماماً */}
-        <div className="p-4 rounded-2xl bg-[#121214] border border-neutral-800 hover:border-emerald-500/40 transition-all space-y-3 flex flex-col justify-between">
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-teal-400 font-bold text-xs sm:text-sm">
-              <ServerOff className="w-4 h-4 shrink-0 text-teal-400" />
-              <span>
-                2. معمارية انعدام قواعد البيانات{" "}
-                <span dir="ltr" className="inline-block">(Zero-Database)</span>
-              </span>
-            </div>
-            <p className="text-xs text-neutral-300 leading-relaxed">
-              الموقع <strong className="text-neutral-100">لا يحتوي على أي قواعد بيانات مركزية إطلاقاً</strong> ولا يمتلك أي سيرفر لتخزين بيانات المستخدمين. محادثاتك، مفاتيحك، وأكوادك تُحفظ محلياً فقط داخل جهازك عبر (LocalStorage). <strong className="text-neutral-100">انعدام تام لقواعد البيانات = انعدام مخاطر تسريب البيانات</strong>.
-            </p>
-          </div>
-          <div dir="ltr" className="text-[11px] text-teal-400/90 font-mono pt-3 border-t border-neutral-800/80 text-left">
-            • 100% Client-Side Storage • No Remote DB
-          </div>
+        <div className="p-3.5 rounded-2xl bg-[#111115] border border-neutral-800 space-y-1">
+          <div className="text-[11px] text-neutral-400">العمر</div>
+          <div className="text-sm font-extrabold text-emerald-300">20 سنة</div>
         </div>
-
-        {/* Card 3: انعدام تخزين الصور والملفات ومبدأ منع التجسس */}
-        <div className="p-4 rounded-2xl bg-[#121214] border border-neutral-800 hover:border-emerald-500/40 transition-all space-y-3 flex flex-col justify-between">
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs sm:text-sm">
-              <ShieldCheck className="w-4 h-4 shrink-0 text-cyan-400" />
-              <span>
-                3. لا تخزين للصور والملفات ولا تجسس{" "}
-                <span dir="ltr" className="inline-block">(Zero Spyware)</span>
-              </span>
-            </div>
-            <p className="text-xs text-neutral-300 leading-relaxed">
-              عند رفع أي ملف أو صورة أو كود برمجي، تتم المعالجة في الذاكرة المؤقتة اللحظية (In-Memory Processing) داخل متصفحك أو عبر اتصال مشفر ينتهي بانتهاء الطلب. <strong className="text-neutral-100">لا نحتفظ بنسخة من أي صورة أو ملف، ولا نستخدم أي أدوات تجسس أو تتبع أو إعلانات مخفية</strong>.
-            </p>
-          </div>
-          <div dir="ltr" className="text-[11px] text-cyan-400/90 font-mono pt-3 border-t border-neutral-800/80 text-left">
-            • Zero Retention • No File Storage • Anti-Spyware
-          </div>
+        <div className="p-3.5 rounded-2xl bg-[#111115] border border-neutral-800 space-y-1">
+          <div className="text-[11px] text-neutral-400">التخصص</div>
+          <div className="text-sm font-extrabold text-cyan-300">البرمجة وتطوير الويب</div>
         </div>
-
-        {/* Card 4: تشغيل الأكواد الحية بمكتبات حقيقية ونماذج متعددة */}
-        <div className="p-4 rounded-2xl bg-[#121214] border border-neutral-800 hover:border-emerald-500/40 transition-all space-y-3 flex flex-col justify-between">
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs sm:text-sm">
-              <Cpu className="w-4 h-4 shrink-0 text-emerald-400" />
-              <span>4. تشغيل حقيقي للأكواد وحزم NPM ومحركات عالمية</span>
-            </div>
-            <p className="text-xs text-neutral-300 leading-relaxed">
-              توفير استوديو تشغيل حي متكامل يحاكي بيئة VS Code مع دعم استيراد وتثبيت حزم <strong className="text-neutral-100">NPM الحقيقية</strong>، تشغيل <strong className="text-neutral-100">React وNode.js</strong> داخل المتصفح، والربط مع أقوى محركات الذكاء الاصطناعي (Gemini, Claude, DeepSeek, OpenAI) دون الحاجة لخوادم وسيطة.
-            </p>
-          </div>
-          <div dir="ltr" className="text-[11px] text-emerald-400/90 font-mono pt-3 border-t border-neutral-800/80 text-left">
-            • Live Browser Sandbox • NPM Imports • Multi-Engine AI
-          </div>
+        <div className="p-3.5 rounded-2xl bg-[#111115] border border-neutral-800 space-y-1">
+          <div className="text-[11px] text-neutral-400">الهواية والشغف</div>
+          <div className="text-sm font-extrabold text-amber-300">هاوي الأمن السيبراني</div>
         </div>
-
       </div>
 
-      {/* Founder Signature & National Identity Footer */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-[#161618] border border-emerald-500/30 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-right shadow-inner">
-        <div className="flex flex-col sm:flex-row items-center gap-3.5">
-          <div>
-            <div className="font-extrabold text-xs text-neutral-100 flex items-center gap-2 justify-center sm:justify-start flex-wrap">
-              <span>المؤسس والمطور الرئيسي</span>
-              <span dir="ltr" className="text-[10px] sm:text-[11px] px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-[#00E676] font-bold border border-emerald-500/30">
-                FGOM21 Founder
-              </span>
+      {/* Detailed Personal Profile Cards (Zero Repetition of Site Privacy/Policies) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-5">
+        {/* Card 1: التخصص — البرمجة وتطوير الويب */}
+        <div className="p-5 rounded-2xl bg-[#121216] border border-neutral-800 hover:border-emerald-500/40 transition-colors space-y-3 flex flex-col justify-between">
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-emerald-400 font-extrabold text-sm">
+              <Code2 className="w-4 h-4 shrink-0" />
+              <span>التخصص: البرمجة وتطوير الويب</span>
             </div>
-            <p className="text-[11px] text-neutral-300 mt-1">
-              <strong className="text-neutral-100">محمد يوسف</strong> — مبرمج وهاوي أمن سيبراني 🇸🇦
+            <p className="text-xs sm:text-[13px] text-neutral-300 leading-relaxed">
+              أركز في تخصصي على هندسة وبناء تطبيقات الويب الكاملة من الواجهة الأمامية (Frontend) وحتى الخادم وواجهات البرمجة (Backend & APIs). أهتم بأدق تفاصيل تجربة المستخدم، سرعة الأداء، وتصميم واجهات عصرية نظيفة تعمل بسلاسة على الجوال والكمبيوتر.
             </p>
+          </div>
+          <div className="pt-3 border-t border-neutral-800/80 flex flex-wrap gap-1.5" dir="ltr">
+            {["React", "TypeScript", "Node.js", "HTML / CSS", "UI/UX"].map((skill) => (
+              <span
+                key={skill}
+                className="px-2.5 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-mono text-emerald-300"
+              >
+                {skill}
+              </span>
+            ))}
           </div>
         </div>
 
-        <div className="shrink-0 whitespace-nowrap text-[11px] sm:text-xs font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-500/30 px-4 py-2 rounded-xl font-sans flex items-center gap-2 justify-center">
-          <span>🇸🇦</span>
-          <span>فخر البرمجة السعودية — FGOM21 AI</span>
+        {/* Card 2: الهواية والشغف — الأمن السيبراني */}
+        <div className="p-5 rounded-2xl bg-[#121216] border border-neutral-800 hover:border-cyan-500/40 transition-colors space-y-3 flex flex-col justify-between">
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-cyan-400 font-extrabold text-sm">
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>الهواية: الأمن السيبراني وحماية الويب</span>
+            </div>
+            <p className="text-xs sm:text-[13px] text-neutral-300 leading-relaxed">
+              كهاوٍ للأمن السيبراني، أستمتع بدراسة كيفية حماية تطبيقات الويب، اكتشاف نقاط الضعف البرمجية قبل حدوثها، وفهم معايير الأمان الحديثة مثل OWASP وترويسات الحماية والتشفير. هذا الشغف يجعلني أكتب كل سطر كود بعقلية أمنية واعية.
+            </p>
+          </div>
+          <div className="pt-3 border-t border-neutral-800/80 flex flex-wrap gap-1.5" dir="ltr">
+            {["Web Security", "OWASP", "Secure Coding", "Encryption"].map((topic) => (
+              <span
+                key={topic}
+                className="px-2.5 py-0.5 rounded-lg bg-cyan-500/10 border border-cyan-500/25 text-[11px] font-mono text-cyan-300"
+              >
+                {topic}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Card 3: رحلتي كشاب مؤسس في عمر 20 */}
+        <div className="p-5 rounded-2xl bg-[#121216] border border-neutral-800 hover:border-violet-500/40 transition-colors space-y-3 flex flex-col justify-between">
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-violet-400 font-extrabold text-sm">
+              <Award className="w-4 h-4 shrink-0" />
+              <span>رحلتي كمؤسس شاب (20 سنة)</span>
+            </div>
+            <p className="text-xs sm:text-[13px] text-neutral-300 leading-relaxed">
+              أؤمن أن العمر ليس عائقاً أمام بناء مشاريع تقنية حقيقية ومؤثرة. أعتمد على التعلم الذاتي المستمر، التجربة اليومية، وحل المشكلات البرمجية الواقعية خطوة بخطوة، مع الحرص على تطوير مهاراتي باستمرار في هندسة البرمجيات وتطوير المنتجات الرقمية.
+            </p>
+          </div>
+          <div className="pt-3 border-t border-neutral-800/80 text-[11px] text-violet-300 font-semibold flex items-center gap-1.5">
+            <Terminal className="w-3.5 h-3.5" />
+            <span>تعلم ذاتي مستمر • شغف بالتنفيذ العملي</span>
+          </div>
+        </div>
+
+        {/* Card 4: الرؤية والطموح */}
+        <div className="p-5 rounded-2xl bg-[#121216] border border-neutral-800 hover:border-amber-500/40 transition-colors space-y-3 flex flex-col justify-between">
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-amber-400 font-extrabold text-sm">
+              <Compass className="w-4 h-4 shrink-0" />
+              <span>طموحنا ورؤيتنا</span>
+            </div>
+            <p className="text-xs sm:text-[13px] text-neutral-300 leading-relaxed">
+              هدفي هو تقديم أعمال تقنية عربية بمستوى عالمي في الجودة والاحترافية، وإلهام الشباب والمطورين العرب أن بإمكانهم ابتكار وبناء أدوات ومشاريع قوية بأيديهم، مع الاستمرار في التطور والابتكار في عالم البرمجة وتطوير الويب.
+            </p>
+          </div>
+          <div className="pt-3 border-t border-neutral-800/80 text-[11px] text-amber-300 font-semibold flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>صناعة تقنية عربية بطموح عالمي 🇸🇦</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Personal Signature Footer */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-[#141418] border border-emerald-500/25 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-right">
+        <div className="space-y-0.5">
+          <div className="font-extrabold text-sm text-white">
+            محمد يوسف — المؤسس والمطور
+          </div>
+          <div className="text-xs text-neutral-400">
+            20 سنة • البرمجة وتطوير الويب • هاوي الأمن السيبراني
+          </div>
+        </div>
+        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+          <Globe2 className="w-4 h-4" />
+          <span>المملكة العربية السعودية 🇸🇦</span>
         </div>
       </div>
     </div>

@@ -144,7 +144,7 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         {/* Clear current chat messages */}
-        {false && hasMessages && (
+        {hasMessages && (
           confirmClearChat ? (
             <div className="flex items-center gap-1 bg-red-950/60 border border-red-500/40 rounded-xl px-2 py-1 text-xs">
               <span className="text-[11px] text-red-200 hidden sm:inline">مسح المحادثة؟</span>

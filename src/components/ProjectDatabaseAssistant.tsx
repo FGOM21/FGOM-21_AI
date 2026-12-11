@@ -437,7 +437,7 @@ export const ProjectDatabaseAssistant: React.FC<ProjectDatabaseAssistantProps> =
           if (!targetDir) {
             throw new Error("أدخل مسار المجلد الكامل على جهازك في خانة (مسار المجلد للحفظ المباشر) ثم اضغط إدخال الملفات.");
           }
-          const changedByPath = new Map(changedFiles.map((f) => [f.path, f]));
+          const changedByPath = new Map<string, ProjectUploadFile>(changedFiles.map((f) => [f.path, f]));
           const payloadFiles = fileChanges
             .map((c) => {
               const obj = changedByPath.get(c.path);
@@ -468,7 +468,7 @@ export const ProjectDatabaseAssistant: React.FC<ProjectDatabaseAssistantProps> =
         }
       }
 
-      const changedByPath = new Map(changedFiles.map((f) => [f.path, f]));
+      const changedByPath = new Map<string, ProjectUploadFile>(changedFiles.map((f) => [f.path, f]));
       let writtenCount = 0;
 
       for (const change of fileChanges) {
@@ -859,7 +859,7 @@ ${source.trim() || "لا توجد ملفات نصية قابلة للتحليل.
     try {
       // Keep every original file, then replace only the files created/updated by
       // the AI.  Previously the archive incorrectly contained changed files only.
-      const completeProject = new Map(files.map((file) => [file.path, file]));
+      const completeProject = new Map<string, ProjectUploadFile>(files.map((file) => [file.path, file]));
       changedFiles.forEach((file) => completeProject.set(file.path, file));
       const blob = await createProjectZip([...completeProject.values()]);
       const url = URL.createObjectURL(blob);

@@ -35,10 +35,39 @@ import { PromptSuggestions } from "./components/PromptSuggestions";
 import { SplashScreen } from "./components/SplashScreen";
 import { AI_PROVIDERS } from "./data/providers";
 
+const CODE_SERVER_URL = import.meta.env.VITE_CODE_SERVER_URL?.trim();
+
+function openCodeServer(configuredUrl: string): void {
+  let url: URL;
+  try {
+    url = new URL(configuredUrl);
+  } catch {
+    window.alert(
+      "رابط code-server في VITE_CODE_SERVER_URL غير صالح. استخدم رابطاً كاملاً مثل https://ide.example.com أو http://localhost:8080."
+    );
+    return;
+  }
+
+  const isLocalHost = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (
+    (url.protocol !== "https:" && !(url.protocol === "http:" && isLocalHost)) ||
+    url.username ||
+    url.password
+  ) {
+    window.alert(
+      "استخدم HTTPS لخادم code-server البعيد، ولا تضع بيانات تسجيل الدخول داخل الرابط. يُسمح بـ HTTP على localhost فقط."
+    );
+    return;
+  }
+
+  window.open(url.href, "_blank", "noopener,noreferrer");
+}
+
 // Lazy-loaded heavy modals for fast initial load & better SEO / Core Web Vitals
 const FileViewerModal = lazy(() => import("./components/FileViewerModal").then((m) => ({ default: m.FileViewerModal })));
 const SettingsModal = lazy(() => import("./components/SettingsModal").then((m) => ({ default: m.SettingsModal })));
 const CodeSandboxModal = lazy(() => import("./components/CodeSandboxModal").then((m) => ({ default: m.CodeSandboxModal })));
+const VsCodeModal = lazy(() => import("./components/VsCodeModal").then((m) => ({ default: m.VsCodeModal })));
 const AutonomousAgentModal = lazy(() => import("./components/AutonomousAgentModal").then((m) => ({ default: m.AutonomousAgentModal })));
 const SecurityAuditModal = lazy(() => import("./components/SecurityAuditModal").then((m) => ({ default: m.SecurityAuditModal })));
 const GitHubInspectorModal = lazy(() => import("./components/GitHubInspectorModal").then((m) => ({ default: m.GitHubInspectorModal })));
@@ -120,6 +149,7 @@ export default function App() {
 
   // ⚡ 4 Core Feature Modals State:
   const [sandboxOpen, setSandboxOpen] = useState(false);
+  const [vscodeModalOpen, setVscodeModalOpen] = useState(false);
   const [sandboxInitialCode, setSandboxInitialCode] = useState<{ html?: string; css?: string; js?: string }>({});
   const [agentModalOpen, setAgentModalOpen] = useState(false);
   const [securityModalOpen, setSecurityModalOpen] = useState(false);
@@ -683,10 +713,32 @@ export default function App() {
     }
   };
 
-  // Instant analyze for uploaded files
+  // Instant comprehensive analysis for uploaded images and files
   const handleInstantAnalyze = () => {
-    if (uploadedFiles.length === 0) return;
-    const prompt = `قم بإجراء تدقيق وتحليل معماري فوري (Full Project Architecture & Security Audit) للملفات البرمجية المرفقة (${uploadedFiles.length} ملفات)، مع بيان نقاط القوة والضعف وأي ثغرات أمنية وحلول عملية.`;
+    if (uploadedFiles.length === 0 || isLoading) return;
+    const imageFiles = uploadedFiles.filter((f) => f.isImage);
+    const nonImageFiles = uploadedFiles.filter((f) => !f.isImage);
+    const fileNames = uploadedFiles.map((f) => f.name).join("، ");
+
+    let prompt = "";
+    if (imageFiles.length > 0 && nonImageFiles.length === 0) {
+      prompt = `قم بإجراء تحليل بصري وتقني شامل للصور المرفقة (${imageFiles.length} صورة: ${fileNames}):
+1. وصف دقيق ومفصل لمحتوى كل صورة وما يظهر فيها.
+2. استخراج أي نصوص أو أكواد أو رسائل خطأ ظاهرة بدقة.
+3. تشخيص أي مشاكل تقنية أو تصميمية أو أمنية واضحة.
+4. تقديم خطوات عملية وحلول مباشرة ومحسّنة بالعربية.`;
+    } else if (imageFiles.length > 0 && nonImageFiles.length > 0) {
+      prompt = `قم بإجراء تحليل شامل متكامل يجمع بين الصور المرفقة (${imageFiles.length}) والملفات المرفقة (${nonImageFiles.length}) [${fileNames}]:
+1. تحليل محتوى الصور واستخراج التفاصيل والأخطاء أو الواجهات الظاهرة.
+2. مراجعة الملفات المرفقة من حيث البنية، الجودة، المنطق، والأمان.
+3. ربط النتائج معاً وتقديم ملخص تنفيذي وحلول عملية واضحة بالعربية.`;
+    } else {
+      prompt = `قم بإجراء تحليل شامل واحترافي للملفات المرفقة (${nonImageFiles.length} ملفات: ${fileNames}):
+1. ملخص شامل لهدف كل ملف وبنيته.
+2. اكتشاف أي أخطاء برمجية أو منطقية أو مشاكل أداء أو ثغرات أمنية.
+3. نقاط القوة والتحسينات المقترحة مع أمثلة وحلول عملية واضحة بالعربية.`;
+    }
+
     handleSendMessage(prompt);
   };
 
@@ -729,7 +781,10 @@ export default function App() {
         onOpenSettings={() => setSettingsModalOpen(true)}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        onOpenSandbox={() => setSandboxOpen(true)}
+        onOpenSandbox={() => {
+          setVscodeModalOpen(true);
+        }}
+        studioOpensCodeServer={false}
         onOpenAgent={() => setAgentModalOpen(true)}
         onOpenSecurity={() => setSecurityModalOpen(true)}
         onOpenGitHub={() => setGithubModalOpen(true)}
@@ -1016,6 +1071,15 @@ export default function App() {
         )}
 
         {/* 1. ⚡ Live Code Sandbox & VS Code Runner Studio (Option 1) */}
+        {vscodeModalOpen && (
+          <VsCodeModal
+            isOpen={vscodeModalOpen}
+            onClose={() => setVscodeModalOpen(false)}
+            onSwitchToSandbox={() => setSandboxOpen(true)}
+            vscodePath="/vscode/?folder=/c:/Users/pc/Desktop/FGOM%2021%20AI/studio-workspace"
+          />
+        )}
+
         {sandboxOpen && (
           <CodeSandboxModal
             isOpen={sandboxOpen}

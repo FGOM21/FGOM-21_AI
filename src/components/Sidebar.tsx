@@ -35,6 +35,7 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenSandbox?: () => void;
+  studioOpensCodeServer?: boolean;
   onOpenAgent?: () => void;
   onOpenSecurity?: () => void;
   onOpenGitHub?: () => void;
@@ -54,6 +55,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpen,
   onClose,
   onOpenSandbox,
+  studioOpensCodeServer = false,
   onOpenAgent,
   onOpenSecurity,
   onOpenGitHub,
@@ -166,14 +168,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {onOpenSandbox && (
               <button
                 type="button"
+                aria-label="فتح استوديو الأكواد"
+                aria-haspopup={studioOpensCodeServer ? undefined : "dialog"}
                 onClick={() => {
                   onOpenSandbox();
                   if (window.innerWidth < 1024) onClose();
                 }}
-                className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-emerald-300 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0"
-                title="استوديو تشغيل ومعاينة الأكواد الحية: اختيار لغة البرمجة وتشغيل ومعاينة فورية لايف"
+                className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-gradient-to-br from-emerald-950/70 to-neutral-900 hover:from-emerald-900/70 hover:to-neutral-850 border border-emerald-500/25 hover:border-emerald-400/50 text-emerald-200 text-[11px] sm:text-xs font-semibold transition-all duration-200 shadow-sm shadow-emerald-950/30 hover:shadow-emerald-900/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 cursor-pointer min-w-0 active:scale-[0.98]"
+                title={
+                  studioOpensCodeServer
+                    ? "فتح code-server الكامل في تبويب جديد"
+                    : "فتح محرر Monaco بواجهة شبيهة بـ VS Code مع تشغيل ومعاينة مباشرة في المتصفح. اربط code-server عبر VITE_CODE_SERVER_URL لفتح المحرر الكامل."
+                }
               >
-                <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
+                <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300 shrink-0" />
                 <span className="whitespace-nowrap truncate">استوديو الأكواد</span>
               </button>
             )}
@@ -289,9 +297,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       : "text-neutral-400 hover:text-neutral-200 hover:bg-neutral-900/80"
                   }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <div className="flex items-start gap-2 min-w-0 flex-1">
                     <MessageSquare
-                      className={`w-3.5 h-3.5 shrink-0 ${
+                      className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
                         isActive ? "text-emerald-400" : "text-neutral-500"
                       }`}
                     />
@@ -310,9 +318,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         className="bg-neutral-900 border border-emerald-500 rounded px-2 py-1 text-xs text-neutral-100 focus:outline-none w-full"
                       />
                     ) : (
-                      <span className="truncate flex-1 min-w-0 text-right block text-[9px] sm:text-xs !font-normal leading-tight text-neutral-300" title={session.title}>
+                      <div
+                        className="flex-1 min-w-0 text-right text-[11px] sm:text-xs font-normal leading-relaxed text-neutral-200 whitespace-normal break-words"
+                        title={session.title}
+                      >
                         {session.title}
-                      </span>
+                      </div>
                     )}
                   </div>
 
