@@ -1,21 +1,72 @@
+# Three separate Render services: platform + VS Code + n8n.
+# The platform proxies /vscode and /n8n to the other two over Render's private network.
 services:
+  # ---------- 1) Platform ----------
   - type: web
     name: fgom21-ai
     runtime: docker
-    dockerfilePath: ./hosting/render/Dockerfile
+    plan: free
+    dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
-    plan: standard   # all-in-one needs about 2GB RAM; free (512MB) will crash
     envVars:
       - key: APP_URL
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: VSCODE_CONNECTION_TOKEN
-        generateValue: true
       - key: PLATFORM_CREDENTIALS_ENCRYPTION_KEY
         generateValue: true
-    disk:
-      name: fgom-data
-      mountPath: /app/.data
-      sizeGB: 5
+      - key: VSCODE_CONNECTION_TOKEN
+        sync: false            # paste the same value in fgom-vscode
+      - key: VSCODE_PROXY_HOST
+        fromService:
+          type: web
+          name: fgom-vscode
+          property: host
+      - key: VSCODE_PROXY_PORT
+        fromService:
+          type: web
+          name: fgom-vscode
+          property: port
+      - key: N8N_PROXY_HOST
+        fromService:
+          type: web
+          name: fgom-n8n
+          property: host
+      - key: N8N_PROXY_PORT
+        fromService:
+          type: web
+          name: fgom-n8n
+          property: port
+
+  # ---------- 2) VS Code ----------
+  - type: web
+    name: fgom-vscode
+    runtime: docker
+    plan: free
+    dockerfilePath: ./hosting/railway/vscode.Dockerfile
+    dockerContext: .
+    envVars:
+      - key: PORT
+        value: "8081"
+      - key: VSCODE_CONNECTION_TOKEN
+        sync: false
+
+  # ---------- 3) n8n ----------
+  - type: web
+    name: fgom-n8n
+    runtime: image
+    plan: free
+    image:
+      url: docker.io/n8nio/n8n:latest
+    envVars:
+      - key: PORT
+        value: "5678"
+      - key: N8N_PORT
+        value: "5678"
+      - key: N8N_HOST
+        value: 0.0.0.0
+      - key: N8N_PROTOCOL
+        value: http
+      - key: N8N_ENCRYPTION_KEY
+        generateValue: true

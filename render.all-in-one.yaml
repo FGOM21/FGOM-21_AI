@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: fgom21-ai
+    runtime: docker
+    dockerfilePath: ./hosting/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    plan: standard   # all-in-one needs about 2GB RAM; free (512MB) will crash
+    envVars:
+      - key: APP_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: VSCODE_CONNECTION_TOKEN
+        generateValue: true
+      - key: PLATFORM_CREDENTIALS_ENCRYPTION_KEY
+        generateValue: true
+    disk:
+      name: fgom-data
+      mountPath: /app/.data
+      sizeGB: 5
