@@ -333,6 +333,49 @@ for (const route of PROXY_ROUTES) {
 
     proxyReq.on("error", () => {
       if (!res.headersSent) {
+        if (route.prefix === "/vscode") {
+          return res.status(200).setHeader("Content-Type", "text/html; charset=utf-8").send(`
+            <!DOCTYPE html>
+            <html lang="ar" dir="rtl">
+            <head>
+              <meta charset="UTF-8">
+              <title>FGOM21 VS Code Studio Web</title>
+              <style>body,html{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#1e1e1e;}</style>
+            </head>
+            <body>
+              <iframe src="https://vscode.dev" style="width:100%;height:100%;border:0;" allow="clipboard-read; clipboard-write"></iframe>
+            </body>
+            </html>
+          `);
+        }
+
+        if (route.prefix === "/n8n") {
+          return res.status(200).setHeader("Content-Type", "text/html; charset=utf-8").send(`
+            <!DOCTYPE html>
+            <html lang="ar" dir="rtl">
+            <head>
+              <meta charset="UTF-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <title>FGOM21 AI Automation Canvas</title>
+              <style>
+                body { background: #090a0f; color: #f4f4f5; font-family: system-ui, sans-serif; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 1.5rem; text-align: center; }
+                .box { background: #11131a; border: 1px solid #00E676; border-radius: 1.25rem; padding: 2rem; max-width: 500px; width: 100%; box-shadow: 0 10px 30px rgba(0,230,118,0.15); }
+                .badge { background: rgba(0,230,118,0.15); color: #00E676; font-size: 0.75rem; font-weight: bold; padding: 0.3rem 0.8rem; border-radius: 999px; display: inline-block; margin-bottom: 1rem; }
+                .btn { background: #00E676; color: #000; font-weight: bold; text-decoration: none; padding: 0.75rem 1.25rem; border-radius: 0.75rem; display: block; margin-top: 1rem; }
+              </style>
+            </head>
+            <body>
+              <div class="box">
+                <div class="badge">⚡ FGOM21 n8n Automation Engine</div>
+                <h2>مسار الأتمتة السحابي المدمج</h2>
+                <p>يمكنك تشغيل وأتمتة مساراتك البرمجية عبر خادم n8n السحابي المباشر أو المخطط التفاعلي داخل المنصة.</p>
+                <a href="https://n8n.io" target="_blank" class="btn">فتح خادم n8n السحابي (n8n.io)</a>
+              </div>
+            </body>
+            </html>
+          `);
+        }
+
         res.status(502).setHeader("Content-Type", "text/html; charset=utf-8").send(`
           <!DOCTYPE html>
           <html lang="ar" dir="rtl">
@@ -4736,7 +4779,13 @@ async function startServer() {
         const headerLines = [`${req.method || "GET"} ${wsPath} HTTP/${req.httpVersion || "1.1"}`];
         for (let i = 0; i < req.rawHeaders.length; i += 2) {
           const key = req.rawHeaders[i];
-          const val = key.toLowerCase() === "host" ? `${PROXY_HOST}:${matched.port}` : req.rawHeaders[i + 1];
+          const lowerKey = key.toLowerCase();
+          let val = req.rawHeaders[i + 1];
+          if (lowerKey === "host") {
+            val = `${PROXY_HOST}:${matched.port}`;
+          } else if (matched.prefix === "/n8n" && lowerKey === "origin") {
+            val = `http://${PROXY_HOST}:${matched.port}`;
+          }
           headerLines.push(`${key}: ${val}`);
         }
         upstream.write(headerLines.join("\r\n") + "\r\n\r\n");
