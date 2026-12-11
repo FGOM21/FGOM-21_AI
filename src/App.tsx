@@ -1076,7 +1076,7 @@ export default function App() {
             isOpen={vscodeModalOpen}
             onClose={() => setVscodeModalOpen(false)}
             onSwitchToSandbox={() => setSandboxOpen(true)}
-            vscodePath="/vscode/?folder=/c:/Users/pc/Desktop/FGOM%2021%20AI/studio-workspace"
+            vscodePath="/FGOM21-AI/vscode?folder=/workspace"
           />
         )}
 

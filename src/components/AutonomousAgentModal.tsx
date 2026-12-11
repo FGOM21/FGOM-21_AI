@@ -48,7 +48,7 @@ export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
       </div>
 
       <iframe
-        src="/n8n/"
+        src="/FGOM21-AI/n8n/"
         title="n8n"
         className="w-full flex-1 border-0 bg-[#11131a]"
         allow="clipboard-read; clipboard-write"

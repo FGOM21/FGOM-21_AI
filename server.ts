@@ -275,22 +275,65 @@ async function arcjetSecurityMiddleware(
   }
 }
 
-// Mount reverse proxies for Microsoft VS Code Web (/vscode -> 8081) & n8n (/n8n -> 5678)
-// Mounted BEFORE express.json() so POST/PUT/PATCH request streams are never consumed before proxying.
-const PROXY_HOST = "127.0.0.1";
-const PROXY_ROUTES: Array<{ prefix: string; port: number; stripPrefix?: boolean; offlineTitle: string; offlineMsg: string }> = [
+// Mount these before express.json() so proxy request streams stay intact.
+const readProxyPort = (name: string, defaultPort: number) => {
+  const value = process.env[name]?.trim();
+  if (!value) return defaultPort;
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`${name} must be an integer between 1 and 65535.`);
+  }
+  return port;
+};
+const VSCODE_PROXY_HOST = process.env.VSCODE_PROXY_HOST?.trim() || "127.0.0.1";
+const VSCODE_PROXY_PORT = readProxyPort("VSCODE_PROXY_PORT", 8081);
+const N8N_PROXY_HOST = process.env.N8N_PROXY_HOST?.trim() || "127.0.0.1";
+const N8N_PROXY_PORT = readProxyPort("N8N_PROXY_PORT", 5678);
+const VSCODE_BASE_PATH = "/FGOM21-AI/vscode";
+const VSCODE_CONNECTION_TOKEN = process.env.VSCODE_CONNECTION_TOKEN?.trim();
+const PROXY_ROUTES: Array<{
+  prefix: string;
+  service: "vscode" | "n8n";
+  host: string;
+  port: number;
+  stripPrefix?: boolean;
+  upstreamPrefix?: string;
+  offlineTitle: string;
+  offlineMsg: string;
+}> = [
+  {
+    prefix: VSCODE_BASE_PATH,
+    service: "vscode",
+    host: VSCODE_PROXY_HOST,
+    port: VSCODE_PROXY_PORT,
+    offlineTitle: `خادم Microsoft VS Code غير متصل على البورت ${VSCODE_PROXY_PORT}`,
+    offlineMsg: `تأكد من تشغيل VS Code Web على البورت ${VSCODE_PROXY_PORT} ثم أعد تحميل الصفحة.`,
+  },
+  {
+    prefix: "/FGOM21-AI/n8n",
+    service: "n8n",
+    host: N8N_PROXY_HOST,
+    port: N8N_PROXY_PORT,
+    stripPrefix: true,
+    offlineTitle: `خادم n8n غير متصل على البورت ${N8N_PROXY_PORT}`,
+    offlineMsg: "جاري تشغيل n8n... انتظر لحظات ثم أعد تحميل الصفحة.",
+  },
   {
     prefix: "/vscode",
-    port: 8081,
-    stripPrefix: false,
-    offlineTitle: "خادم Microsoft VS Code غير متصل على البورت 8081",
-    offlineMsg: "تأكد من تشغيل VS Code Web على البورت 8081 ثم أعد تحميل الصفحة.",
+    service: "vscode",
+    host: VSCODE_PROXY_HOST,
+    port: VSCODE_PROXY_PORT,
+    upstreamPrefix: VSCODE_BASE_PATH,
+    offlineTitle: `خادم Microsoft VS Code غير متصل على البورت ${VSCODE_PROXY_PORT}`,
+    offlineMsg: `تأكد من تشغيل VS Code Web على البورت ${VSCODE_PROXY_PORT} ثم أعد تحميل الصفحة.`,
   },
   {
     prefix: "/n8n",
-    port: 5678,
+    service: "n8n",
+    host: N8N_PROXY_HOST,
+    port: N8N_PROXY_PORT,
     stripPrefix: true,
-    offlineTitle: "خادم n8n غير متصل على البورت 5678",
+    offlineTitle: `خادم n8n غير متصل على البورت ${N8N_PROXY_PORT}`,
     offlineMsg: "جاري تشغيل n8n... انتظر لحظات ثم أعد تحميل الصفحة.",
   },
 ];
@@ -300,23 +343,38 @@ for (const route of PROXY_ROUTES) {
     const fullPath = req.originalUrl.startsWith(route.prefix)
       ? req.originalUrl
       : `${route.prefix}${req.originalUrl}`;
-    const targetPath = route.stripPrefix
-      ? (fullPath.slice(route.prefix.length) || "/")
-      : fullPath;
+    const routeSuffix = fullPath.slice(route.prefix.length);
+    let targetPath = route.upstreamPrefix
+      ? `${route.upstreamPrefix}${routeSuffix}`
+      : route.stripPrefix
+        ? (routeSuffix || "/")
+        : fullPath;
+    if (route.service === "vscode" && VSCODE_CONNECTION_TOKEN) {
+      const targetUrl = new URL(targetPath, "http://localhost");
+      if (targetUrl.pathname === `${VSCODE_BASE_PATH}/`) targetUrl.pathname = VSCODE_BASE_PATH;
+      const hasVscodeTokenCookie = req
+        .get("cookie")
+        ?.split(";")
+        .some((cookie) => cookie.trim() === `vscode-tkn=${VSCODE_CONNECTION_TOKEN}`);
+      if (targetUrl.pathname === VSCODE_BASE_PATH && !hasVscodeTokenCookie) {
+        targetUrl.searchParams.set("tkn", VSCODE_CONNECTION_TOKEN);
+      }
+      targetPath = `${targetUrl.pathname}${targetUrl.search}`;
+    }
     const proxyHeaders: Record<string, string | string[] | undefined> = {
       ...req.headers,
-      host: `${PROXY_HOST}:${route.port}`,
+      host: `${route.host}:${route.port}`,
     };
-    if (route.prefix === "/n8n") {
-      proxyHeaders.origin = `http://${PROXY_HOST}:${route.port}`;
+    if (route.service === "n8n") {
+      proxyHeaders.origin = `http://${route.host}:${route.port}`;
       if (typeof proxyHeaders.referer === "string") {
-        proxyHeaders.referer = proxyHeaders.referer.replace(/^https?:\/\/[^/]+/, `http://${PROXY_HOST}:${route.port}`);
+        proxyHeaders.referer = proxyHeaders.referer.replace(/^https?:\/\/[^/]+/, `http://${route.host}:${route.port}`);
       }
     }
 
     const proxyReq = http.request(
       {
-        hostname: PROXY_HOST,
+        hostname: route.host,
         port: route.port,
         path: targetPath,
         method: req.method,
@@ -4729,14 +4787,17 @@ async function startServer() {
       if (!req.url) return;
       const matched = PROXY_ROUTES.find((r) => req.url!.startsWith(r.prefix));
       if (!matched) return;
-      const upstream = net.connect(matched.port, PROXY_HOST, () => {
-        const wsPath = matched.stripPrefix
-          ? (req.url!.slice(matched.prefix.length) || "/")
-          : req.url!;
+      const upstream = net.connect(matched.port, matched.host, () => {
+        const routeSuffix = req.url!.slice(matched.prefix.length);
+        const wsPath = matched.upstreamPrefix
+          ? `${matched.upstreamPrefix}${routeSuffix}`
+          : matched.stripPrefix
+            ? (routeSuffix || "/")
+            : req.url!;
         const headerLines = [`${req.method || "GET"} ${wsPath} HTTP/${req.httpVersion || "1.1"}`];
         for (let i = 0; i < req.rawHeaders.length; i += 2) {
           const key = req.rawHeaders[i];
-          const val = key.toLowerCase() === "host" ? `${PROXY_HOST}:${matched.port}` : req.rawHeaders[i + 1];
+          const val = key.toLowerCase() === "host" ? `${matched.host}:${matched.port}` : req.rawHeaders[i + 1];
           headerLines.push(`${key}: ${val}`);
         }
         upstream.write(headerLines.join("\r\n") + "\r\n\r\n");
