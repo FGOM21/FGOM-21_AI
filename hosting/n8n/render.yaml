@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: fgom21-n8n-engine
+    env: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: oregon
+    envVars:
+      - key: N8N_PORT
+        value: "5678"
+      - key: N8N_PROTOCOL
+        value: "https"
+      - key: NODE_ENV
+        value: "production"
+      - key: N8N_ENCRYPTION_KEY
+        generateValue: true
