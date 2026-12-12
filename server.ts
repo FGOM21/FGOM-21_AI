@@ -1176,7 +1176,7 @@ async function callUserGeminiStream(
 }
 
 // Health check
-app.get("/api/health", (req, res) => {
+app.get(["/api/health", "/healthz"], (req, res) => {
   res.json({
     status: "ok",
     app: "FGOM21 AI",
