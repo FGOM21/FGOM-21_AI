@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  vscode:
+    image: codercom/code-server:latest
+    container_name: fgom21-vscode-studio
+    restart: always
+    ports:
+      - "8081:8081"
+    environment:
+      - PASSWORD=fgom21studio
+      - DEFAULT_WORKSPACE=/home/coder/project
+    volumes:
+      - vscode_data:/home/coder/project
+
+volumes:
+  vscode_data:
