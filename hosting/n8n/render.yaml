@@ -6,10 +6,12 @@ services:
     plan: free
     region: oregon
     envVars:
+      - key: PORT
+        value: "5678"
       - key: N8N_PORT
         value: "5678"
       - key: N8N_PROTOCOL
-        value: "https"
+        value: "http"
       - key: NODE_ENV
         value: "production"
       - key: N8N_ENCRYPTION_KEY
