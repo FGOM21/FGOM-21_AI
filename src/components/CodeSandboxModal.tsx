@@ -2871,7 +2871,7 @@ for _d in ${dirsJson}:
                     ref={iframeRef}
                     title="FGOM21 Live Sandbox Preview"
                     srcDoc={generateSourceDoc()}
-                    sandbox="allow-scripts allow-modals allow-forms allow-same-origin"
+                    sandbox="allow-scripts allow-modals allow-forms"
                     className="w-full flex-1 border-none bg-white"
                   />
                 </div>

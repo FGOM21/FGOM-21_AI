@@ -24,6 +24,7 @@ interface ChatMessageProps {
   fontSize?: ChatFontSize;
   onRunInSandbox?: (code: string, language: string) => void;
   onAuditSecurity?: (code: string, language: string) => void;
+  language?: "ar" | "en";
 }
 
 export const ChatMessage: React.FC<ChatMessageProps> = ({
@@ -32,10 +33,18 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   fontSize = "large",
   onRunInSandbox,
   onAuditSecurity,
+  language = "ar",
 }) => {
   const [copied, setCopied] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<{ src: string; name: string } | null>(null);
   const isAssistant = message.role === "assistant";
+  const isEn = language === "en";
+  // Auto-detect text direction for prose so English replies align left cleanly even in Arabic UI
+  const arabicChars = (message.content.match(/[\u0600-\u06FF]/g) || []).length;
+  const latinChars = (message.content.match(/[A-Za-z]/g) || []).length;
+  const contentIsLtr = isEn ? arabicChars <= latinChars * 2 : latinChars > 30 && arabicChars < 10;
+  const contentDir = contentIsLtr ? "ltr" : "rtl";
+  const alignClass = contentIsLtr ? "text-left" : "text-right";
 
   const handleCopyAll = async () => {
     try {
@@ -64,24 +73,24 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 
   const h1Classes =
     fontSize === "xlarge"
-      ? "text-2xl sm:text-3xl font-bold text-white mt-5 mb-3 text-right"
+      ? `text-2xl sm:text-3xl font-bold text-white mt-5 mb-3 ${alignClass}`
       : fontSize === "large"
-      ? "text-xl sm:text-2xl font-bold text-white mt-4 mb-2.5 text-right"
-      : "text-lg sm:text-xl font-bold text-white mt-4 mb-2 text-right";
+      ? `text-xl sm:text-2xl font-bold text-white mt-4 mb-2.5 ${alignClass}`
+      : `text-lg sm:text-xl font-bold text-white mt-4 mb-2 ${alignClass}`;
 
   const h2Classes =
     fontSize === "xlarge"
-      ? "text-xl sm:text-2xl font-bold text-white mt-4 mb-2.5 border-b border-neutral-800 pb-1.5 text-right"
+      ? `text-xl sm:text-2xl font-bold text-white mt-4 mb-2.5 border-b border-neutral-800 pb-1.5 ${alignClass}`
       : fontSize === "large"
-      ? "text-lg sm:text-xl font-bold text-white mt-3.5 mb-2 border-b border-neutral-800 pb-1 text-right"
-      : "text-base sm:text-lg font-bold text-white mt-3.5 mb-2 border-b border-neutral-800 pb-1 text-right";
+      ? `text-lg sm:text-xl font-bold text-white mt-3.5 mb-2 border-b border-neutral-800 pb-1 ${alignClass}`
+      : `text-base sm:text-lg font-bold text-white mt-3.5 mb-2 border-b border-neutral-800 pb-1 ${alignClass}`;
 
   const h3Classes =
     fontSize === "xlarge"
-      ? "text-lg sm:text-xl font-semibold text-neutral-100 mt-3.5 mb-2 text-right"
+      ? `text-lg sm:text-xl font-semibold text-neutral-100 mt-3.5 mb-2 ${alignClass}`
       : fontSize === "large"
-      ? "text-base sm:text-lg font-semibold text-neutral-100 mt-3 mb-1.5 text-right"
-      : "text-sm sm:text-base font-semibold text-neutral-200 mt-3 mb-1.5 text-right";
+      ? `text-base sm:text-lg font-semibold text-neutral-100 mt-3 mb-1.5 ${alignClass}`
+      : `text-sm sm:text-base font-semibold text-neutral-200 mt-3 mb-1.5 ${alignClass}`;
 
   const tableClasses =
     fontSize === "xlarge"
@@ -115,7 +124,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           <div className="flex items-center justify-between text-xs sm:text-sm text-neutral-400">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-bold text-white text-sm sm:text-base">
-                {isAssistant ? "FGOM21 AI" : "أنت"}
+                {isAssistant ? "FGOM21 AI" : isEn ? "You" : "أنت"}
               </span>
 
               {false && isAssistant && message.modelUsed && (
@@ -128,13 +137,13 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
               {isAssistant && message.developerMode && (
                 <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-medium">
                   <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-                  وضع المطور
+                  {isEn ? "Developer Mode" : "وضع المطور"}
                 </span>
               )}
             </div>
 
             <span className="text-xs text-neutral-500 font-mono">
-              {new Date(message.timestamp).toLocaleTimeString("ar-SA", {
+              {new Date(message.timestamp).toLocaleTimeString(isEn ? "en-US" : "ar-SA", {
                 hour: "2-digit",
                 minute: "2-digit",
               })}
@@ -163,7 +172,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 border border-white/15 text-xs font-medium text-white backdrop-blur-sm">
                             <Maximize2 className="w-3.5 h-3.5 text-emerald-400" />
-                            تكبير الصورة
+                            {isEn ? "Zoom image" : "تكبير الصورة"}
                           </span>
                         </div>
                         <div className="px-3 py-2 bg-neutral-950/90 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
@@ -228,7 +237,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      تحميل
+                      {isEn ? "Download" : "تحميل"}
                     </a>
                     <button
                       type="button"
@@ -249,7 +258,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           )}
 
           {/* Markdown Content */}
-          <div className={`${proseSizeClasses} font-sans prose prose-invert max-w-none text-right`} dir="rtl">
+          <div className={`${proseSizeClasses} font-sans prose prose-invert max-w-none ${alignClass}`} dir={contentDir}>
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
@@ -265,6 +274,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                         fontSize={fontSize}
                         onRunInSandbox={onRunInSandbox}
                         onAuditSecurity={onAuditSecurity}
+                        uiLanguage={language}
                       />
                     );
                   }
@@ -280,30 +290,30 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                   );
                 },
                 p({ children }) {
-                  return <p className="mb-4 last:mb-0 leading-inherit font-normal text-right" dir="rtl">{children}</p>;
+                  return <p className={`mb-4 last:mb-0 leading-inherit font-normal ${alignClass}`} dir={contentDir}>{children}</p>;
                 },
                 ul({ children }) {
-                  return <ul className="list-disc list-inside space-y-1.5 my-3 mr-2 text-right" dir="rtl">{children}</ul>;
+                  return <ul className={`list-disc list-inside space-y-1.5 my-3 ${contentIsLtr ? "ml-2" : "mr-2"} ${alignClass}`} dir={contentDir}>{children}</ul>;
                 },
                 ol({ children }) {
-                  return <ol className="list-decimal list-inside space-y-1.5 my-3 mr-2 text-right" dir="rtl">{children}</ol>;
+                  return <ol className={`list-decimal list-inside space-y-1.5 my-3 ${contentIsLtr ? "ml-2" : "mr-2"} ${alignClass}`} dir={contentDir}>{children}</ol>;
                 },
                 li({ children }) {
-                  return <li className="leading-inherit text-neutral-100 text-right" dir="rtl">{children}</li>;
+                  return <li className={`leading-inherit text-neutral-100 ${alignClass}`} dir={contentDir}>{children}</li>;
                 },
                 h1({ children }) {
-                  return <h1 className={h1Classes} dir="rtl">{children}</h1>;
+                  return <h1 className={h1Classes} dir={contentDir}>{children}</h1>;
                 },
                 h2({ children }) {
-                  return <h2 className={h2Classes} dir="rtl">{children}</h2>;
+                  return <h2 className={h2Classes} dir={contentDir}>{children}</h2>;
                 },
                 h3({ children }) {
-                  return <h3 className={h3Classes} dir="rtl">{children}</h3>;
+                  return <h3 className={h3Classes} dir={contentDir}>{children}</h3>;
                 },
                 table({ children }) {
                   return (
-                    <div className="overflow-x-auto my-4 border border-neutral-800 rounded-xl" dir="rtl">
-                      <table className={`min-w-full divide-y divide-neutral-800 ${tableClasses} text-right`}>
+                    <div className="overflow-x-auto my-4 border border-neutral-800 rounded-xl" dir={contentDir}>
+                      <table className={`min-w-full divide-y divide-neutral-800 ${tableClasses} ${alignClass}`}>
                         {children}
                       </table>
                     </div>
@@ -311,17 +321,24 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                 },
                 th({ children }) {
                   return (
-                    <th className="px-4 py-2.5 bg-neutral-900 font-semibold text-neutral-100 text-right" dir="rtl">
+                    <th className={`px-4 py-2.5 bg-neutral-900 font-semibold text-neutral-100 ${alignClass}`} dir={contentDir}>
                       {children}
                     </th>
                   );
                 },
                 td({ children }) {
-                  return <td className="px-4 py-2.5 border-t border-neutral-800/80 text-neutral-200 text-right" dir="rtl">{children}</td>;
+                  return <td className={`px-4 py-2.5 border-t border-neutral-800/80 text-neutral-200 ${alignClass}`} dir={contentDir}>{children}</td>;
                 },
                 blockquote({ children }) {
                   return (
-                    <blockquote className={`border-r-4 border-emerald-500 bg-neutral-900/60 pr-4 py-2 my-3 text-neutral-200 italic rounded-l-lg ${tableClasses} text-right`} dir="rtl">
+                    <blockquote
+                      className={`${
+                        contentIsLtr
+                          ? "border-l-4 pl-4 rounded-r-lg"
+                          : "border-r-4 pr-4 rounded-l-lg"
+                      } border-emerald-500 bg-neutral-900/60 py-2 my-3 text-neutral-200 italic ${tableClasses} ${alignClass}`}
+                      dir={contentDir}
+                    >
                       {children}
                     </blockquote>
                   );
@@ -348,12 +365,12 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                 {copied ? (
                   <>
                     <Check className="w-4 h-4 text-emerald-400" />
-                    <span className="text-emerald-400 font-medium">تم نسخ الرد</span>
+                    <span className="text-emerald-400 font-medium">{isEn ? "Copied" : "تم نسخ الرد"}</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-4 h-4" />
-                    <span>نسخ الرد</span>
+                    <span>{isEn ? "Copy reply" : "نسخ الرد"}</span>
                   </>
                 )}
               </button>
@@ -365,7 +382,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-neutral-800/80 text-neutral-400 hover:text-neutral-200 transition-colors font-sans"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>إعادة التوليد</span>
+                  <span>{isEn ? "Regenerate" : "إعادة التوليد"}</span>
                 </button>
               )}
             </div>

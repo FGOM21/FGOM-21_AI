@@ -29,23 +29,25 @@ export const VsCodeModal: React.FC<VsCodeModalProps> = ({
           </div>
           <div className="flex items-center gap-2 min-w-0" dir="ltr">
             <span className="text-xs sm:text-sm font-extrabold tracking-wide bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent truncate">
-              FGOM21 AI
+              مساحة VS Code الاحترافية
             </span>
-            <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 border border-neutral-700/80">
-              Studio
+            <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 border border-neutral-700/80" dir="ltr">
+              VS Code Web
             </span>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800/80 hover:bg-red-500/15 border border-neutral-700/70 hover:border-red-500/40 text-neutral-300 hover:text-red-400 transition-all duration-150 cursor-pointer shrink-0"
-          aria-label="إغلاق VS Code"
-          title="إغلاق"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-lg bg-neutral-800/80 hover:bg-red-500/15 border border-neutral-700/70 hover:border-red-500/40 text-neutral-300 hover:text-red-400 transition-all duration-150 cursor-pointer shrink-0"
+            aria-label="إغلاق VS Code"
+            title="إغلاق"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       <iframe

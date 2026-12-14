@@ -21,6 +21,7 @@ interface FileUploadAreaProps {
   onPreviewFile: (file: CodeFile) => void;
   onInstantAnalyze: () => void;
   disabled?: boolean;
+  language?: "ar" | "en";
 }
 
 export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
@@ -29,7 +30,9 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
   onPreviewFile,
   onInstantAnalyze,
   disabled = false,
+  language = "ar",
 }) => {
+  const isEn = language === "en";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const filesListRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = React.useState(false);
@@ -177,7 +180,7 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
   };
 
   return (
-    <div className="w-full space-y-2" dir="rtl">
+    <div className="w-full space-y-2" dir={isEn ? "ltr" : "rtl"}>
       {/* Hidden file input */}
       <input
         ref={fileInputRef}
@@ -199,13 +202,13 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onClick={() => !disabled && !isProcessing && fileInputRef.current?.click()}
-          className={`flex w-full items-center justify-between gap-3 rounded-xl border border-dashed px-3 py-2 sm:px-3.5 sm:py-2.5 text-right text-xs transition-all ${
+          className={`flex w-full items-center justify-between gap-3 rounded-xl border border-dashed px-3 py-2 sm:px-3.5 sm:py-2.5 ${isEn ? "text-left" : "text-right"} text-xs transition-all ${
             isDragging
               ? "border-emerald-500 bg-emerald-500/10 text-emerald-300"
               : "border-neutral-800 bg-neutral-900/60 text-neutral-400 hover:border-emerald-500/50 hover:bg-neutral-900"
           }`}
           disabled={disabled || isProcessing}
-          aria-label="تحميل ملفات المشروع أو ZIP لمساعدة الذكاء الاصطناعي"
+          aria-label={isEn ? "Upload project files or ZIP for AI analysis" : "تحميل ملفات المشروع أو ZIP لمساعدة الذكاء الاصطناعي"}
         >
           <div className="flex min-w-0 items-center gap-3">
             {isProcessing ? (
@@ -215,10 +218,14 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
             )}
             <span className="min-w-0">
               <span className="block font-extrabold text-[11px] text-neutral-200 sm:text-xs">
-                {isProcessing ? "جارٍ تحميل ملفات المشروع..." : "تحميل ملفات المشروع أو ZIP"}
+                {isProcessing
+                  ? isEn ? "Loading project files..." : "جارٍ تحميل ملفات المشروع..."
+                  : isEn ? "Upload project files or ZIP" : "تحميل ملفات المشروع أو ZIP"}
               </span>
               <span className="mt-0.5 hidden sm:block text-[10px] text-neutral-500">
-                ارفع ملفاتك عشان الذكاء الاصطناعي يحللها ويساعدك
+                {isEn
+                  ? "Attach code files, images, or a ZIP archive for instant AI analysis"
+                  : "ارفع ملفاتك عشان الذكاء الاصطناعي يحللها ويساعدك"}
               </span>
             </span>
           </div>
@@ -234,9 +241,11 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
             <div className="flex items-center gap-1.5 whitespace-nowrap">
               <span className="text-[#00E676] font-bold text-xs">📁</span>
               <span className="font-extrabold text-neutral-200 text-[11px]">
-                الملفات المرفقة ({files.length}/{MAX_FILES})
+                {isEn ? `Attached Files (${files.length}/${MAX_FILES})` : `الملفات المرفقة (${files.length}/${MAX_FILES})`}
               </span>
-              <span className="text-[10px] text-neutral-500 hidden sm:inline">حرّك لاستعراض الملفات</span>
+              <span className="text-[10px] text-neutral-500 hidden sm:inline">
+                {isEn ? "Scroll to browse files" : "حرّك لاستعراض الملفات"}
+              </span>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
@@ -270,7 +279,7 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
                 className="text-[#00E676] bg-emerald-500/10 border border-emerald-500/25 hover:bg-emerald-500/20 px-2 py-1 rounded-lg font-bold text-[11px] flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
               >
                 <Sparkles className="w-3 h-3 text-[#00E676] shrink-0" />
-                <span>تحليل شامل</span>
+                <span>{isEn ? "Full Analysis" : "تحليل شامل"}</span>
               </button>
 
               {files.length < MAX_FILES && (
@@ -279,7 +288,7 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
                   onClick={() => fileInputRef.current?.click()}
                   className="text-emerald-400 bg-neutral-900 border border-neutral-800 hover:border-emerald-500/40 px-2 py-1 rounded-lg font-bold text-[11px] cursor-pointer whitespace-nowrap transition-colors"
                 >
-                  + إضافة
+                  {isEn ? "+ Add" : "+ إضافة"}
                 </button>
               )}
 
@@ -288,7 +297,7 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
                 onClick={() => onFilesChange([])}
                 className="text-neutral-400 hover:text-red-400 bg-neutral-900 border border-neutral-800 hover:border-red-500/30 px-2 py-1 rounded-lg font-bold text-[11px] cursor-pointer whitespace-nowrap transition-colors"
               >
-                مسح
+                {isEn ? "Clear" : "مسح"}
               </button>
             </div>
           </div>
@@ -319,12 +328,12 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
                 </div>
 
                 {/* File details */}
-                <div className="min-w-0 flex-1 text-right">
-                  <p dir="ltr" className="font-mono text-neutral-100 truncate text-[11px] font-bold text-right" title={file.name}>
+                <div className={`min-w-0 flex-1 ${isEn ? "text-left" : "text-right"}`}>
+                  <p dir="ltr" className={`font-mono text-neutral-100 truncate text-[11px] font-bold ${isEn ? "text-left" : "text-right"}`} title={file.name}>
                     {file.name}
                   </p>
                   <p className="text-[10px] text-neutral-400 font-sans truncate">
-                    {file.isImage ? "صورة تصميم" : file.language.toUpperCase()} • {formatFileSize(file.size)}
+                    {file.isImage ? (isEn ? "Design Image" : "صورة تصميم") : file.language.toUpperCase()} • {formatFileSize(file.size)}
                   </p>
                 </div>
 
@@ -333,7 +342,7 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
                   <button
                     type="button"
                     onClick={() => onPreviewFile(file)}
-                    title="معاينة الملف"
+                    title={isEn ? "Preview file" : "معاينة الملف"}
                     className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-white transition-colors cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -341,7 +350,7 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
                   <button
                     type="button"
                     onClick={() => handleRemove(file.id)}
-                    title="إزالة"
+                    title={isEn ? "Remove" : "إزالة"}
                     className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-red-400 transition-colors cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />

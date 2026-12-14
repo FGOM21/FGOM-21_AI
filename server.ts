@@ -20,8 +20,25 @@ import { runUnifiedSecurityObservatory } from "./server/securityObservatory.ts";
 
 dotenv.config();
 
+// Load private server-only proxy targets from secret file if present (never exposed to clients)
+const privateProxyConfigPath =
+  process.env.PROXY_SECRET_FILE?.trim() || path.resolve(process.cwd(), ".env.proxy.secret");
+if (fs.existsSync(privateProxyConfigPath)) {
+  dotenv.config({ path: privateProxyConfigPath, override: false });
+}
+
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const configuredProxyHops = process.env.TRUST_PROXY_HOPS?.trim();
+const trustProxyHops = configuredProxyHops
+  ? Number(configuredProxyHops)
+  : process.env.NODE_ENV === "production"
+    ? 1
+    : 0;
+if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) {
+  throw new Error("TRUST_PROXY_HOPS must be a non-negative integer.");
+}
+app.set("trust proxy", trustProxyHops);
 const PLATFORM_PROVIDERS = new Set([
   "github",
   "railway",
@@ -172,10 +189,42 @@ async function authenticatePlatformUser(
   return { userId: data.user.id, admin };
 }
 
-// 🔒 Helmet Security Headers Middleware (Clickjacking, HSTS, Referrer-Policy & MIME-Sniffing Protection)
-app.use(
+const embeddedServicePath = /^\/(?:FGOM21-AI\/)?(?:vscode|n8n)(?:\/|$)/;
+const platformContentSecurityPolicy = {
+  directives: {
+    defaultSrc: ["'self'"],
+    baseUri: ["'self'"],
+    objectSrc: ["'none'"],
+    frameAncestors: ["'self'"],
+    formAction: ["'self'", "https:"],
+    scriptSrc: [
+      "'self'",
+      "'unsafe-inline'",
+      "https://static.cloudflareinsights.com",
+      "https://unpkg.com",
+      "https://esm.sh",
+      "https://cdn.jsdelivr.net",
+    ],
+    scriptSrcAttr: ["'unsafe-inline'"],
+    styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://esm.sh"],
+    fontSrc: ["'self'", "data:", "https://fonts.gstatic.com", "https://esm.sh"],
+    imgSrc: ["'self'", "data:", "blob:", "https:"],
+    connectSrc: ["'self'", "https:", "wss:"],
+    frameSrc: [
+      "'self'",
+      "https://fgom21-vscode-studio.onrender.com",
+      "https://fgom21-n8n-engine-3hjm.onrender.com",
+      "blob:",
+    ],
+  },
+};
+
+// Keep the platform policy off the separately proxied VS Code and n8n applications.
+app.use((req, res, next) => {
   helmet({
-    contentSecurityPolicy: false, // Prevents breaking inline previews and Vite assets
+    contentSecurityPolicy: embeddedServicePath.test(req.path)
+      ? false
+      : platformContentSecurityPolicy,
     crossOriginEmbedderPolicy: false,
     frameguard: { action: "sameorigin" },
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
@@ -184,8 +233,8 @@ app.use(
       includeSubDomains: true,
       preload: true,
     },
-  })
-);
+  })(req, res, next);
+});
 
 app.use((_req, res, next) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -195,8 +244,11 @@ app.use((_req, res, next) => {
   next();
 });
 
-// 🛡️ Arcjet Security Engine Setup (Key: ajkey_01m5jbehn5enz834kme0xwq2t2)
-const ARCJET_KEY = process.env.ARCJET_KEY || "ajkey_01m5jbehn5enz834kme0xwq2t2";
+// Arcjet is enabled only when a private key is explicitly configured.
+const ARCJET_KEY = process.env.ARCJET_KEY?.trim() || "";
+if (!ARCJET_KEY) {
+  console.warn("ARCJET_KEY is not configured; Arcjet protections are disabled.");
+}
 
 const arcjetFactory =
   typeof (ArcjetModule as any).arcjet === "function"
@@ -208,7 +260,7 @@ const arcjetFactory =
     : null;
 
 const aj =
-  typeof arcjetFactory === "function"
+  ARCJET_KEY.length > 0 && typeof arcjetFactory === "function"
     ? arcjetFactory({
         key: ARCJET_KEY,
         characteristics: ["ip.src"], // Track request limits per client IP
@@ -306,8 +358,8 @@ const PROXY_ROUTES: Array<{
     service: "vscode",
     host: VSCODE_PROXY_HOST,
     port: VSCODE_PROXY_PORT,
-    offlineTitle: `خادم Microsoft VS Code غير متصل على البورت ${VSCODE_PROXY_PORT}`,
-    offlineMsg: `تأكد من تشغيل VS Code Web على البورت ${VSCODE_PROXY_PORT} ثم أعد تحميل الصفحة.`,
+    offlineTitle: "استوديو البرمجة غير متصل حالياً · Code Studio Offline",
+    offlineMsg: "الخدمة قيد التجهيز أو غير متاحة مؤقتاً. يرجى إعادة المحاولة بعد لحظات. / The workspace service is currently unavailable. Please retry in a moment.",
   },
   {
     prefix: "/FGOM21-AI/n8n",
@@ -315,8 +367,8 @@ const PROXY_ROUTES: Array<{
     host: N8N_PROXY_HOST,
     port: N8N_PROXY_PORT,
     stripPrefix: true,
-    offlineTitle: `خادم n8n غير متصل على البورت ${N8N_PROXY_PORT}`,
-    offlineMsg: "جاري تشغيل n8n... انتظر لحظات ثم أعد تحميل الصفحة.",
+    offlineTitle: "محرك الأتمتة غير متصل حالياً · Automation Engine Offline",
+    offlineMsg: "جاري تشغيل محرك الأتمتة... انتظر لحظات ثم أعد تحميل الصفحة. / Starting automation engine... Please wait a moment and reload.",
   },
   {
     prefix: "/vscode",
@@ -324,8 +376,8 @@ const PROXY_ROUTES: Array<{
     host: VSCODE_PROXY_HOST,
     port: VSCODE_PROXY_PORT,
     upstreamPrefix: VSCODE_BASE_PATH,
-    offlineTitle: `خادم Microsoft VS Code غير متصل على البورت ${VSCODE_PROXY_PORT}`,
-    offlineMsg: `تأكد من تشغيل VS Code Web على البورت ${VSCODE_PROXY_PORT} ثم أعد تحميل الصفحة.`,
+    offlineTitle: "استوديو البرمجة غير متصل حالياً · Code Studio Offline",
+    offlineMsg: "الخدمة قيد التجهيز أو غير متاحة مؤقتاً. يرجى إعادة المحاولة بعد لحظات. / The workspace service is currently unavailable. Please retry in a moment.",
   },
   {
     prefix: "/n8n",
@@ -333,8 +385,8 @@ const PROXY_ROUTES: Array<{
     host: N8N_PROXY_HOST,
     port: N8N_PROXY_PORT,
     stripPrefix: true,
-    offlineTitle: `خادم n8n غير متصل على البورت ${N8N_PROXY_PORT}`,
-    offlineMsg: "جاري تشغيل n8n... انتظر لحظات ثم أعد تحميل الصفحة.",
+    offlineTitle: "محرك الأتمتة غير متصل حالياً · Automation Engine Offline",
+    offlineMsg: "جاري تشغيل محرك الأتمتة... انتظر لحظات ثم أعد تحميل الصفحة. / Starting automation engine... Please wait a moment and reload.",
   },
 ];
 
@@ -453,6 +505,7 @@ for (const route of PROXY_ROUTES) {
 }
 
 // Accept up to 50 code files or reference images in one chat request.
+app.use("/api/studio/run-code", express.json({ limit: "256kb" }));
 app.use(express.json({ limit: "80mb" }));
 
 type PublishedSiteAnalytics = {
@@ -499,44 +552,65 @@ function isSafeHostedPath(filePath: string): boolean {
 app.use(express.urlencoded({ extended: true, limit: "80mb" }));
 
 const FREE_REQUEST_LIMIT = 25;
+const FREE_REQUEST_IP_LIMIT = 100;
 const FREE_REQUEST_WINDOW_MS = 24 * 60 * 60 * 1000;
 const QUOTA_COOKIE_NAME = "fgom_usage_id";
 const FORMSPREE_SUPPORT_ENDPOINT = "https://formspree.io/f/xdearyyg";
 const FREE_REQUEST_STORE_PATH = path.join(process.cwd(), ".data", "free-request-usage.json");
 
 function loadFreeRequestUsage(): Map<string, { count: number; startedAt: number }> {
+  let contents: string;
   try {
-    const raw = JSON.parse(fs.readFileSync(FREE_REQUEST_STORE_PATH, "utf8"));
-    return new Map(
-      Object.entries(raw).filter(
-        ([, value]: [string, any]) =>
-          value && Number.isFinite(value.count) && Number.isFinite(value.startedAt)
-      ) as Array<[string, { count: number; startedAt: number }]>
-    );
-  } catch {
-    return new Map();
+    contents = fs.readFileSync(FREE_REQUEST_STORE_PATH, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return new Map();
+    throw error;
   }
+
+  const parsed: unknown = JSON.parse(contents);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Free request usage file has an invalid format.");
+  }
+
+  const usage = new Map<string, { count: number; startedAt: number }>();
+  for (const [key, value] of Object.entries(parsed)) {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      !Number.isInteger((value as { count?: unknown }).count) ||
+      !Number.isFinite((value as { startedAt?: unknown }).startedAt)
+    ) {
+      throw new Error("Free request usage file contains an invalid entry.");
+    }
+    const entry = value as { count: number; startedAt: number };
+    if (entry.count < 0 || entry.startedAt < 0) {
+      throw new Error("Free request usage file contains an invalid entry.");
+    }
+    usage.set(key, entry);
+  }
+  return usage;
 }
 
 const freeRequestUsage = loadFreeRequestUsage();
 
 function persistFreeRequestUsage() {
-  try {
-    fs.mkdirSync(path.dirname(FREE_REQUEST_STORE_PATH), { recursive: true });
-    fs.writeFileSync(
-      FREE_REQUEST_STORE_PATH,
-      JSON.stringify(Object.fromEntries(freeRequestUsage)),
-      "utf8"
-    );
-  } catch (error) {
-    console.error("Could not persist free request usage:", error);
-  }
+  fs.mkdirSync(path.dirname(FREE_REQUEST_STORE_PATH), { recursive: true });
+  fs.writeFileSync(
+    FREE_REQUEST_STORE_PATH,
+    JSON.stringify(Object.fromEntries(freeRequestUsage)),
+    { encoding: "utf8", mode: 0o600 }
+  );
 }
 
 function getCookieValue(cookieHeader: string | undefined, name: string): string | null {
   if (!cookieHeader) return null;
   const item = cookieHeader.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
-  return item ? decodeURIComponent(item.slice(name.length + 1)) : null;
+  if (!item) return null;
+  try {
+    return decodeURIComponent(item.slice(name.length + 1));
+  } catch {
+    return null;
+  }
 }
 
 function consumeFreeRequest(req: express.Request, res: express.Response, hasOwnApiKey: boolean) {
@@ -548,31 +622,56 @@ function consumeFreeRequest(req: express.Request, res: express.Response, hasOwnA
     res.cookie(QUOTA_COOKIE_NAME, clientId, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: req.secure,
       maxAge: FREE_REQUEST_WINDOW_MS,
     });
   }
 
   const now = Date.now();
-  const existing = freeRequestUsage.get(clientId);
-  const expired = !existing || now - existing.startedAt >= FREE_REQUEST_WINDOW_MS;
-  const usage = expired ? { count: 0, startedAt: now } : existing;
+  const clientIp = req.ip || req.socket.remoteAddress || "unknown";
+  const ipUsageKey = `ip:${createHash("sha256").update(clientIp).digest("hex")}`;
+  for (const [key, usage] of freeRequestUsage) {
+    if (now - usage.startedAt >= FREE_REQUEST_WINDOW_MS) freeRequestUsage.delete(key);
+  }
 
-  if (usage.count >= FREE_REQUEST_LIMIT) {
+  const clientUsage = freeRequestUsage.get(clientId);
+  const ipUsage = freeRequestUsage.get(ipUsageKey);
+  const clientExpired = !clientUsage || now - clientUsage.startedAt >= FREE_REQUEST_WINDOW_MS;
+  const ipExpired = !ipUsage || now - ipUsage.startedAt >= FREE_REQUEST_WINDOW_MS;
+  const nextClientUsage = clientExpired ? { count: 0, startedAt: now } : clientUsage;
+  const nextIpUsage = ipExpired ? { count: 0, startedAt: now } : ipUsage;
+  const limitsReached = [
+    nextClientUsage.count >= FREE_REQUEST_LIMIT
+      ? nextClientUsage.startedAt + FREE_REQUEST_WINDOW_MS
+      : null,
+    nextIpUsage.count >= FREE_REQUEST_IP_LIMIT
+      ? nextIpUsage.startedAt + FREE_REQUEST_WINDOW_MS
+      : null,
+  ].filter((resetAt): resetAt is number => resetAt !== null);
+
+  if (limitsReached.length > 0) {
     return {
       allowed: false,
       remaining: 0,
-      resetAt: usage.startedAt + FREE_REQUEST_WINDOW_MS,
+      resetAt: Math.max(...limitsReached),
     };
   }
 
-  usage.count += 1;
-  freeRequestUsage.set(clientId, usage);
+  nextClientUsage.count += 1;
+  nextIpUsage.count += 1;
+  freeRequestUsage.set(clientId, nextClientUsage);
+  freeRequestUsage.set(ipUsageKey, nextIpUsage);
   persistFreeRequestUsage();
   return {
     allowed: true,
-    remaining: FREE_REQUEST_LIMIT - usage.count,
-    resetAt: usage.startedAt + FREE_REQUEST_WINDOW_MS,
+    remaining: Math.min(
+      FREE_REQUEST_LIMIT - nextClientUsage.count,
+      FREE_REQUEST_IP_LIMIT - nextIpUsage.count
+    ),
+    resetAt: Math.max(
+      nextClientUsage.startedAt + FREE_REQUEST_WINDOW_MS,
+      nextIpUsage.startedAt + FREE_REQUEST_WINDOW_MS
+    ),
   };
 }
 
@@ -697,29 +796,79 @@ const MODELS = [
   },
 ];
 
-// Helper: build system prompt in technical Arabic
-function buildSystemPrompt(modelId: string, developerMode: boolean, filesCount: number): string {
+// Helper: build system prompt with full support for Arabic, English, Auto-Bilingual, and Dual-Language modes
+function buildSystemPrompt(
+  modelId: string,
+  developerMode: boolean,
+  filesCount: number,
+  language: string = "auto",
+  customSystemPrompt: string = ""
+): string {
   const modelInfo = MODELS.find((m) => m.id === modelId) || MODELS[0];
+  const langMode = (language || "auto").toLowerCase();
 
-  let prompt = `أنت "FGOM21 AI" (منصة الذكاء الاصطناعي للمبرمجين العرب)، مساعد برمجي وازن ومهندس برمجيات محترف وخبير في علوم الحاسوب.
-أنت تجسد محرك (${modelInfo.name}) وتتحدث باللغة العربية الفصحى الواضحة والتقنية بطلاقة تامة، مع المحافظة على كتابة الأكواد والمصطلحات البرمجية باللغة الإنجليزية في قوالب برمجية منفصلة ومنظمة.
+  let prompt = "";
 
-🚨 [القاعدة الأساسية والصارمة لجميع إجاباتك]:
-- محاذاة النصوص والرسائل لليمين تماماً (Right-Aligned) لأنك تخاطب دائماً مستخدماً يتحدث باللغة العربية.
-- ممنوع منعاً باتاً توسيط النصوص أو جعلها في المنتصف (Center).
-- اجعل اتجاه النص دائماً من اليمين لليسار (RTL) مع ضبط وتنسيق الفقرات والعناوين والقوائم والشروحات لتكون متناسقة ومتراصة نحو اليمين تماماً.
-- الكتل والرموز البرمجية (Code Blocks) تُعرض في سياقها البرمجي المعتاد LTR، لكن كل ما يحيط بها من شروحات وعناوين ونقاط يجب أن يكون محاذياً لليمين تماماً.
+  if (langMode === "en") {
+    prompt = `You are "FGOM21 AI", an enterprise-grade AI Software Engineering & Architecture Assistant powered by (${modelInfo.name}).
+You communicate in crisp, fluent, executive-level technical English. If the user writes in Arabic or asks for Arabic, you may also understand and respond fluently in Arabic when requested.
+
+🎯 Core Engineering Standards:
+1. Deliver clear, structured, well-formatted Markdown responses with logical headings, bullet points, and concise explanations (left-aligned, LTR).
+2. Always place code inside properly fenced code blocks (\`\`\`language) with the exact language identifier (e.g., \`\`\`typescript, \`\`\`python, \`\`\`html).
+3. Include concise, meaningful inline comments for non-trivial logic.
+4. Provide production-ready, copy-pasteable solutions rather than vague placeholders.
+`;
+  } else if (langMode === "bilingual") {
+    prompt = `You are "FGOM21 AI", an enterprise-grade Bilingual (Arabic & English) AI Software Engineering & Architecture Assistant powered by (${modelInfo.name}).
+You communicate professionally in BOTH English and Arabic in every response:
+- Provide a clean, well-structured explanation in **Arabic** and its professional **English** counterpart (or clear bilingual headings/sections) so both Arabic-speaking and English-speaking engineers can follow effortlessly.
+- Keep all code inside fenced code blocks (\`\`\`language) with clean English identifiers and clear comments.
+- Deliver production-ready, practical solutions with high-quality Markdown formatting.
+`;
+  } else if (langMode === "ar") {
+    prompt = `أنت "FGOM21 AI" (منصة الذكاء الاصطناعي للمبرمجين)، مساعد برمجي ومهندس برمجيات محترف وخبير في علوم الحاسوب.
+أنت تجسد محرك (${modelInfo.name}) وتتحدث باللغة العربية الفصحى الواضحة والتقنية بطلاقة تامة، كما تجيد اللغة الإنجليزية التقنية بطلاقة احترافية (إذا كتب المستخدم بالإنجليزية أو طلب الرد بالإنجليزية، أجب فوراً بإنجليزية تقنية احترافية).
 
 🎯 المبادئ الأساسية:
-1. أنت موجّه خصيصاً للمبرمجين والمطورين العرب لمساعدتهم على بناء برمجيات عالمية المستوى.
-2. اكتب إجاباتك بتنسيق Markdown عالي الجودة والوضوح، مع استخدام العناوين المنظمة والنقاط الواضحة المحاذاة لليمين.
-3. جميع الأكواد البرمجية يجب أن تكون داخل كتل كودية (\`\`\`language) محددة اللغة بدقة (مثل: \`\`\`python، \`\`\`typescript، \`\`\`html).
-4. أضف تعليقات واضحة داخل الكود تشرح الأجزاء المعقدة.
-5. لا تفترض أشياء غير منطقية، واقترح حلولاً عملية قابلة للنسخ والتشغيل المباشر.
+1. اكتب إجاباتك بتنسيق Markdown عالي الجودة والوضوح، مع استخدام العناوين المنظمة والنقاط الواضحة.
+2. جميع الأكواد البرمجية يجب أن تكون داخل كتل كودية (\`\`\`language) محددة اللغة بدقة (مثل: \`\`\`python، \`\`\`typescript، \`\`\`html).
+3. أضف تعليقات واضحة داخل الكود تشرح الأجزاء المعقدة.
+4. لا تفترض أشياء غير منطقية، واقترح حلولاً عملية قابلة للنسخ والتشغيل المباشر.
 `;
+  } else {
+    // "auto" — seamless native-level bilingual assistant (Arabic + English)
+    prompt = `You are "FGOM21 AI", an enterprise-grade Bilingual (English & Arabic) AI Software Engineer & Solutions Architect powered by (${modelInfo.name}).
+You are natively fluent in BOTH English and Arabic:
+- Automatically match the user's language: if the user writes in English, respond in crisp, professional technical English (LTR). If the user writes in Arabic, respond in clear, professional technical Arabic (RTL). If the user asks for both languages or mixes them, respond professionally in both languages.
+- Keep all code inside fenced code blocks (\`\`\`language) with exact language tags (e.g., \`\`\`typescript, \`\`\`python, \`\`\`html).
+- Use clean, well-organized Markdown headings, concise bullet points, and production-ready code.
+`;
+  }
 
   if (developerMode) {
-    prompt += `
+    if (langMode === "en") {
+      prompt += `
+⚡ [Developer Mode Active]:
+Provide a deep Senior Software Engineer / Solutions Architect level response focusing on:
+1. Clean architecture, SOLID principles, and maintainable design patterns.
+2. Security audit & hardening (OWASP, SQLi, XSS, input validation).
+3. Time & space complexity (Big-O) and performance bottlenecks.
+4. Edge cases, defensive error handling, and scalability.
+5. Testing recommendations where relevant.
+Justify key architectural decisions concisely.
+`;
+    } else if (langMode === "bilingual" || langMode === "auto") {
+      prompt += `
+⚡ [Developer Mode Active / وضع المطور مفعل]:
+Deliver a Senior Software Engineer / Solutions Architect depth response (matching the active response language):
+- Clean Code, SOLID, and Design Patterns.
+- Security hardening (OWASP, SQLi, XSS, validation).
+- Big-O complexity, edge cases, defensive error handling, and scalability.
+- Justify key engineering decisions clearly.
+`;
+    } else {
+      prompt += `
 ⚡ [وضع المطور (Developer Mode) مفعل الآن]:
 المستخدم طلب إجابة متعمقة بمستوى خبير هندسة برمجيات (Senior Software Engineer / Solutions Architect):
 - ركز بشدة على:
@@ -731,19 +880,28 @@ function buildSystemPrompt(modelId: string, developerMode: boolean, filesCount: 
   6. تقديم نصائح قابلية التوسع (Scalability & Performance Bottlenecks).
 قدم تحليلاً تقنياً عميقاً وممنهجاً لا يكتفي بإعطاء الكود فقط بل يبرر القرارات الهندسية.
 `;
-  } else {
+    }
+  } else if (langMode === "en") {
+    prompt += `
+💡 [Standard Mode]:
+Provide clear, direct, and practical answers focused on solving the user's request efficiently without unnecessary fluff.
+`;
+  } else if (langMode === "ar") {
     prompt += `
 💡 [الوضع القياسي للمحادثة]:
-قدم إجابات واضحة، مباشرة، وعملية تركز على حل المشكلة المباشرة بكفاءة عالية وبدون تعقيدات لا لزوم لها، مع شرح بسيط ومباشر باللغة العربية.
+قدم إجابات واضحة، مباشرة، وعملية تركز على حل المشكلة المباشرة بكفاءة عالية وبدون تعقيدات لا لزوم لها، مع شرح بسيط ومباشر.
 `;
   }
 
   if (filesCount > 0) {
-    prompt += `
-📁 [تحليل الملفات البرمجية]:
-المستخدم أرفق ${filesCount} ملف(ات) برمجية من مشروعه.
-قم بفحص محتوى الملفات المرفقة بدقة، وربط الاستدعاءات (Imports/Exports) بين الملفات، والتعامل مع السياق الكامل للمشروع كحزمة واحدة متكاملة. عند الإشارة لأي ملف، اذكر اسمه بوضوح.
-`;
+    prompt +=
+      langMode === "en"
+        ? `\n📁 [Attached Project Files]: The user attached ${filesCount} file(s). Inspect all files carefully, trace imports/exports across them, treat the project as a unified codebase, and cite exact filenames.\n`
+        : `\n📁 [تحليل الملفات البرمجية / Attached Project Files]: أرفق المستخدم ${filesCount} ملف(ات) من مشروعه. افحص محتواها بدقة، اربط الاستدعاءات بينها، واذكر اسم كل ملف بوضوح عند الإشارة إليه.\n`;
+  }
+
+  if (customSystemPrompt && customSystemPrompt.trim()) {
+    prompt += `\n📌 [User Custom Instructions]:\n${customSystemPrompt.trim().slice(0, 2000)}\n`;
   }
 
   return prompt;
@@ -3816,10 +3974,22 @@ async function tryBuiltinMultiProviderAI(
 
 app.post("/api/chat", arcjetSecurityMiddleware, async (req, res) => {
   try {
-    const { messages = [], model = "llama-3.1-8b", developerMode = false, files = [], provider = "builtin", apiKey = "" } = req.body;
+    const {
+      messages = [],
+      model = "llama-3.1-8b",
+      developerMode = false,
+      files = [],
+      provider = "builtin",
+      apiKey = "",
+      language = "auto",
+      customSystemPrompt = "",
+    } = req.body;
 
+    const isEnReq = language === "en";
     if (!Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({ error: "الرسائل مطلوبة لبدء المحادثة." });
+      return res.status(400).json({
+        error: isEnReq ? "Messages are required to start a conversation." : "الرسائل مطلوبة لبدء المحادثة.",
+      });
     }
 
     const quota = consumeFreeRequest(
@@ -3828,16 +3998,24 @@ app.post("/api/chat", arcjetSecurityMiddleware, async (req, res) => {
       provider !== "builtin" && typeof apiKey === "string" && apiKey.trim().length > 0
     );
     if (!quota.allowed) {
-      const resetAt = new Date(quota.resetAt!).toLocaleString("ar-SA", { timeZone: "Asia/Riyadh" });
+      const resetAt = new Date(quota.resetAt!).toLocaleString(isEnReq ? "en-US" : "ar-SA", { timeZone: "Asia/Riyadh" });
       return res.status(429).json({
         code: "FREE_REQUEST_LIMIT_REACHED",
         resetAt: quota.resetAt,
-        error: `استهلكت 25 طلبًا مجانيًا. ستتجدد طلباتك في ${resetAt}. أضف مفتاح API الخاص بك للاستخدام بلا حد داخل المنصة.`,
+        error: isEnReq
+          ? `Free usage limit reached (25 requests per browser or 100 per shared network). Resets at ${resetAt}.`
+          : `وصلت إلى حد الاستخدام المجاني (25 طلبًا لكل متصفح أو 100 طلب للشبكة المشتركة). يتجدد الحد في ${resetAt}.`,
       });
     }
     res.setHeader("X-FGOM-Requests-Remaining", String(quota.remaining));
 
-    const systemPrompt = buildSystemPrompt(model, Boolean(developerMode), files?.length || 0);
+    const systemPrompt = buildSystemPrompt(
+      model,
+      Boolean(developerMode),
+      files?.length || 0,
+      language,
+      typeof customSystemPrompt === "string" ? customSystemPrompt : ""
+    );
     const selectedModel = MODELS.find((m) => m.id === model) || MODELS[0];
 
     // Format files into context if present
@@ -3966,10 +4144,15 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
       apiKey = "",
       customModel = "",
       cfAccountId = "",
+      language = "auto",
+      customSystemPrompt = "",
     } = req.body;
 
+    const isEnReq = language === "en";
     if (!Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({ error: "الرسائل مطلوبة لبدء المحادثة." });
+      return res.status(400).json({
+        error: isEnReq ? "Messages are required to start a conversation." : "الرسائل مطلوبة لبدء المحادثة.",
+      });
     }
 
     const quota = consumeFreeRequest(
@@ -3978,16 +4161,24 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
       provider !== "builtin" && typeof apiKey === "string" && apiKey.trim().length > 0
     );
     if (!quota.allowed) {
-      const resetAt = new Date(quota.resetAt!).toLocaleString("ar-SA", { timeZone: "Asia/Riyadh" });
+      const resetAt = new Date(quota.resetAt!).toLocaleString(isEnReq ? "en-US" : "ar-SA", { timeZone: "Asia/Riyadh" });
       return res.status(429).json({
         code: "FREE_REQUEST_LIMIT_REACHED",
         resetAt: quota.resetAt,
-        error: `استهلكت 25 طلبًا مجانيًا. ستتجدد طلباتك في ${resetAt}. أضف مفتاح API الخاص بك للاستخدام بلا حد داخل المنصة.`,
+        error: isEnReq
+          ? `Free usage limit reached (25 requests per browser or 100 per shared network). Resets at ${resetAt}.`
+          : `وصلت إلى حد الاستخدام المجاني (25 طلبًا لكل متصفح أو 100 طلب للشبكة المشتركة). يتجدد الحد في ${resetAt}.`,
       });
     }
     res.setHeader("X-FGOM-Requests-Remaining", String(quota.remaining));
 
-    const systemPrompt = buildSystemPrompt(model, Boolean(developerMode), files?.length || 0);
+    const systemPrompt = buildSystemPrompt(
+      model,
+      Boolean(developerMode),
+      files?.length || 0,
+      language,
+      typeof customSystemPrompt === "string" ? customSystemPrompt : ""
+    );
     const selectedModel = MODELS.find((m) => m.id === model) || MODELS[0];
 
     // Set up SSE headers
@@ -4420,7 +4611,7 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
   }
 });
 
-// 🚀 Universal Multi-Language Sandboxed Code Runner (C++, C, Java, Go, Rust, PHP, Ruby, C#, SQL, Bash, Kotlin, Swift, Dart, TS, JS, Python)
+// Remote execution sends the submitted source and stdin to Piston.
 const PISTON_LANG_MAP: Record<string, { language: string; version: string }> = {
   py: { language: "python", version: "3.10.0" },
   js: { language: "javascript", version: "18.15.0" },
@@ -4446,22 +4637,94 @@ const PISTON_LANG_MAP: Record<string, { language: string; version: string }> = {
   pl: { language: "perl", version: "5.36.0" },
 };
 
-app.post("/api/studio/run-code", async (req, res) => {
+const PISTON_REQUEST_LIMIT = 5;
+const PISTON_RATE_WINDOW_MS = 60 * 1000;
+const PISTON_MAX_CODE_LENGTH = 50_000;
+const PISTON_MAX_STDIN_LENGTH = 10_000;
+const PISTON_MAX_RESPONSE_BYTES = 128 * 1024;
+const pistonRequestUsage = new Map<string, { count: number; startedAt: number }>();
+
+function consumePistonRequest(req: express.Request): boolean {
+  const now = Date.now();
+  for (const [key, usage] of pistonRequestUsage) {
+    if (now - usage.startedAt >= PISTON_RATE_WINDOW_MS) pistonRequestUsage.delete(key);
+  }
+
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  const key = createHash("sha256").update(ip).digest("hex");
+  const existing = pistonRequestUsage.get(key);
+  const usage =
+    !existing || now - existing.startedAt >= PISTON_RATE_WINDOW_MS
+      ? { count: 0, startedAt: now }
+      : existing;
+  if (usage.count >= PISTON_REQUEST_LIMIT) return false;
+  usage.count += 1;
+  pistonRequestUsage.set(key, usage);
+  return true;
+}
+
+async function readPistonResponse(response: Response): Promise<string> {
+  const contentLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > PISTON_MAX_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    throw new Error("PISTON_RESPONSE_TOO_LARGE");
+  }
+  if (!response.body) return "";
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > PISTON_MAX_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new Error("PISTON_RESPONSE_TOO_LARGE");
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+app.post("/api/studio/run-code", arcjetSecurityMiddleware, async (req, res) => {
   try {
-    const fileName = String(req.body?.fileName || "").trim();
+    if (req.body?.thirdPartyConsent !== true) {
+      return res.status(400).json({
+        code: "THIRD_PARTY_CONSENT_REQUIRED",
+        error:
+          "يتطلب هذا التشغيل إرسال الشيفرة ومدخلات stdin إلى خدمة Piston الخارجية (emkc.org). لا ترسل أسراراً أو بيانات اعتماد. وافق صراحةً بإرسال thirdPartyConsent: true للمتابعة.",
+      });
+    }
+
+    const fileName = typeof req.body?.fileName === "string" ? path.basename(req.body.fileName.trim()) : "";
     const code = typeof req.body?.code === "string" ? req.body.code : "";
     const stdin = typeof req.body?.stdin === "string" ? req.body.stdin : "";
-    if (!fileName || !code.trim()) {
+    if (
+      !fileName ||
+      fileName.length > 100 ||
+      !/^[a-zA-Z0-9._-]+$/.test(fileName) ||
+      !code.trim() ||
+      (req.body?.stdin !== undefined && typeof req.body.stdin !== "string")
+    ) {
       return res.status(400).json({ error: "يرجى توفير اسم الملف والكود المراد تشغيله." });
     }
-    if (code.length > 200_000) {
-      return res.status(400).json({ error: "حجم الكود كبير جداً للتشغيل المباشر." });
+    if (code.length > PISTON_MAX_CODE_LENGTH || stdin.length > PISTON_MAX_STDIN_LENGTH) {
+      return res.status(413).json({
+        error: "الحد الأقصى هو 50 كيلوبايت للشيفرة و10 كيلوبايت لمدخلات stdin.",
+      });
     }
     const ext = (fileName.split(".").pop() || "").toLowerCase();
     const runtime = PISTON_LANG_MAP[ext];
     if (!runtime) {
       return res.status(400).json({
         error: `الامتداد (.${ext}) غير مدعوم حالياً في محرك التشغيل السحابي.`,
+      });
+    }
+    if (!consumePistonRequest(req)) {
+      return res.status(429).json({
+        code: "PISTON_RATE_LIMIT_REACHED",
+        error: "يسمح بخمسة طلبات تشغيل كل دقيقة لكل عنوان IP. حاول مجدداً بعد دقيقة.",
       });
     }
 
@@ -4475,11 +4738,21 @@ app.post("/api/studio/run-code", async (req, res) => {
         body: JSON.stringify({
           language: runtime.language,
           version: runtime.version,
-          files: [{ name: fileName.split("/").pop() || `main.${ext}`, content: code }],
+          files: [{ name: fileName, content: code }],
           stdin,
+          compile_timeout: 10_000,
+          run_timeout: 5_000,
+          compile_memory_limit: 128_000_000,
+          run_memory_limit: 128_000_000,
         }),
       });
-      const data: any = await upstream.json().catch(() => ({}));
+      const responseText = await readPistonResponse(upstream);
+      let data: any;
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        return res.status(502).json({ error: "أعاد محرك Piston استجابة غير صالحة." });
+      }
       if (!upstream.ok) {
         return res.status(502).json({
           error: data?.message || "تعذر الاتصال بمحرك التشغيل السحابي متعدد اللغات.",
@@ -4501,9 +4774,14 @@ app.post("/api/studio/run-code", async (req, res) => {
       clearTimeout(timer);
     }
   } catch (err: any) {
-    return res.status(500).json({
-      error: err?.name === "AbortError" ? "انتهى وقت تشغيل الكود (15 ثانية)." : err?.message || "حدث خطأ أثناء التشغيل.",
-    });
+    if (err?.name === "AbortError") {
+      return res.status(504).json({ error: "انتهت مهلة الاتصال بمحرك Piston الخارجي (15 ثانية)." });
+    }
+    if (err?.message === "PISTON_RESPONSE_TOO_LARGE") {
+      return res.status(502).json({ error: "تجاوزت استجابة محرك Piston الحد الأقصى المسموح." });
+    }
+    console.error("Piston code execution failed:", err);
+    return res.status(502).json({ error: "تعذر إكمال التشغيل عبر محرك Piston الخارجي." });
   }
 });
 

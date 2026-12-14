@@ -195,8 +195,29 @@ export const QuickCodeRunnerModal: React.FC<QuickCodeRunnerModalProps> = ({
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [runKey, setRunKey] = useState(0);
+  const [executedCode, setExecutedCode] = useState<string | null>(null);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    const handlePreviewMessage = (event: MessageEvent) => {
+      if (
+        event.source !== iframeRef.current?.contentWindow ||
+        event.data?.source !== "fgom21-quick-runner"
+      ) {
+        return;
+      }
+      const type = typeof event.data.type === "string" ? event.data.type : "log";
+      const message = typeof event.data.message === "string" ? event.data.message : "";
+      setConsoleOutput((previous) => [
+        ...previous.slice(-49),
+        `${type.toUpperCase()}: ${message}`,
+      ]);
+    };
+
+    window.addEventListener("message", handlePreviewMessage);
+    return () => window.removeEventListener("message", handlePreviewMessage);
+  }, []);
 
   // Sync when language or initialCode changes
   useEffect(() => {
@@ -215,6 +236,7 @@ export const QuickCodeRunnerModal: React.FC<QuickCodeRunnerModalProps> = ({
     setLanguage(newLang);
     setCode(LANGUAGE_CONFIG[newLang].defaultCode);
     setConsoleOutput([]);
+    setExecutedCode(null);
     setRunKey((k) => k + 1);
   };
 
@@ -224,21 +246,7 @@ export const QuickCodeRunnerModal: React.FC<QuickCodeRunnerModalProps> = ({
     setRunKey((k) => k + 1);
 
     if (language === "javascript") {
-      const logs: string[] = [];
-      try {
-        const originalLog = console.log;
-        console.log = (...args: any[]) => {
-          logs.push(args.map((a) => (typeof a === "object" ? JSON.stringify(a, null, 2) : String(a))).join(" "));
-          originalLog.apply(console, args);
-        };
-        // Evaluate JavaScript safely
-        const runFn = new Function(code);
-        runFn();
-        console.log = originalLog;
-        setConsoleOutput(logs.length > 0 ? logs : ["تم تنفيذ الكود بنجاح دون أخطاء (لا توجد مخرجات console.log)."]);
-      } catch (err: any) {
-        setConsoleOutput([`❌ خطأ أثناء التشغيل: ${err.message || String(err)}`]);
-      }
+      setExecutedCode(code);
     } else if (language === "python") {
       // Fast client-side Python output simulation
       const lines = code.split("\n");
@@ -282,12 +290,32 @@ export const QuickCodeRunnerModal: React.FC<QuickCodeRunnerModalProps> = ({
 
   const currentLangConfig = LANGUAGE_CONFIG[language];
   const isWebPreview = language === "html" || language === "css";
+  const isIframeOutput = isWebPreview || language === "javascript";
 
-  // Build live preview for HTML / CSS
+  // Keep user JavaScript inside the opaque-origin preview iframe, not the platform window.
   const previewHtml =
     language === "html"
       ? code
-      : `<!DOCTYPE html><html><head><style>${code}</style></head><body><div class="neon-box"><h2>معاينة تنسيق CSS المباشر</h2><p>هذا النص يتأثر بالتنسيق المكتوب فوراً!</p></div></body></html>`;
+      : language === "css"
+        ? `<!DOCTYPE html><html><head><style>${code}</style></head><body><div class="neon-box"><h2>معاينة تنسيق CSS المباشر</h2><p>هذا النص يتأثر بالتنسيق المكتوب فوراً!</p></div></body></html>`
+        : `<!DOCTYPE html><html><body><script>
+            const report = (type, args) => {
+              const message = Array.from(args).map((value) => {
+                if (typeof value === "string") return value;
+                try { return JSON.stringify(value); } catch { return String(value); }
+              }).join(" ");
+              parent.postMessage({ source: "fgom21-quick-runner", type, message }, "*");
+            };
+            ["log", "warn", "error"].forEach((type) => {
+              console[type] = (...args) => report(type, args);
+            });
+            addEventListener("error", (event) => report("error", [event.message]));
+            try {
+              ${executedCode?.replace(/<\/script/gi, "<\\/script") || ""}
+            } catch (error) {
+              console.error(error && (error.stack || error.message) || String(error));
+            }
+          </script></body></html>`;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
@@ -416,15 +444,21 @@ export const QuickCodeRunnerModal: React.FC<QuickCodeRunnerModalProps> = ({
               </button>
             </div>
 
-            {isWebPreview ? (
-              <iframe
-                key={runKey}
-                ref={iframeRef}
-                title="Live Output"
-                srcDoc={previewHtml}
-                sandbox="allow-scripts allow-modals allow-forms allow-same-origin"
-                className="w-full flex-1 border-none bg-white"
-              />
+            {isIframeOutput ? (
+              language === "javascript" && executedCode === null ? (
+                <div className="flex-1 p-4 bg-black/95 font-mono text-xs text-neutral-500 flex items-center justify-center">
+                  اضغط زر التشغيل لتنفيذ JavaScript داخل معاينة معزولة.
+                </div>
+              ) : (
+                <iframe
+                  key={runKey}
+                  ref={iframeRef}
+                  title={language === "javascript" ? "Isolated JavaScript Output" : "Live Output"}
+                  srcDoc={previewHtml}
+                  sandbox="allow-scripts allow-modals allow-forms"
+                  className="w-full flex-1 border-none bg-white"
+                />
+              )
             ) : (
               <div className="flex-1 p-4 bg-black/95 font-mono text-xs overflow-y-auto space-y-2" dir="ltr">
                 <div className="text-[11px] text-neutral-500 border-b border-neutral-850 pb-1">

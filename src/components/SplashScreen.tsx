@@ -4,9 +4,11 @@ import { BrandLogo } from "./BrandLogo";
 
 interface SplashScreenProps {
   onFinish: () => void;
+  language?: "ar" | "en";
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
+export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, language = "ar" }) => {
+  const isEn = language === "en";
   const [progress, setProgress] = useState(15);
   const [currentStep, setCurrentStep] = useState(0);
   const [isFadingOut, setIsFadingOut] = useState(false);
@@ -16,12 +18,19 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
     onFinishRef.current = onFinish;
   }, [onFinish]);
 
-  const steps = [
-    "تهيئة بيئة البرمجة الذكية وتطوير الواجهات...",
-    "فحص محركات الذكاء الاصطناعي وربط الموديلات البرمجية...",
-    "تحميل استوديو VS Code والمحرر الذكي والأدوات المتقدمة...",
-    "اكتمل تجهيز المنصة بنجاح! مرحباً بك في FGOM21 AI",
-  ];
+  const steps = isEn
+    ? [
+        "Initializing intelligent coding & architecture workspace...",
+        "Connecting AI engines and engineering models...",
+        "Loading Code Studio, live preview, and developer tools...",
+        "Workspace ready! Welcome to FGOM21 AI",
+      ]
+    : [
+        "تهيئة بيئة البرمجة الذكية وتطوير الواجهات...",
+        "فحص محركات الذكاء الاصطناعي وربط الموديلات البرمجية...",
+        "تحميل استوديو VS Code والمحرر الذكي والأدوات المتقدمة...",
+        "اكتمل تجهيز المنصة بنجاح! مرحباً بك في FGOM21 AI",
+      ];
 
   useEffect(() => {
     const timer1 = setTimeout(() => {
@@ -54,7 +63,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       clearTimeout(timer4);
       clearTimeout(timer5);
     };
-  }, []); // Run once on mount!
+  }, []);
 
   const handleSkip = () => {
     setIsFadingOut(true);
@@ -65,7 +74,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
 
   return (
     <div
-      dir="rtl"
+      dir={isEn ? "ltr" : "rtl"}
       className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-neutral-950 text-neutral-100 transition-opacity duration-200 ${
         isFadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
@@ -73,7 +82,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
       {/* Background Glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="relative z-10 flex flex-col items-center max-w-md w-full px-6 text-right">
+      <div className={`relative z-10 flex flex-col items-center max-w-md w-full px-6 ${isEn ? "text-left" : "text-right"}`}>
         {/* Brand Icon */}
         <div className="relative mb-6">
           <BrandLogo size="xl" />
@@ -91,8 +100,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
         <h1 className="text-2xl font-bold font-mono tracking-wider text-neutral-100 mb-1">
           FGOM21 AI
         </h1>
-        <p className="text-xs text-neutral-400 mb-8 font-sans">
-          المنصة الذكية المتكاملة لهندسة البرمجيات وتطوير الأكواد
+        <p className="text-xs text-neutral-400 mb-8 font-sans text-center">
+          {isEn
+            ? "Enterprise AI Platform for Software Engineering & Code Architecture"
+            : "المنصة الذكية المتكاملة لهندسة البرمجيات وتطوير الأكواد"}
         </p>
 
         {/* Loading Progress Bar */}
@@ -115,15 +126,15 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
         <div className="flex items-center gap-2 text-[10px] text-neutral-500">
           <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800">
             <Code2 className="w-3 h-3 text-emerald-400" />
-            <span>استوديو أكواد حية</span>
+            <span>{isEn ? "Live Code Studio" : "استوديو أكواد حية"}</span>
           </span>
           <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800">
             <Cpu className="w-3 h-3 text-teal-400" />
-            <span>وكيل ذاتي</span>
+            <span>{isEn ? "AI Agent" : "وكيل ذاتي"}</span>
           </span>
           <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800">
             <ShieldCheck className="w-3 h-3 text-blue-400" />
-            <span>فحص أمني</span>
+            <span>{isEn ? "Security Audit" : "فحص أمني"}</span>
           </span>
         </div>
 
@@ -133,7 +144,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
           onClick={handleSkip}
           className="mt-8 text-xs text-neutral-500 hover:text-neutral-300 underline cursor-pointer"
         >
-          تخطي شاشة التحميل والدخول المباشر
+          {isEn ? "Skip loading screen and enter directly" : "تخطي شاشة التحميل والدخول المباشر"}
         </button>
       </div>
     </div>

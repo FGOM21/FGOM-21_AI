@@ -66,9 +66,12 @@ export interface CustomApiKeys {
   cloudflareAccountId?: string;
 }
 
+export type AILanguageMode = "auto" | "ar" | "en" | "bilingual";
+
 export interface AppSettings {
   theme: "dark" | "light";
   language?: "ar" | "en";
+  aiLanguage?: AILanguageMode;
   developerModeDefault: boolean;
   preferredModel: string;
   selectedProvider?: AIProviderId | string;
@@ -82,11 +85,15 @@ export interface AppSettings {
 export interface ProviderDefinition {
   id: AIProviderId;
   name: string;
+  nameEn?: string;
   badge: string;
+  badgeEn?: string;
   icon: string;
   description: string;
+  descriptionEn?: string;
   keyPlaceholder: string;
+  keyPlaceholderEn?: string;
   keyHelpUrl: string;
   defaultModel: string;
-  availableModels: Array<{ id: string; name: string; tag?: string }>;
+  availableModels: Array<{ id: string; name: string; nameEn?: string; tag?: string; tagEn?: string }>;
 }

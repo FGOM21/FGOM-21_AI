@@ -8,6 +8,7 @@ interface CodeBlockProps {
   fontSize?: ChatFontSize;
   onRunInSandbox?: (code: string, language: string) => void;
   onAuditSecurity?: (code: string, language: string) => void;
+  uiLanguage?: "ar" | "en";
 }
 
 export const CodeBlock: React.FC<CodeBlockProps> = ({
@@ -16,8 +17,10 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   fontSize = "large",
   onRunInSandbox,
   onAuditSecurity,
+  uiLanguage = "ar",
 }) => {
   const [copied, setCopied] = useState(false);
+  const isEn = uiLanguage === "en";
 
   const cleanLang = language.replace(/^language-/, "").toLowerCase() || "code";
   const isRunnable = ["html", "css", "javascript", "js", "typescript", "ts", "jsx", "tsx"].includes(cleanLang);
@@ -73,7 +76,9 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
             {cleanLang}
           </span>
           <span className="hidden sm:inline text-neutral-600">•</span>
-          <span className="hidden sm:inline text-neutral-500 font-sans">{lines.length} سطر</span>
+          <span className="hidden sm:inline text-neutral-500 font-sans">
+            {isEn ? `${lines.length} lines` : `${lines.length} سطر`}
+          </span>
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap" dir="ltr">
@@ -82,11 +87,11 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
             <button
               type="button"
               onClick={() => onRunInSandbox(value, cleanLang)}
-              title="تشغيل وتجربة الكود في استوديو الأكواد الحي"
+              title={isEn ? "Run and test code in Live Code Studio" : "تشغيل وتجربة الكود في استوديو الأكواد الحي"}
               className="flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/40 text-emerald-300 rounded-md transition-colors font-sans text-[11px] sm:text-xs cursor-pointer whitespace-nowrap"
             >
               <Play className="w-3 h-3 fill-current" />
-              <span>تشغيل</span>
+              <span>{isEn ? "Run" : "تشغيل"}</span>
             </button>
           )}
 
@@ -95,18 +100,18 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
             <button
               type="button"
               onClick={() => onAuditSecurity(value, cleanLang)}
-              title="فحص أمان وثغرات هذا الكود (OWASP Scanner)"
+              title={isEn ? "Scan this code for OWASP security vulnerabilities" : "فحص أمان وثغرات هذا الكود (OWASP Scanner)"}
               className="flex items-center gap-1 px-2 sm:px-2.5 py-1 bg-red-950/40 hover:bg-red-900/40 border border-red-500/30 text-red-300 rounded-md transition-colors font-sans text-[11px] sm:text-xs cursor-pointer whitespace-nowrap"
             >
               <ShieldAlert className="w-3 h-3" />
-              <span>فحص الأمان</span>
+              <span>{isEn ? "Security Audit" : "فحص الأمان"}</span>
             </button>
           )}
 
           <button
             id="download-code-btn"
             onClick={handleDownload}
-            title="تحميل كملف"
+            title={isEn ? "Download file" : "تحميل كملف"}
             className="p-1.5 hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 rounded-md transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
@@ -119,13 +124,13 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
             {copied ? (
               <>
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-emerald-400 font-medium">تم النسخ</span>
+                <span className="text-emerald-400 font-medium">{isEn ? "Copied" : "تم النسخ"}</span>
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5 text-neutral-400" />
-                <span className="sm:hidden">نسخ</span>
-                <span className="hidden sm:inline">نسخ الكود</span>
+                <span className="sm:hidden">{isEn ? "Copy" : "نسخ"}</span>
+                <span className="hidden sm:inline">{isEn ? "Copy Code" : "نسخ الكود"}</span>
               </>
             )}
           </button>

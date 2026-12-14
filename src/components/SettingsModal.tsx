@@ -126,7 +126,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setLanguage(nextLang);
     document.documentElement.lang = nextLang;
     document.documentElement.dir = nextLang === "en" ? "ltr" : "rtl";
-    onSaveSettings({ ...settings, language: nextLang });
+    onSaveSettings({ ...settings, language: nextLang, aiLanguage: "auto" });
   };
 
   useEffect(() => {
@@ -599,10 +599,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </button>
               </div>
             </div>
-            <div className="px-3 py-2 rounded-xl bg-neutral-900/70 border border-neutral-800/80 flex items-center justify-between text-[11px]">
-              <span className="font-bold text-neutral-200">FGOM21 AI</span>
-              <span className="text-[10px] font-mono text-emerald-400">Zero-DB</span>
-            </div>
           </div>
         </aside>
 
@@ -794,18 +790,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold text-neutral-200">
-                1. اختر الذكاء الاصطناعي الذي تريد استخدامه:
+                {isEn ? "1. Choose the AI provider you want to use:" : "1. اختر الذكاء الاصطناعي الذي تريد استخدامه:"}
               </label>
               <span className="text-[11px] text-neutral-400">
-                {AI_PROVIDERS.length} مزودات عالمية متاحة
+                {isEn ? `${AI_PROVIDERS.length} global providers available` : `${AI_PROVIDERS.length} مزودات عالمية متاحة`}
               </span>
             </div>
 
             {/* Responsive AI Providers Grid: Clean 2-Column Grid on Mobile & Desktop */}
-            <div className="grid grid-cols-2 gap-2 sm:gap-3" dir="rtl">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3" dir={isEn ? "ltr" : "rtl"}>
               {AI_PROVIDERS.map((provider) => {
                 const isSelected = selectedProvider === provider.id;
                 const isBuiltin = provider.id === "builtin";
+                const providerName = isEn && provider.nameEn ? provider.nameEn : provider.name;
+                const providerBadge = isEn && provider.badgeEn ? provider.badgeEn : provider.badge;
+                const providerDesc = isEn && provider.descriptionEn ? provider.descriptionEn : provider.description;
 
                 const hasKeySaved =
                   isBuiltin ||
@@ -827,20 +826,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setActiveCustomModel(provider.defaultModel);
                       setTestResult(null);
                     }}
-                    className={`text-right p-2.5 sm:p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 sm:gap-2 relative cursor-pointer active:scale-[0.98] overflow-hidden ${
+                    className={`${isEn ? "text-left" : "text-right"} p-2.5 sm:p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 sm:gap-2 relative cursor-pointer active:scale-[0.98] overflow-hidden ${
                       isBuiltin ? "col-span-2 shadow-xs" : "col-span-1"
                     } ${
                       isSelected
                         ? "bg-emerald-950/40 border-emerald-500/70 shadow-xs shadow-emerald-900/30"
                         : "bg-neutral-950/80 border-neutral-800/90 hover:bg-neutral-900 hover:border-neutral-700"
                     }`}
-                    dir="rtl"
+                    dir={isEn ? "ltr" : "rtl"}
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 w-full min-w-0">
                       <div className="flex items-start sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                         <span className="shrink-0 mt-0.5 sm:mt-0">{renderProviderIcon(provider.icon)}</span>
                         <span className="font-extrabold text-[11px] sm:text-xs text-neutral-100 font-sans leading-snug break-words">
-                          {provider.name}
+                          {providerName}
                         </span>
                       </div>
 
@@ -848,13 +847,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <div className="flex items-center gap-1 shrink-0">
                           <span className="w-fit text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-[#00E676] font-bold flex items-center gap-1 shrink-0 border border-emerald-500/30">
                             <Check className="w-2.5 h-2.5" />
-                            {isBuiltin ? "مدمج ✓" : "مفعّل"}
+                            {isBuiltin
+                              ? isEn ? "Built-in ✓" : "مدمج ✓"
+                              : isEn ? "Active" : "مفعّل"}
                           </span>
                           {!isBuiltin && (
                             <span
                               role="button"
                               tabIndex={0}
-                              title={`إيقاف تفعيل ${provider.name}`}
+                              title={isEn ? `Disable ${providerName}` : `إيقاف تفعيل ${providerName}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 const nextKeys = { ...apiKeys };
@@ -877,19 +878,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               className="text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-red-500/15 hover:bg-red-500/30 text-red-300 border border-red-500/30 font-bold flex items-center gap-0.5 cursor-pointer transition-colors"
                             >
                               <X className="w-2.5 h-2.5" />
-                              <span>إيقاف</span>
+                              <span>{isEn ? "Disable" : "إيقاف"}</span>
                             </span>
                           )}
                         </div>
                       ) : (
                         <span className="w-fit text-[9px] sm:text-[10px] px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-400 font-sans shrink-0 truncate max-w-full">
-                          {provider.badge}
+                          {providerBadge}
                         </span>
                       )}
                     </div>
 
-                    <p className="hidden sm:block text-xs text-neutral-400 leading-relaxed break-words text-right mt-0.5">
-                      {provider.description}
+                    <p className={`hidden sm:block text-xs text-neutral-400 leading-relaxed break-words ${isEn ? "text-left" : "text-right"} mt-0.5`}>
+                      {providerDesc}
                     </p>
                   </button>
                 );
@@ -904,7 +905,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Key className="w-4 h-4 text-emerald-400 shrink-0" />
                 <h3 className="font-bold text-xs sm:text-sm text-neutral-100">
                   {selectedProvider === "builtin"
-                    ? "المحرك السحابي المدمج (FGOM21 AI)"
+                    ? isEn ? "Built-in Cloud Engine (FGOM21 AI)" : "المحرك السحابي المدمج (FGOM21 AI)"
+                    : isEn
+                    ? `2. Enter API Key to activate (${currentProviderDef.nameEn || currentProviderDef.name})`
                     : `2. أدخل مفتاح API لتفعيل (${currentProviderDef.name})`}
                 </h3>
               </div>
@@ -912,8 +915,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {isCustomKeyActive && selectedProvider !== "builtin" && (
                 <span className="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 font-medium flex items-center gap-1.5 border border-emerald-500/30 whitespace-nowrap shrink-0">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="sm:hidden">مفعّل وشغال</span>
-                  <span className="hidden sm:inline">مفتاح الربط مفعّل وشغال مع ذكاءك</span>
+                  <span className="sm:hidden">{isEn ? "Active" : "مفعّل وشغال"}</span>
+                  <span className="hidden sm:inline">{isEn ? "API key is active & connected" : "مفتاح الربط مفعّل وشغال مع ذكاءك"}</span>
                 </span>
               )}
             </div>
@@ -922,17 +925,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="p-3.5 rounded-xl bg-emerald-950/20 border border-emerald-500/20 text-xs text-neutral-300 space-y-2">
                 <p className="flex items-center gap-2 font-medium text-emerald-300">
                   <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
-                  أنت تستخدم المحرك السحابي المدمج عالي الكفاءة مجاناً!
+                  {isEn
+                    ? "You are using the high-performance built-in cloud engine for free!"
+                    : "أنت تستخدم المحرك السحابي المدمج عالي الكفاءة مجاناً!"}
                 </p>
                 <p className="text-[11px] text-neutral-400 leading-relaxed">
-                  هذا المحرك مجهّز بالكامل بخوادم متعددة المسارات الاحتياطية (Multi-Model Failover)، ويعمل على مدار الساعة دون الحاجة لتسجيل أي مفاتيح شخصية. إذا رغبت باستخدام حسابك الخاص على Google أو OpenAI أو Groq أو DeepSeek أو Claude، اختر المزود أعلاه وأدخل مفتاحك.
+                  {isEn
+                    ? "This engine is equipped with Multi-Model Failover and runs 24/7 with no personal API keys required. If you prefer using your own Google, OpenAI, Groq, DeepSeek, or Claude account, select a provider above and enter your key."
+                    : "هذا المحرك مجهّز بالكامل بخوادم متعددة المسارات الاحتياطية (Multi-Model Failover)، ويعمل على مدار الساعة دون الحاجة لتسجيل أي مفاتيح شخصية. إذا رغبت باستخدام حسابك الخاص على Google أو OpenAI أو Groq أو DeepSeek أو Claude، اختر المزود أعلاه وأدخل مفتاحك."}
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                   <p className="text-xs text-neutral-300 font-medium">
-                    يرجى لصق رمز المفتاح الخاص بك (Secret API Key) هنا:
+                    {isEn ? "Paste your Secret API Key below:" : "يرجى لصق رمز المفتاح الخاص بك (Secret API Key) هنا:"}
                   </p>
                   {currentProviderDef.keyHelpUrl && (
                     <a
@@ -941,7 +948,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       rel="noopener noreferrer"
                       className="text-[11px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1 underline underline-offset-2"
                     >
-                      احصل على المفتاح من الموقع الرسمي مجاناً
+                      {isEn ? "Get your API key from the official site" : "احصل على المفتاح من الموقع الرسمي مجاناً"}
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
@@ -951,18 +958,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="relative flex items-center">
                   <input
                     type={showKey ? "text" : "password"}
-                    placeholder={currentProviderDef.keyPlaceholder}
+                    placeholder={isEn && currentProviderDef.keyPlaceholderEn ? currentProviderDef.keyPlaceholderEn : currentProviderDef.keyPlaceholder}
                     value={currentKeyVal}
                     onChange={(e) => updateCurrentKey(e.target.value)}
-                    className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 pl-20 text-xs text-neutral-100 placeholder-neutral-600 focus:outline-none focus:border-emerald-500/70 font-mono"
+                    className={`w-full bg-neutral-900 border border-neutral-800 rounded-xl px-4 py-2.5 ${isEn ? "pr-20" : "pl-20"} text-xs text-neutral-100 placeholder-neutral-600 focus:outline-none focus:border-emerald-500/70 font-mono`}
                   />
 
-                  <div className="absolute left-2 flex items-center gap-1.5">
+                  <div className={`absolute ${isEn ? "right-2" : "left-2"} flex items-center gap-1.5`}>
                     {currentKeyVal && (
                       <button
                         type="button"
                         onClick={() => updateCurrentKey("")}
-                        title="مسح المفتاح"
+                        title={isEn ? "Clear key" : "مسح المفتاح"}
                         className="p-1 rounded hover:bg-neutral-800 text-neutral-500 hover:text-red-400 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -971,7 +978,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowKey(!showKey)}
-                      title={showKey ? "إخفاء المفتاح" : "إظهار المفتاح"}
+                      title={showKey ? (isEn ? "Hide key" : "إخفاء المفتاح") : (isEn ? "Show key" : "إظهار المفتاح")}
                       className="p-1 rounded hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors"
                     >
                       {showKey ? (
@@ -987,7 +994,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {selectedProvider === "cloudflare" && (
                   <div className="space-y-1.5 pt-1">
                     <label className="block text-[11px] text-neutral-400">
-                      معرف الحساب السحابي (Cloudflare Account ID):
+                      {isEn ? "Cloudflare Account ID:" : "معرف الحساب السحابي (Cloudflare Account ID):"}
                     </label>
                     <input
                       type="text"
@@ -1010,18 +1017,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {isTestingKey ? (
                       <>
                         <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
-                        <span>جاري فحص اتصال المفتاح...</span>
+                        <span>{isEn ? "Testing key connection..." : "جاري فحص اتصال المفتاح..."}</span>
                       </>
                     ) : (
                       <>
                         <Shield className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>فحص واختبار صلاحية المفتاح الآن</span>
+                        <span>{isEn ? "Test & Verify Key Now" : "فحص واختبار صلاحية المفتاح الآن"}</span>
                       </>
                     )}
                   </button>
 
                   <p className="text-[11px] text-neutral-500">
-                    يتم حفظ المفتاح محلياً في متصفحك ولا يتم تخزينه في أي خوادم طرف ثالث.
+                    {isEn
+                      ? "Your key is stored locally in your browser and never saved on third-party servers."
+                      : "يتم حفظ المفتاح محلياً في متصفحك ولا يتم تخزينه في أي خوادم طرف ثالث."}
                   </p>
                 </div>
 
@@ -1046,9 +1055,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {/* Select Specific Model for this provider */}
                 <div className="space-y-2 pt-2.5 border-t border-neutral-800/80">
                   <label className="block text-xs font-semibold text-neutral-300">
-                    النموذج المفضل لهذا المزود:
+                    {isEn ? "Preferred model for this provider:" : "النموذج المفضل لهذا المزود:"}
                   </label>
-                  <div className="grid grid-cols-1 gap-2" dir="rtl">
+                  <div className="grid grid-cols-1 gap-2" dir={isEn ? "ltr" : "rtl"}>
                     {currentProviderDef.availableModels.map((m) => {
                       const isSelectedModel = (activeCustomModel || currentProviderDef.defaultModel) === m.id;
                       return (
@@ -1056,7 +1065,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           key={m.id}
                           type="button"
                           onClick={() => setActiveCustomModel(m.id)}
-                          className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border text-right transition-all cursor-pointer active:scale-[0.99] ${
+                          className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border ${isEn ? "text-left" : "text-right"} transition-all cursor-pointer active:scale-[0.99] ${
                             isSelectedModel
                               ? "bg-emerald-500/12 border-emerald-500/60 text-neutral-100 shadow-xs shadow-emerald-950/40"
                               : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200"
@@ -1070,9 +1079,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             >
                               {isSelectedModel && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
                             </span>
-                            <span className="text-xs font-bold truncate font-sans">{m.name}</span>
+                            <span className="text-xs font-bold truncate font-sans">
+                              {isEn && m.nameEn ? m.nameEn : m.name}
+                            </span>
                           </div>
-                          {m.tag && (
+                          {(isEn ? m.tagEn || m.tag : m.tag) && (
                             <span
                               className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 whitespace-nowrap ${
                                 isSelectedModel
@@ -1080,7 +1091,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                   : "bg-neutral-800 text-neutral-400"
                               }`}
                             >
-                              {m.tag}
+                              {isEn && m.tagEn ? m.tagEn : m.tag}
                             </span>
                           )}
                         </button>
@@ -1096,32 +1107,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="flex items-center justify-between p-4 rounded-xl bg-neutral-950 border border-neutral-800">
             <div>
               <p className="font-semibold text-xs text-neutral-200">
-                تفعيل "وضع المطور" (Developer Mode) افتراضياً
+                {isEn
+                  ? 'Enable "Developer Mode" by default'
+                  : 'تفعيل "وضع المطور" (Developer Mode) افتراضياً'}
               </p>
               <p className="text-[11px] text-neutral-400 mt-0.5">
-                توجيه الذكاء الاصطناعي لتقديم ردود معمقة تركز على معمارية البرمجيات، الأمان، و Big-O.
+                {isEn
+                  ? "Instruct the AI to deliver deep engineering answers focused on Clean Architecture, Security, and Big-O."
+                  : "توجيه الذكاء الاصطناعي لتقديم ردود معمقة تركز على معمارية البرمجيات، الأمان، و Big-O."}
               </p>
             </div>
             <input
               type="checkbox"
               checked={developerModeDefault}
               onChange={(e) => setDeveloperModeDefault(e.target.checked)}
-              className="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0 mr-3"
+              className={`w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0 ${isEn ? "ml-3" : "mr-3"}`}
             />
           </div>
 
           {/* Custom System Prompt */}
           <div className="space-y-2 pt-1">
             <label className="block text-xs font-semibold text-neutral-200">
-              تعليمات نظام إضافية خاصة بك (Custom System Instructions):
+              {isEn
+                ? "Custom System Instructions (Optional):"
+                : "تعليمات نظام إضافية خاصة بك (Custom System Instructions):"}
             </label>
             <textarea
-              dir="rtl"
+              dir={isEn ? "ltr" : "rtl"}
               rows={3}
-              placeholder="مثال: اكتب الأكواد باستخدام TypeScript مع Tailwind CSS وقدّم شرحاً مختصراً باللغة العربية."
+              placeholder={
+                isEn
+                  ? "Example: Always write TypeScript with Tailwind CSS and keep explanations concise."
+                  : "مثال: اكتب الأكواد باستخدام TypeScript مع Tailwind CSS وقدّم شرحاً مختصراً باللغة العربية."
+              }
               value={customSystemPrompt}
               onChange={(e) => setCustomSystemPrompt(e.target.value)}
-              className="w-full min-h-[88px] bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-3 text-xs sm:text-sm text-right leading-relaxed text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-emerald-500/70 resize-y"
+              className={`w-full min-h-[88px] bg-neutral-950 border border-neutral-800 rounded-xl px-3.5 py-3 text-xs sm:text-sm ${isEn ? "text-left" : "text-right"} leading-relaxed text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-emerald-500/70 resize-y`}
             />
           </div>
         </>
@@ -1289,24 +1310,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-950/40 via-neutral-900 to-teal-950/30 border border-emerald-500/30 space-y-3">
             <h3 className="font-bold text-[13px] sm:text-sm text-neutral-100 flex items-center gap-2 leading-snug">
               <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>ميثاق الخصوصية والسياسة الأمنية في FGOM21 AI</span>
+              <span>{isEn ? "FGOM21 AI Privacy Charter & Security Policy" : "ميثاق الخصوصية والسياسة الأمنية في FGOM21 AI"}</span>
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
               <div className="p-2 rounded-lg bg-black/35 border border-white/[0.06]">
-                <div className="text-neutral-400 text-[10px]">حسابات المنصة</div>
-                <div className="font-bold text-emerald-300 mt-0.5">بدون تسجيل دخول</div>
+                <div className="text-neutral-400 text-[10px]">{isEn ? "Platform Accounts" : "حسابات المنصة"}</div>
+                <div className="font-bold text-emerald-300 mt-0.5">{isEn ? "No Login Required" : "بدون تسجيل دخول"}</div>
               </div>
               <div className="p-2 rounded-lg bg-black/35 border border-white/[0.06]">
-                <div className="text-neutral-400 text-[10px]">دخول n8n الرسمي</div>
-                <div className="font-bold text-teal-300 mt-0.5">محلي 100% على جهازك</div>
+                <div className="text-neutral-400 text-[10px]">
+                  {isEn ? "Official n8n & VS Code" : "دخول n8n و VS Code الرسمي"}
+                </div>
+                <div className="font-bold text-teal-300 mt-0.5">
+                  {isEn ? "Isolated & Private" : "معزول وخاص بك 100%"}
+                </div>
               </div>
               <div className="p-2 rounded-lg bg-black/35 border border-white/[0.06]">
-                <div className="text-neutral-400 text-[10px]">حفظ المحادثات</div>
-                <div className="font-bold text-sky-300 mt-0.5">LocalStorage فقط</div>
+                <div className="text-neutral-400 text-[10px]">{isEn ? "Chat Storage" : "حفظ المحادثات"}</div>
+                <div className="font-bold text-sky-300 mt-0.5">{isEn ? "LocalStorage Only" : "LocalStorage فقط"}</div>
               </div>
               <div className="p-2 rounded-lg bg-black/35 border border-white/[0.06]">
-                <div className="text-neutral-400 text-[10px]">الخصوصية والأمان</div>
-                <div className="font-bold text-amber-300 mt-0.5">تشفير ومحلي بالكامل</div>
+                <div className="text-neutral-400 text-[10px]">{isEn ? "Privacy & Security" : "الخصوصية والأمان"}</div>
+                <div className="font-bold text-amber-300 mt-0.5">{isEn ? "Encrypted & Local" : "تشفير ومحلي بالكامل"}</div>
               </div>
             </div>
           </div>
@@ -1315,60 +1340,124 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
               <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
                 <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>1. معمارية انعدام قواعد البيانات تماماً (Zero-Database Architecture)</span>
+                <span>
+                  {isEn
+                    ? "1. Zero-Database Architecture"
+                    : "1. معمارية انعدام قواعد البيانات تماماً (Zero-Database Architecture)"}
+                </span>
               </h4>
               <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
-                الموقع لا يحتوي على أي قواعد بيانات مركزية إطلاقاً لحفظ المستخدمين أو المحادثات أو الأكواد. كل شيء يبقى محلياً في متصفحك الشخصي عبر (LocalStorage) فقط ولا يغادر جهازك. انعدام قواعد البيانات = انعدام مخاطر تسريب البيانات 100%.
+                {isEn
+                  ? "The platform maintains zero central databases for user accounts, chats, or code. Everything stays locally in your browser via LocalStorage and never leaves your device."
+                  : "الموقع لا يحتوي على أي قواعد بيانات مركزية إطلاقاً لحفظ المستخدمين أو المحادثات أو الأكواد. كل شيء يبقى محلياً في متصفحك الشخصي عبر (LocalStorage) فقط ولا يغادر جهازك. انعدام قواعد البيانات = انعدام مخاطر تسريب البيانات 100%."}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
               <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
                 <Shield className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>2. انعدام تخزين الصور والملفات نهائياً ولا تجسس (Zero File Storage & Anti-Spyware)</span>
+                <span>
+                  {isEn
+                    ? "2. Zero File Storage & Anti-Spyware"
+                    : "2. انعدام تخزين الصور والملفات نهائياً ولا تجسس (Zero File Storage & Anti-Spyware)"}
+                </span>
               </h4>
               <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
-                عند رفع صور أو ملفات برمجية لتحليلها، تتم المعالجة اللحظية في الذاكرة المؤقتة للمتصفح فقط دون حفظ. لا نقوم برفع أو حفظ أي صورة أو ملف على أي خوادم تخزين، والموقع خالي 100% من أي برمجيات تجسس أو تتبع (No Spyware, No Telemetry, Zero Cookies).
+                {isEn
+                  ? "Uploaded images and code files are processed transiently in memory only. We never store your files on external storage servers, with zero spyware and zero tracking telemetry."
+                  : "عند رفع صور أو ملفات برمجية لتحليلها، تتم المعالجة اللحظية في الذاكرة المؤقتة للمتصفح فقط دون حفظ. لا نقوم برفع أو حفظ أي صورة أو ملف على أي خوادم تخزين، والموقع خالي 100% من أي برمجيات تجسس أو تتبع (No Spyware, No Telemetry, Zero Cookies)."}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
               <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>3. عدم استخدام مدخلاتك لتدريب نماذج الذكاء الاصطناعي</span>
+                <span>
+                  {isEn
+                    ? "3. Your Code Is Never Used for AI Training"
+                    : "3. عدم استخدام مدخلاتك لتدريب نماذج الذكاء الاصطناعي"}
+                </span>
               </h4>
               <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
-                لا نستخدم أي محادثة أو شيفرة برمجية يكتبها المستخدم لتدريب أي نماذج ذكاء اصطناعي؛ أفكارك ومشاريعك تظل ملكك الخاص بنسبة 100%.
+                {isEn
+                  ? "We never use your conversations or source code to train any AI models; your ideas and projects remain 100% your private property."
+                  : "لا نستخدم أي محادثة أو شيفرة برمجية يكتبها المستخدم لتدريب أي نماذج ذكاء اصطناعي؛ أفكارك ومشاريعك تظل ملكك الخاص بنسبة 100%."}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
               <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
                 <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>4. الملكية الفكرية وحرية الاستخدام التجاري والشخصي</span>
+                <span>
+                  {isEn
+                    ? "4. Full Intellectual Property & Commercial Freedom"
+                    : "4. الملكية الفكرية وحرية الاستخدام التجاري والشخصي"}
+                </span>
               </h4>
               <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
-                جميع الأكواد والتطبيقات والحلول البرمجية الناتجة عن المنصة هي ملك حصري لك بالكامل، ويحق لك بيعها أو دمجها في مشاريعك التجارية أو الشخصية دون قيود ودون إذن مسبق.
+                {isEn
+                  ? "All code, apps, and solutions generated via the platform belong exclusively to you for personal or commercial use with zero restrictions."
+                  : "جميع الأكواد والتطبيقات والحلول البرمجية الناتجة عن المنصة هي ملك حصري لك بالكامل، ويحق لك بيعها أو دمجها في مشاريعك التجارية أو الشخصية دون قيود ودون إذن مسبق."}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
               <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
                 <Trash2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>5. حرية مسح وتصدير البيانات في أي لحظة</span>
+                <span>
+                  {isEn
+                    ? "5. Export or Erase Your Data Anytime"
+                    : "5. حرية مسح وتصدير البيانات في أي لحظة"}
+                </span>
               </h4>
               <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
-                تمنحك المنصة التحكم الكامل: يمكنك تصدير أي محادثة كملف Markdown، أو حذف أي جلسة، أو مسح سجل المحادثات بالكامل بضغطة زر واحدة دون ترك أي أثر في متصفحك.
+                {isEn
+                  ? "You have full control: export any conversation as Markdown or JSON, delete individual sessions, or wipe your entire history with one click."
+                  : "تمنحك المنصة التحكم الكامل: يمكنك تصدير أي محادثة كملف Markdown، أو حذف أي جلسة، أو مسح سجل المحادثات بالكامل بضغطة زر واحدة دون ترك أي أثر في متصفحك."}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-neutral-950 border border-emerald-500/25 space-y-1.5">
               <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
                 <Bot className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                <span>6. تسجيل الدخول الخاص بأتمتة n8n الرسمية فقط</span>
+                <span>
+                  {isEn
+                    ? "6. Official n8n Automation Sign-In Only"
+                    : "6. تسجيل الدخول الخاص بأتمتة n8n الرسمية فقط"}
+                </span>
               </h4>
               <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
-                المنصة الأساسية لا تطلب أي تسجيل دخول أو حساب مستخدم. شاشة إنشاء الحساب أو تسجيل الدخول الوحيدة داخل قسم الأتمتة هي خاصة بنظام <strong className="text-neutral-200">n8n الرسمي</strong> وتعمل محلياً بالكامل لإدارة مسارات الأتمتة والوكيل الخاص بك؛ ولا يتم إرسال بيانات هذا الحساب أو مشاركتها مع أي جهة خارجية.
+                {isEn ? (
+                  <>
+                    The core FGOM21 AI platform does not require any user account or login. The account setup / sign-in screen inside the Automation section belongs exclusively to the official <strong className="text-neutral-200">n8n</strong> engine to manage your personal workflows and agents; FGOM21 AI never collects or shares these credentials with any third party.
+                  </>
+                ) : (
+                  <>
+                    المنصة الأساسية لا تطلب أي تسجيل دخول أو حساب مستخدم. شاشة إنشاء الحساب أو تسجيل الدخول داخل قسم الأتمتة هي خاصة بنظام <strong className="text-neutral-200">n8n الرسمي</strong> لإدارة مسارات الأتمتة والوكيل الخاص بك؛ ولا يتم إرسال بيانات هذا الحساب أو مشاركتها مع أي جهة خارجية.
+                  </>
+                )}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-neutral-950 border border-cyan-500/25 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-cyan-400 leading-snug">
+                <Code2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>
+                  {isEn
+                    ? "7. Official VS Code Studio Sign-In & Workspace Privacy"
+                    : "7. تسجيل الدخول في منصة VS Code الرسمية وخصوصية مساحة العمل"}
+                </span>
+              </h4>
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
+                {isEn ? (
+                  <>
+                    Any sign-in or password/account prompt inside the Code Studio (such as <strong className="text-neutral-200">Microsoft VS Code Web</strong>, GitHub, or Settings Sync) belongs exclusively to the official isolated VS Code workspace. FGOM21 AI <strong className="text-neutral-200">never intercepts, reads, or stores</strong> your VS Code, Microsoft, or GitHub credentials. All sessions remain isolated inside the workspace container, and we recommend signing out if you use a shared device.
+                  </>
+                ) : (
+                  <>
+                    أي شاشة تسجيل دخول أو ربط حساب داخل استوديو الأكواد (مثل <strong className="text-neutral-200">منصة VS Code الرسمية</strong> أو حساب Microsoft / GitHub أو مزامنة الإعدادات) تخص بيئة <strong className="text-neutral-200">VS Code الرسمية المعزولة</strong> فقط. منصة FGOM21 AI <strong className="text-neutral-200">لا تقرأ ولا تعترض ولا تخزّن</strong> كلمات المرور أو بيانات تسجيل الدخول الخاصة بك في VS Code بأي شكل من الأشكال، ونوصي بتسجيل الخروج بعد الانتهاء في حال استخدام جهاز مشترك.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -1403,9 +1492,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   a: "شاشة إنشاء الحساب في قسم الأتمتة خاصة بأداة n8n الرسمية وتعمل محلياً بالكامل على جهازك لإدارة مسارات الأتمتة والوكيل الخاص بك؛ المنصة نفسها لا تطلب أي حساب.",
                 },
                 {
-                  tag: "استوديو الأكواد",
-                  q: "كيف يعمل استوديو الأكواد (VS Code) المدمج في المنصة؟",
-                  a: "يعمل استوديو الأكواد عبر خادم Microsoft VS Code المحلي داخل مسار مخصص ومعزول بالكامل عن كود المنصة، مما يتيح لك كتابة وتعديل مشاريعك ببيئة احترافية كاملة.",
+                  tag: isEn ? "Code Studio" : "استوديو الأكواد",
+                  q: isEn
+                    ? "How does the embedded official VS Code Studio & its sign-in work?"
+                    : "كيف يعمل استوديو الأكواد (VS Code) الرسمي وتسجيل الدخول بداخله؟",
+                  a: isEn
+                    ? "Code Studio runs in a dedicated, isolated official VS Code Web workspace. Any sign-in (such as workspace password, GitHub, or Microsoft account) is handled strictly by VS Code itself and is never stored or accessed by FGOM21 AI."
+                    : "يعمل استوديو الأكواد عبر بيئة VS Code الرسمية في مسار مخصص ومعزول بالكامل عن كود المنصة. أي تسجيل دخول يظهر داخله (مثل كلمة مرور المساحة أو ربط حساب GitHub/Microsoft) يخص منصة VS Code الرسمية وحدها ولا تقوم FGOM21 AI بقراءته أو تخزينه نهائياً.",
                 },
                 {
                   tag: "GitHub",

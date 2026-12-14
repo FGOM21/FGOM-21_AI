@@ -35,33 +35,8 @@ import { PromptSuggestions } from "./components/PromptSuggestions";
 import { SplashScreen } from "./components/SplashScreen";
 import { AI_PROVIDERS } from "./data/providers";
 
-const CODE_SERVER_URL = import.meta.env.VITE_CODE_SERVER_URL?.trim();
-
-function openCodeServer(configuredUrl: string): void {
-  let url: URL;
-  try {
-    url = new URL(configuredUrl);
-  } catch {
-    window.alert(
-      "رابط code-server في VITE_CODE_SERVER_URL غير صالح. استخدم رابطاً كاملاً مثل https://ide.example.com أو http://localhost:8080."
-    );
-    return;
-  }
-
-  const isLocalHost = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if (
-    (url.protocol !== "https:" && !(url.protocol === "http:" && isLocalHost)) ||
-    url.username ||
-    url.password
-  ) {
-    window.alert(
-      "استخدم HTTPS لخادم code-server البعيد، ولا تضع بيانات تسجيل الدخول داخل الرابط. يُسمح بـ HTTP على localhost فقط."
-    );
-    return;
-  }
-
-  window.open(url.href, "_blank", "noopener,noreferrer");
-}
+const CODE_SERVER_URL = import.meta.env.VITE_CODE_SERVER_URL?.trim() || "";
+const N8N_SERVICE_URL = import.meta.env.VITE_N8N_URL?.trim() || "";
 
 // Lazy-loaded heavy modals for fast initial load & better SEO / Core Web Vitals
 const FileViewerModal = lazy(() => import("./components/FileViewerModal").then((m) => ({ default: m.FileViewerModal })));
@@ -518,6 +493,8 @@ export default function App() {
           messages: conversationMessages,
           model: activeModel,
           developerMode,
+          language: "auto",
+          customSystemPrompt: settings.customSystemPrompt || "",
           provider: currentProvider,
           apiKey: currentCustomKey,
           customModel: settings.activeCustomModel || "",
@@ -767,8 +744,12 @@ export default function App() {
     }, 50);
   };
 
+  const uiLang: "ar" | "en" = settings.language === "en" ? "en" : "ar";
+  const isEn = uiLang === "en";
+  const uiDir = isEn ? "ltr" : "rtl";
+
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-neutral-950 text-neutral-100 font-sans relative" dir="rtl">
+    <div className="flex h-screen w-screen overflow-hidden bg-neutral-950 text-neutral-100 font-sans relative" dir={uiDir}>
       {/* Sidebar with Chat Sessions */}
       <Sidebar
         sessions={sessions}
@@ -781,15 +762,14 @@ export default function App() {
         onOpenSettings={() => setSettingsModalOpen(true)}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        onOpenSandbox={() => {
-          setVscodeModalOpen(true);
-        }}
-        studioOpensCodeServer={false}
+        onOpenSandbox={() => setVscodeModalOpen(true)}
+        studioOpensCodeServer={true}
         onOpenAgent={() => setAgentModalOpen(true)}
         onOpenSecurity={() => setSecurityModalOpen(true)}
         onOpenGitHub={() => setGithubModalOpen(true)}
         onOpenDeployments={() => setDeploymentHubOpen(true)}
         onOpenGuide={() => setGuideModalOpen(true)}
+        language={uiLang}
       />
 
       {/* Main Chat Workspace */}
@@ -802,7 +782,7 @@ export default function App() {
           onSelectModel={(modelId) => setActiveModel(modelId)}
           developerMode={developerMode}
           onToggleDeveloperMode={() => setDeveloperMode(!developerMode)}
-          chatTitle={currentSession?.title || "محادثة برمجية جديدة"}
+          chatTitle={currentSession?.title || (isEn ? "New Coding Chat" : "محادثة برمجية جديدة")}
           onExportMarkdown={() => currentSession && exportSessionMarkdown(currentSession)}
           onClearChat={handleClearCurrentChat}
           hasMessages={messages.length > 0}
@@ -810,8 +790,11 @@ export default function App() {
           onChangeFontSize={handleFontSizeChange}
           onOpenSettings={() => setSettingsModalOpen(true)}
           onOpenGuide={() => setGuideModalOpen(true)}
+          language={uiLang}
+          onToggleLanguage={(nextLang) => handleSaveSettings({ ...settings, language: nextLang })}
           activeProviderName={
-            AI_PROVIDERS.find((p) => p.id === settings.selectedProvider)?.name || "المحرك المدمج"
+            AI_PROVIDERS.find((p) => p.id === settings.selectedProvider)?.name ||
+            (isEn ? "Built-in Engine" : "المحرك المدمج")
           }
           hasCustomKey={Boolean(
             (settings.selectedProvider === "gemini" && settings.apiKeys?.gemini) ||
@@ -831,7 +814,11 @@ export default function App() {
             <div className="flex items-center gap-2 max-w-4xl mx-auto w-full">
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
               <span>
-                <strong>وضع المطور مفعّل:</strong> ستحصل على إجابات معمقة تركز على التصميم المعماري (Clean Architecture)، التدقيق الأمني (Security Audit)، وحساب تعقيد الـ Big-O.
+                {isEn ? (
+                  <><strong>Developer Mode Active:</strong> You will receive deep engineering responses focused on Clean Architecture, OWASP Security Audit, and Big-O complexity.</>
+                ) : (
+                  <><strong>وضع المطور مفعّل:</strong> ستحصل على إجابات معمقة تركز على التصميم المعماري (Clean Architecture)، التدقيق الأمني (Security Audit)، وحساب تعقيد الـ Big-O.</>
+                )}
               </span>
             </div>
           </div>
@@ -851,6 +838,7 @@ export default function App() {
                   setDeploymentHubOpen(true);
                 }}
                 onOpenFlowMap={() => setFlowMapOpen(true)}
+                language={uiLang}
               />
             </div>
           ) : (
@@ -862,6 +850,7 @@ export default function App() {
                     key={message.id}
                     message={message}
                     fontSize={fontSize}
+                    language={uiLang}
                     onRunInSandbox={(code, lang) => {
                       if (lang === "css") {
                         setSandboxInitialCode({ html: `<div class="card">اختبار تنسيق CSS</div>`, css: code, js: "" });
@@ -902,6 +891,7 @@ export default function App() {
               onPreviewFile={(f) => setPreviewModalFile(f)}
               onInstantAnalyze={handleInstantAnalyze}
               disabled={isLoading}
+              language={uiLang}
             />
 
             {/* Input Box */}
@@ -911,9 +901,13 @@ export default function App() {
                 id="chat-input-textarea"
                 rows={1}
                 placeholder={
-                  developerMode
+                  isEn
+                    ? developerMode
+                      ? "Ask your engineering question (Developer Mode active)..."
+                      : "Ask your coding question in English or Arabic..."
+                    : developerMode
                     ? "اكتب سؤالك (وضع المطور نشط)..."
-                    : "اكتب سؤالك البرمجي هنا..."
+                    : "اكتب سؤالك البرمجي بالعربية أو الإنجليزية..."
                 }
                 value={inputPrompt}
                 onChange={(e) => setInputPrompt(e.target.value)}
@@ -924,8 +918,12 @@ export default function App() {
                   }
                 }}
                 disabled={isLoading}
-                dir="rtl"
-                className={`block w-full min-h-[52px] max-h-40 bg-transparent pr-4 pl-14 text-right align-middle text-neutral-100 placeholder:text-neutral-500 placeholder:text-right focus:outline-none resize-none leading-7 transition-all ${
+                dir={uiDir}
+                className={`block w-full min-h-[52px] max-h-40 bg-transparent ${
+                  isEn
+                    ? "pl-4 pr-14 text-left placeholder:text-left"
+                    : "pr-4 pl-14 text-right placeholder:text-right"
+                } align-middle text-neutral-100 placeholder:text-neutral-500 focus:outline-none resize-none leading-7 transition-all ${
                   fontSize === "xlarge"
                     ? "text-lg sm:text-xl py-4"
                     : fontSize === "large"
@@ -935,16 +933,16 @@ export default function App() {
               />
 
               {/* Action Buttons inside Textarea */}
-              <div className="absolute left-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5" dir="ltr">
+              <div className={`absolute ${isEn ? "right-2.5" : "left-2.5"} top-1/2 -translate-y-1/2 flex items-center gap-1.5`} dir="ltr">
                 {isLoading ? (
                   <button
                     type="button"
                     onClick={handleStopGeneration}
                     className="p-2 rounded-xl bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 transition-all flex items-center gap-1 text-xs"
-                    title="إيقاف التوليد"
+                    title={isEn ? "Stop generation" : "إيقاف التوليد"}
                   >
                     <StopCircle className="w-4 h-4" />
-                    <span className="hidden sm:inline font-sans">إيقاف</span>
+                    <span className="hidden sm:inline font-sans">{isEn ? "Stop" : "إيقاف"}</span>
                   </button>
                 ) : (
                   <button
@@ -957,7 +955,7 @@ export default function App() {
                         ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-950/50 cursor-pointer"
                         : "bg-neutral-800 text-neutral-500 cursor-not-allowed"
                     }`}
-                    title="إرسال (Enter)"
+                    title={isEn ? "Send (Enter)" : "إرسال (Enter)"}
                   >
                     <Send className="w-4 h-4" />
                   </button>
@@ -1075,8 +1073,7 @@ export default function App() {
           <VsCodeModal
             isOpen={vscodeModalOpen}
             onClose={() => setVscodeModalOpen(false)}
-            onSwitchToSandbox={() => setSandboxOpen(true)}
-            vscodePath="/FGOM21-AI/vscode?folder=/workspace"
+            vscodePath={CODE_SERVER_URL || undefined}
           />
         )}
 
@@ -1095,11 +1092,11 @@ export default function App() {
           />
         )}
 
-        {/* 2. 🤖 Autonomous AI Coding Agent Modal */}
         {agentModalOpen && (
           <AutonomousAgentModal
             isOpen={agentModalOpen}
             onClose={() => setAgentModalOpen(false)}
+            n8nPath={N8N_SERVICE_URL || undefined}
             onOpenInSandbox={(html, css, js) => {
               setSandboxInitialCode({ html, css, js });
               setSandboxOpen(true);
@@ -1181,6 +1178,7 @@ export default function App() {
       {/* 6. 🚀 Cyber Splash Screen Loader */}
       {showSplash && (
         <SplashScreen
+          language={uiLang}
           onFinish={() => {
             setShowSplash(false);
             try {

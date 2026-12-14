@@ -28,6 +28,8 @@ interface HeaderProps {
   onOpenGuide?: () => void;
   activeProviderName?: string;
   hasCustomKey?: boolean;
+  language?: "ar" | "en";
+  onToggleLanguage?: (lang: "ar" | "en") => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -38,15 +40,24 @@ export const Header: React.FC<HeaderProps> = ({
   hasMessages,
   fontSize,
   onChangeFontSize,
+  language = "ar",
+  onToggleLanguage,
 }) => {
   const [fontMenuOpen, setFontMenuOpen] = useState(false);
   const [confirmClearChat, setConfirmClearChat] = useState(false);
+  const isEn = language === "en";
 
-  const fontSizes: Array<{ id: ChatFontSize; label: string; sample: string; hint: string }> = [
-    { id: "normal", label: "عادي", sample: "16px", hint: "حجم قياسي مدمج" },
-    { id: "large", label: "كبير (مريح)", sample: "18px", hint: "الأنسب للقراءة الواضحة" },
-    { id: "xlarge", label: "كبير جداً", sample: "22px", hint: "خط عريض فائق الوضوح" },
-  ];
+  const fontSizes: Array<{ id: ChatFontSize; label: string; sample: string; hint: string }> = isEn
+    ? [
+        { id: "normal", label: "Normal", sample: "16px", hint: "Compact standard size" },
+        { id: "large", label: "Large (Comfortable)", sample: "18px", hint: "Best for clear reading" },
+        { id: "xlarge", label: "Extra Large", sample: "22px", hint: "Ultra-clear bold text" },
+      ]
+    : [
+        { id: "normal", label: "عادي", sample: "16px", hint: "حجم قياسي مدمج" },
+        { id: "large", label: "كبير (مريح)", sample: "18px", hint: "الأنسب للقراءة الواضحة" },
+        { id: "xlarge", label: "كبير جداً", sample: "22px", hint: "خط عريض فائق الوضوح" },
+      ];
 
   return (
     <header className="h-16 border-b border-neutral-800 bg-neutral-950/90 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between z-20 shrink-0">
@@ -56,7 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
           type="button"
           onClick={onToggleSidebar}
           className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 transition-colors lg:hidden cursor-pointer shrink-0"
-          title="القائمة الجانبية"
+          title={isEn ? "Toggle sidebar" : "القائمة الجانبية"}
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -65,13 +76,13 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center justify-center lg:justify-start gap-3 min-w-0 px-2">
             <BrandLogo size="sm" />
             <h1 className="font-semibold text-[11px] sm:text-sm text-neutral-200 truncate leading-tight">
-              {chatTitle || "محادثة برمجية جديدة"}
+              {chatTitle || (isEn ? "New Coding Chat" : "محادثة برمجية جديدة")}
             </h1>
           </div>
         </div>
       </div>
 
-      {/* Left side (in RTL): Actions & Font Size */}
+      {/* Left side (in RTL) / Right side (in LTR): Actions */}
       <div className="flex items-center gap-1.5 sm:gap-2">
 
         {/* Font Size Selector */}
@@ -147,7 +158,7 @@ export const Header: React.FC<HeaderProps> = ({
         {hasMessages && (
           confirmClearChat ? (
             <div className="flex items-center gap-1 bg-red-950/60 border border-red-500/40 rounded-xl px-2 py-1 text-xs">
-              <span className="text-[11px] text-red-200 hidden sm:inline">مسح المحادثة؟</span>
+              <span className="text-[11px] text-red-200 hidden sm:inline">{isEn ? "Clear chat?" : "مسح المحادثة؟"}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -155,7 +166,7 @@ export const Header: React.FC<HeaderProps> = ({
                   setConfirmClearChat(false);
                 }}
                 className="p-1 hover:bg-red-800 text-red-300 hover:text-white rounded-lg transition-colors cursor-pointer"
-                title="تأكيد مسح المحادثة"
+                title={isEn ? "Confirm clear chat" : "تأكيد مسح المحادثة"}
               >
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
               </button>
@@ -163,7 +174,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setConfirmClearChat(false)}
                 className="p-1 hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 rounded-lg transition-colors cursor-pointer"
-                title="إلغاء"
+                title={isEn ? "Cancel" : "إلغاء"}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -172,7 +183,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={() => setConfirmClearChat(true)}
-              title="تفريغ المحادثة الحالية"
+              title={isEn ? "Clear current conversation" : "تفريغ المحادثة الحالية"}
               className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-400 hover:text-red-400 transition-colors cursor-pointer"
             >
               <Trash className="w-4 h-4" />
