@@ -22,6 +22,8 @@ interface FileUploadAreaProps {
   onInstantAnalyze: () => void;
   disabled?: boolean;
   language?: "ar" | "en";
+  compact?: boolean;
+  triggerRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
@@ -31,6 +33,8 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
   onInstantAnalyze,
   disabled = false,
   language = "ar",
+  compact = false,
+  triggerRef,
 }) => {
   const isEn = language === "en";
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -39,6 +43,19 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [uploadMessage, setUploadMessage] = React.useState("");
   const [uploadError, setUploadError] = React.useState("");
+
+  React.useEffect(() => {
+    if (triggerRef) {
+      triggerRef.current = () => {
+        if (!disabled && !isProcessing) {
+          fileInputRef.current?.click();
+        }
+      };
+    }
+    return () => {
+      if (triggerRef) triggerRef.current = null;
+    };
+  }, [triggerRef, disabled, isProcessing]);
 
   const scrollFiles = (direction: "previous" | "next") => {
     const list = filesListRef.current;
@@ -194,8 +211,16 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
         }}
       />
 
-      {/* Upload button when no files are attached */}
+      {/* Upload button when no files are attached (hidden in compact '+' button mode) */}
       {files.length === 0 ? (
+        compact ? (
+          isProcessing ? (
+            <div className="flex items-center gap-2 px-2 py-1 text-xs text-emerald-300">
+              <LoaderCircle className="h-4 w-4 animate-spin text-[#00E676]" />
+              <span>{isEn ? "Loading project files..." : "جارٍ تحميل ملفات المشروع..."}</span>
+            </div>
+          ) : null
+        ) : (
         <button
           type="button"
           onDragOver={handleDragOver}
@@ -233,6 +258,7 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
             ZIP · 15MB · 50
           </span>
         </button>
+        )
       ) : (
         /* Attached files container: COMPACT HORIZONTAL SCROLLBAR (العرض) */
         <div className="bg-[#121214] border border-neutral-800/90 rounded-2xl p-2.5 space-y-2 shadow-md">

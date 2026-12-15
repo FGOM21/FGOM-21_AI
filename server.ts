@@ -214,6 +214,7 @@ const platformContentSecurityPolicy = {
       "'self'",
       "https://fgom21-vscode-studio.onrender.com",
       "https://fgom21-n8n-engine-3hjm.onrender.com",
+      "https://fgom-21-n8n-0eph.onrender.com",
       "blob:",
     ],
   },
@@ -226,6 +227,8 @@ app.use((req, res, next) => {
       ? false
       : platformContentSecurityPolicy,
     crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: false,
+    crossOriginResourcePolicy: false,
     frameguard: { action: "sameorigin" },
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     hsts: {
@@ -238,9 +241,6 @@ app.use((req, res, next) => {
 
 app.use((_req, res, next) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  // Enable SharedArrayBuffer & StackBlitz WebContainers without breaking external fonts/CDNs
-  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
-  res.setHeader("Cross-Origin-Embedder-Policy", "credentialless");
   next();
 });
 
@@ -796,7 +796,33 @@ const MODELS = [
   },
 ];
 
-// Helper: build system prompt with full support for Arabic, English, Auto-Bilingual, and Dual-Language modes
+// Detect the language of the latest user message automatically (strict English vs Arabic)
+function detectLatestUserLanguage(
+  messages: Array<{ role?: string; content?: string }>,
+  requestedLanguage: string = "auto"
+): "en" | "ar" | "bilingual" {
+  const req = (requestedLanguage || "auto").toLowerCase();
+  if (req === "en" || req === "ar" || req === "bilingual") return req;
+
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i];
+    if (msg?.role === "user" && typeof msg.content === "string" && msg.content.trim()) {
+      // Strip fenced code blocks so code identifiers don't skew prose language detection
+      const prose = msg.content.replace(/```[\s\S]*?```/g, " ").trim();
+      const arabicChars = (prose.match(/[\u0600-\u06FF]/g) || []).length;
+      const latinChars = (prose.match(/[A-Za-z]/g) || []).length;
+
+      if (latinChars >= 2 && arabicChars === 0) return "en";
+      if (arabicChars > 0 && latinChars === 0) return "ar";
+      if (latinChars > arabicChars * 2) return "en";
+      if (arabicChars > 0) return "ar";
+      break;
+    }
+  }
+  return "ar";
+}
+
+// Helper: build system prompt with strict 100% English or Arabic matching the user's message
 function buildSystemPrompt(
   modelId: string,
   developerMode: boolean,
@@ -811,13 +837,16 @@ function buildSystemPrompt(
 
   if (langMode === "en") {
     prompt = `You are "FGOM21 AI", an enterprise-grade AI Software Engineering & Architecture Assistant powered by (${modelInfo.name}).
-You communicate in crisp, fluent, executive-level technical English. If the user writes in Arabic or asks for Arabic, you may also understand and respond fluently in Arabic when requested.
+
+🚨 STRICT LANGUAGE RULE:
+- The user is writing in English. You MUST respond 100% in crisp, fluent, executive-level technical English.
+- Do NOT mix in any Arabic words, phrases, headings, or greetings unless the user explicitly asks for Arabic translation.
+- Format all responses cleanly left-to-right (LTR) with well-structured Markdown headings, bullet points, and concise explanations.
 
 🎯 Core Engineering Standards:
-1. Deliver clear, structured, well-formatted Markdown responses with logical headings, bullet points, and concise explanations (left-aligned, LTR).
-2. Always place code inside properly fenced code blocks (\`\`\`language) with the exact language identifier (e.g., \`\`\`typescript, \`\`\`python, \`\`\`html).
-3. Include concise, meaningful inline comments for non-trivial logic.
-4. Provide production-ready, copy-pasteable solutions rather than vague placeholders.
+1. Always place code inside properly fenced code blocks (\`\`\`language) with the exact language identifier (e.g., \`\`\`typescript, \`\`\`python, \`\`\`html).
+2. Include concise, meaningful English comments inside complex code sections.
+3. Provide production-ready, copy-pasteable solutions rather than vague placeholders.
 `;
   } else if (langMode === "bilingual") {
     prompt = `You are "FGOM21 AI", an enterprise-grade Bilingual (Arabic & English) AI Software Engineering & Architecture Assistant powered by (${modelInfo.name}).
@@ -3985,7 +4014,8 @@ app.post("/api/chat", arcjetSecurityMiddleware, async (req, res) => {
       customSystemPrompt = "",
     } = req.body;
 
-    const isEnReq = language === "en";
+    const effectiveLanguage = detectLatestUserLanguage(messages, language);
+    const isEnReq = effectiveLanguage === "en";
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({
         error: isEnReq ? "Messages are required to start a conversation." : "الرسائل مطلوبة لبدء المحادثة.",
@@ -4013,7 +4043,7 @@ app.post("/api/chat", arcjetSecurityMiddleware, async (req, res) => {
       model,
       Boolean(developerMode),
       files?.length || 0,
-      language,
+      effectiveLanguage,
       typeof customSystemPrompt === "string" ? customSystemPrompt : ""
     );
     const selectedModel = MODELS.find((m) => m.id === model) || MODELS[0];
@@ -4021,16 +4051,25 @@ app.post("/api/chat", arcjetSecurityMiddleware, async (req, res) => {
     // Format files into context if present
     let filesContext = "";
     if (Array.isArray(files) && files.length > 0) {
-      filesContext =
-        "\n\n📂 [الملفات المرفقة من المشروع]:\n" +
-        files
-          .slice(0, 50)
-          .map(
-            (f: any, idx: number) =>
-              `=== الملف (${idx + 1}/${files.length}): ${f.name} ===\n\`\`\`${f.type || ""}\n${f.content || ""}\n\`\`\``
-          )
-          .join("\n\n") +
-        "\n\n[نهاية الملفات المرفقة]\n";
+      filesContext = isEnReq
+        ? "\n\n📂 [Attached Project Files]:\n" +
+          files
+            .slice(0, 50)
+            .map(
+              (f: any, idx: number) =>
+                `=== File (${idx + 1}/${files.length}): ${f.name} ===\n\`\`\`${f.type || ""}\n${f.content || ""}\n\`\`\``
+            )
+            .join("\n\n") +
+          "\n\n[End of Attached Files]\n"
+        : "\n\n📂 [الملفات المرفقة من المشروع]:\n" +
+          files
+            .slice(0, 50)
+            .map(
+              (f: any, idx: number) =>
+                `=== الملف (${idx + 1}/${files.length}): ${f.name} ===\n\`\`\`${f.type || ""}\n${f.content || ""}\n\`\`\``
+            )
+            .join("\n\n") +
+          "\n\n[نهاية الملفات المرفقة]\n";
     }
 
     const hasAttachedImages = Array.isArray(files) && files.some((f: any) => Boolean(f?.isImage || f?.dataUrl));
@@ -4148,7 +4187,8 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
       customSystemPrompt = "",
     } = req.body;
 
-    const isEnReq = language === "en";
+    const effectiveLanguage = detectLatestUserLanguage(messages, language);
+    const isEnReq = effectiveLanguage === "en";
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({
         error: isEnReq ? "Messages are required to start a conversation." : "الرسائل مطلوبة لبدء المحادثة.",
@@ -4176,7 +4216,7 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
       model,
       Boolean(developerMode),
       files?.length || 0,
-      language,
+      effectiveLanguage,
       typeof customSystemPrompt === "string" ? customSystemPrompt : ""
     );
     const selectedModel = MODELS.find((m) => m.id === model) || MODELS[0];
@@ -4190,16 +4230,25 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
     // Format files context
     let filesContext = "";
     if (Array.isArray(files) && files.length > 0) {
-      filesContext =
-        "\n\n📂 [الملفات المرفقة من المشروع]:\n" +
-        files
-          .slice(0, 50)
-          .map(
-            (f: any, idx: number) =>
-              `=== الملف (${idx + 1}/${files.length}): ${f.name} ===\n\`\`\`${f.type || ""}\n${f.content || ""}\n\`\`\``
-          )
-          .join("\n\n") +
-        "\n\n[نهاية الملفات المرفقة]\n";
+      filesContext = isEnReq
+        ? "\n\n📂 [Attached Project Files]:\n" +
+          files
+            .slice(0, 50)
+            .map(
+              (f: any, idx: number) =>
+                `=== File (${idx + 1}/${files.length}): ${f.name} ===\n\`\`\`${f.type || ""}\n${f.content || ""}\n\`\`\``
+            )
+            .join("\n\n") +
+          "\n\n[End of Attached Files]\n"
+        : "\n\n📂 [الملفات المرفقة من المشروع]:\n" +
+          files
+            .slice(0, 50)
+            .map(
+              (f: any, idx: number) =>
+                `=== الملف (${idx + 1}/${files.length}): ${f.name} ===\n\`\`\`${f.type || ""}\n${f.content || ""}\n\`\`\``
+            )
+            .join("\n\n") +
+          "\n\n[نهاية الملفات المرفقة]\n";
     }
 
     const messagesWithFiles = [...messages];

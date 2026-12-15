@@ -9,6 +9,7 @@ import {
   Sparkles,
   Info,
   Key,
+  Plus,
 } from "lucide-react";
 import {
   ChatMessage as ChatMessageType,
@@ -116,6 +117,7 @@ export default function App() {
 
   const [inputPrompt, setInputPrompt] = useState("");
   const [uploadedFiles, setUploadedFiles] = useState<CodeFile[]>([]);
+  const fileUploadTriggerRef = useRef<(() => void) | null>(null);
   const [previewModalFile, setPreviewModalFile] = useState<CodeFile | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -884,7 +886,7 @@ export default function App() {
         {/* Input & File Upload Area */}
         <div className="shrink-0 border-t border-neutral-800 bg-neutral-950/95 px-3 py-2.5 sm:p-4 lg:px-6 lg:py-3">
           <div className="mx-auto max-w-6xl space-y-2">
-            {/* File Upload Zone / Attached Files */}
+            {/* File Upload Zone / Attached Files (compact mode: triggered via '+' button inside input) */}
             <FileUploadArea
               files={uploadedFiles}
               onFilesChange={setUploadedFiles}
@@ -892,10 +894,26 @@ export default function App() {
               onInstantAnalyze={handleInstantAnalyze}
               disabled={isLoading}
               language={uiLang}
+              compact={true}
+              triggerRef={fileUploadTriggerRef}
             />
 
             {/* Input Box */}
-            <div className="relative rounded-2xl border border-neutral-800 bg-neutral-900/90 focus-within:border-emerald-500/80 shadow-lg transition-all">
+            <div className="relative rounded-3xl border border-neutral-800/90 bg-neutral-900/90 focus-within:border-emerald-500/70 shadow-lg transition-all">
+              {/* Sleek Circular '+' Attach Files Button */}
+              <button
+                type="button"
+                onClick={() => fileUploadTriggerRef.current?.()}
+                disabled={isLoading}
+                aria-label={isEn ? "Attach project files, images, or ZIP" : "إرفاق ملفات المشروع أو صور أو ZIP"}
+                title={isEn ? "Attach files, images, or ZIP (up to 50)" : "إرفاق ملفات أو صور أو ZIP (حتى 50 ملفاً)"}
+                className={`absolute ${
+                  isEn ? "left-2.5" : "right-2.5"
+                } top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-neutral-800/80 hover:bg-neutral-700/90 text-neutral-200 hover:text-white flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed z-10`}
+              >
+                <Plus className="w-5 h-5 stroke-[2]" />
+              </button>
+
               <textarea
                 ref={textareaRef}
                 id="chat-input-textarea"
@@ -918,11 +936,13 @@ export default function App() {
                   }
                 }}
                 disabled={isLoading}
-                dir={uiDir}
-                className={`block w-full min-h-[52px] max-h-40 bg-transparent ${
-                  isEn
-                    ? "pl-4 pr-14 text-left placeholder:text-left"
-                    : "pr-4 pl-14 text-right placeholder:text-right"
+                dir="auto"
+                className={`block w-full min-h-[54px] max-h-40 bg-transparent px-14 ${
+                  inputPrompt.trim()
+                    ? ""
+                    : isEn
+                    ? "text-left placeholder:text-left"
+                    : "text-right placeholder:text-right"
                 } align-middle text-neutral-100 placeholder:text-neutral-500 focus:outline-none resize-none leading-7 transition-all ${
                   fontSize === "xlarge"
                     ? "text-lg sm:text-xl py-4"
@@ -1074,6 +1094,7 @@ export default function App() {
             isOpen={vscodeModalOpen}
             onClose={() => setVscodeModalOpen(false)}
             vscodePath={CODE_SERVER_URL || undefined}
+            language={uiLang}
           />
         )}
 
@@ -1097,6 +1118,7 @@ export default function App() {
             isOpen={agentModalOpen}
             onClose={() => setAgentModalOpen(false)}
             n8nPath={N8N_SERVICE_URL || undefined}
+            language={uiLang}
             onOpenInSandbox={(html, css, js) => {
               setSandboxInitialCode({ html, css, js });
               setSandboxOpen(true);
