@@ -1,4 +1,5 @@
 <div dir="rtl">
+<img width="1916" height="886" alt="image" src="https://github.com/user-attachments/assets/eced1697-398c-40e8-97de-ab2eeb7f106c" />
 
 # 🚀 FGOM21 AI – المنصة الذكية لهندسة البرمجيات والمطورين العرب
 
