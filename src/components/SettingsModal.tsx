@@ -1150,15 +1150,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
       {/* 2. Technical Support Tab */}
       {activeTab === "support" && (
-        <div className="space-y-5 animate-in fade-in duration-150">
+        <div className="space-y-5 animate-in fade-in duration-150" dir={isEn ? "ltr" : "rtl"}>
           <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-950/40 via-teal-950/20 to-neutral-900 border border-emerald-500/30 flex items-start gap-3">
             <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
               <Headphones className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-neutral-100">نظام المراسلة والدعم الفني المباشر (24/7)</h3>
+              <h3 className="font-bold text-sm text-neutral-100">
+                {isEn ? "24/7 Direct Messaging & Technical Support" : "نظام المراسلة والدعم الفني المباشر (24/7)"}
+              </h3>
               <p className="text-xs text-neutral-300 mt-1 leading-relaxed">
-                أرسل استفسارك أو تذكرتك البرمجية مباشرة من هنا دون الخروج من المنصة. تُسجل الرسائل وتُوجه فورياً لفريق المطورين.
+                {isEn
+                  ? "Send your question or technical support ticket directly without leaving the platform. Messages are logged and routed straight to the developer."
+                  : "أرسل استفسارك أو تذكرتك البرمجية مباشرة من هنا دون الخروج من المنصة. تُسجل الرسائل وتُوجه فورياً لفريق المطورين."}
               </p>
             </div>
           </div>
@@ -1168,19 +1172,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 flex flex-col gap-1.5">
               <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold">
                 <Send className="w-4 h-4" />
-                <span>إرسال مباشر من داخل المنصة</span>
+                <span>{isEn ? "Direct In-Platform Submission" : "إرسال مباشر من داخل المنصة"}</span>
               </div>
-              <span className="text-xs text-neutral-300">بدون فتح برامج إضافية أو بريد خارجي</span>
-              <span className="text-[10px] text-emerald-400/80 mt-0.5">تواصل آمن ومحمي بالكامل</span>
+              <span className="text-xs text-neutral-300">
+                {isEn ? "No external email client or extra apps required" : "بدون فتح برامج إضافية أو بريد خارجي"}
+              </span>
+              <span className="text-[10px] text-emerald-400/80 mt-0.5">
+                {isEn ? "Fully secured & encrypted channel" : "تواصل آمن ومحمي بالكامل"}
+              </span>
             </div>
 
             <div className="p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 flex flex-col gap-1.5">
               <div className="flex items-center gap-2 text-teal-400 text-xs font-bold">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>تتبع وسرعة الاستجابة</span>
+                <span>{isEn ? "Tracking & Fast Response" : "تتبع وسرعة الاستجابة"}</span>
               </div>
-              <span className="text-xs text-neutral-300">يتم إنشاء رقم تذكرة فريد فورياً</span>
-              <span className="text-[10px] text-teal-400/80 mt-0.5">متابعة دقيقة واستجابة سريعة</span>
+              <span className="text-xs text-neutral-300">
+                {isEn ? "A unique ticket ID is generated immediately" : "يتم إنشاء رقم تذكرة فريد فورياً"}
+              </span>
+              <span className="text-[10px] text-teal-400/80 mt-0.5">
+                {isEn ? "Accurate follow-up & rapid replies" : "متابعة دقيقة واستجابة سريعة"}
+              </span>
             </div>
           </div>
 
@@ -1189,10 +1201,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="flex items-center justify-between">
               <h4 className="font-bold text-xs text-neutral-200 flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-emerald-400" />
-                <span>إرسال تذكرة دعم فني أو استفسار مباشر:</span>
+                <span>
+                  {isEn ? "Submit a Support Ticket or Direct Inquiry:" : "إرسال تذكرة دعم فني أو استفسار مباشر:"}
+                </span>
               </h4>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400">
-                مباشر
+                {isEn ? "Live" : "مباشر"}
               </span>
             </div>
 
@@ -1200,28 +1214,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/50 space-y-2 animate-in fade-in">
                 <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>تم إرسال تذكرتك بنجاح! رقم التذكرة: <span className="font-mono text-white bg-emerald-900/60 px-2 py-0.5 rounded">{ticketSuccess}</span></span>
+                  <span>
+                    {isEn ? "Ticket submitted successfully! Ticket ID: " : "تم إرسال تذكرتك بنجاح! رقم التذكرة: "}
+                    <span className="font-mono text-white bg-emerald-900/60 px-2 py-0.5 rounded">{ticketSuccess}</span>
+                  </span>
                 </div>
                 <p className="text-[11px] text-neutral-300 leading-relaxed">
-                  تم تسجيل رسالتك بنجاح في المنصة وتوجيهها مباشرة إلى الدعم. سيتم مراجعة طلبك والتواصل معك عبر بريدك الإلكتروني المدخل.
+                  {isEn
+                    ? "Your message has been logged and routed directly to support. We will review your request and follow up at your provided email."
+                    : "تم تسجيل رسالتك بنجاح في المنصة وتوجيهها مباشرة إلى الدعم. سيتم مراجعة طلبك والتواصل معك عبر بريدك الإلكتروني المدخل."}
                 </p>
                 <button
                   type="button"
                   onClick={() => setTicketSuccess(null)}
                   className="text-[11px] text-emerald-400 font-bold hover:underline pt-1 cursor-pointer block"
                 >
-                  + إرسال رسالة أو تذكرة أخرى
+                  {isEn ? "+ Send another message or ticket" : "+ إرسال رسالة أو تذكرة أخرى"}
                 </button>
               </div>
             ) : (
               <form onSubmit={handleSendTicket} className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-neutral-300 mb-1">الاسم الكامل:</label>
+                    <label className="block text-[11px] font-medium text-neutral-300 mb-1">
+                      {isEn ? "Full Name:" : "الاسم الكامل:"}
+                    </label>
                     <input
                       type="text"
                       required
-                      placeholder="اكتب اسمك الكود أو الكامل..."
+                      placeholder={isEn ? "Enter your name or handle..." : "اكتب اسمك الكود أو الكامل..."}
                       value={ticketName}
                       onChange={(e) => setTicketName(e.target.value)}
                       className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-xs text-neutral-100 placeholder-neutral-600 focus:outline-none focus:border-emerald-500"
@@ -1229,11 +1250,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-neutral-300 mb-1">البريد الإلكتروني للرد عليك:</label>
+                    <label className="block text-[11px] font-medium text-neutral-300 mb-1">
+                      {isEn ? "Email for Reply:" : "البريد الإلكتروني للرد عليك:"}
+                    </label>
                     <input
                       type="email"
                       required
-                      placeholder="مثال: user@domain.com"
+                      placeholder={isEn ? "e.g. user@domain.com" : "مثال: user@domain.com"}
                       value={ticketContact}
                       onChange={(e) => setTicketContact(e.target.value)}
                       className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-xs text-neutral-100 placeholder-neutral-600 focus:outline-none focus:border-emerald-500"
@@ -1242,13 +1265,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-medium text-neutral-300">نوع التذكرة / الموضوع:</label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" dir="rtl">
+                  <label className="block text-[11px] font-medium text-neutral-300">
+                    {isEn ? "Ticket Category / Topic:" : "نوع التذكرة / الموضوع:"}
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" dir={isEn ? "ltr" : "rtl"}>
                     {[
-                      { value: "مشكلة تقنية في تشغيل الكود", label: "مشكلة تقنية بالكود" },
-                      { value: "استفسار حول مفاتيح الذكاء الاصطناعي", label: "مفاتيح الذكاء AI" },
-                      { value: "اقتراح ميزة أو أداة جديدة", label: "اقتراح ميزة جديدة" },
-                      { value: "استفسار برمجي عام", label: "استفسار برمجي عام" },
+                      {
+                        value: "مشكلة تقنية في تشغيل الكود",
+                        label: isEn ? "Technical / Code Issue" : "مشكلة تقنية بالكود",
+                      },
+                      {
+                        value: "استفسار حول مفاتيح الذكاء الاصطناعي",
+                        label: isEn ? "AI API Keys" : "مفاتيح الذكاء AI",
+                      },
+                      {
+                        value: "اقتراح ميزة أو أداة جديدة",
+                        label: isEn ? "Feature Request" : "اقتراح ميزة جديدة",
+                      },
+                      {
+                        value: "استفسار برمجي عام",
+                        label: isEn ? "General Inquiry" : "استفسار برمجي عام",
+                      },
                     ].map((opt) => {
                       const active = ticketSubject === opt.value;
                       return (
@@ -1270,11 +1307,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-neutral-300 mb-1">تفاصيل الرسالة أو الاستفسار:</label>
+                  <label className="block text-[11px] font-medium text-neutral-300 mb-1">
+                    {isEn ? "Message Details:" : "تفاصيل الرسالة أو الاستفسار:"}
+                  </label>
                   <textarea
                     rows={4}
                     required
-                    placeholder="اشرح استفسارك بالتفصيل أو ضع الأكواد أو المشكلة التي واجهتك..."
+                    placeholder={
+                      isEn
+                        ? "Describe your inquiry in detail or paste the relevant code/issue..."
+                        : "اشرح استفسارك بالتفصيل أو ضع الأكواد أو المشكلة التي واجهتك..."
+                    }
                     value={ticketMessage}
                     onChange={(e) => setTicketMessage(e.target.value)}
                     className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-xs text-neutral-100 placeholder-neutral-600 focus:outline-none focus:border-emerald-500 resize-none"
@@ -1289,12 +1332,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {isSendingTicket ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>جاري إرسال التذكرة للمطور...</span>
+                      <span>{isEn ? "Sending ticket to developer..." : "جاري إرسال التذكرة للمطور..."}</span>
                     </>
                   ) : (
                     <>
                       <Send className="w-3.5 h-3.5" />
-                      <span>إرسال التذكرة الآن (مباشر من المنصة)</span>
+                      <span>{isEn ? "Submit Ticket Now (Direct from Platform)" : "إرسال التذكرة الآن (مباشر من المنصة)"}</span>
                     </>
                   )}
                 </button>
@@ -1463,33 +1506,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Interactive FAQ Accordion into Privacy Tab */}
-          <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3">
+          <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 space-y-3" dir={isEn ? "ltr" : "rtl"}>
             <div className="flex items-center justify-between gap-2">
               <h4 className="font-bold text-xs sm:text-sm text-neutral-100 flex items-center gap-2">
                 <HelpCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>الأسئلة الشائعة والسياسة التقنية</span>
+                <span>{isEn ? "Frequently Asked Questions & Technical Policy" : "الأسئلة الشائعة والسياسة التقنية"}</span>
               </h4>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
-                8 أسئلة
+                {isEn ? "8 FAQs" : "8 أسئلة"}
               </span>
             </div>
 
             <div className="space-y-2 text-xs">
               {[
                 {
-                  tag: "عام",
-                  q: "هل أحتاج لدفع أي رسوم لاستخدام المنصة؟",
-                  a: "لا، المنصة مجانية 100% وتعمل افتراضياً بمحرك ذكاء اصطناعي مجاني، ويمكنك إضافة مفتاحك الخاص إن رغبت في استخدام مزودات أو نماذج إضافية متقدمة.",
+                  tag: isEn ? "General" : "عام",
+                  q: isEn ? "Do I need to pay any fees to use the platform?" : "هل أحتاج لدفع أي رسوم لاستخدام المنصة؟",
+                  a: isEn
+                    ? "No — the platform is 100% free and runs out of the box with a built-in AI engine. You can optionally add your own API keys to unlock additional models or providers."
+                    : "لا، المنصة مجانية 100% وتعمل افتراضياً بمحرك ذكاء اصطناعي مجاني، ويمكنك إضافة مفتاحك الخاص إن رغبت في استخدام مزودات أو نماذج إضافية متقدمة.",
                 },
                 {
-                  tag: "الخصوصية",
-                  q: "هل يتم تخزين مفاتيح الـ API أو الأكواد في خوادمكم؟",
-                  a: "لا إطلاقاً، مفاتيحك ومحادثاتك تُحفظ محلياً على جهازك فقط عبر (LocalStorage) ولا تُخزّن في أي قواعد بيانات خارجية.",
+                  tag: isEn ? "Privacy" : "الخصوصية",
+                  q: isEn
+                    ? "Are my API keys or source code stored on your servers?"
+                    : "هل يتم تخزين مفاتيح الـ API أو الأكواد في خوادمكم؟",
+                  a: isEn
+                    ? "Never. Your keys and conversations are stored strictly locally on your device via LocalStorage and are never saved in any external database."
+                    : "لا إطلاقاً، مفاتيحك ومحادثاتك تُحفظ محلياً على جهازك فقط عبر (LocalStorage) ولا تُخزّن في أي قواعد بيانات خارجية.",
                 },
                 {
-                  tag: "الأتمتة n8n",
-                  q: "لماذا يظهر تسجيل دخول داخل قسم الأتمتة (n8n)؟",
-                  a: "شاشة إنشاء الحساب في قسم الأتمتة خاصة بأداة n8n الرسمية وتعمل محلياً بالكامل على جهازك لإدارة مسارات الأتمتة والوكيل الخاص بك؛ المنصة نفسها لا تطلب أي حساب.",
+                  tag: isEn ? "n8n Automation" : "الأتمتة n8n",
+                  q: isEn
+                    ? "Why does a sign-in screen appear inside the n8n Automation section?"
+                    : "لماذا يظهر تسجيل دخول داخل قسم الأتمتة (n8n)؟",
+                  a: isEn
+                    ? "The account setup screen inside Automation belongs exclusively to the official n8n workflow engine to protect your workflows. FGOM21 AI itself requires zero login."
+                    : "شاشة إنشاء الحساب في قسم الأتمتة خاصة بأداة n8n الرسمية وتعمل محلياً بالكامل على جهازك لإدارة مسارات الأتمتة والوكيل الخاص بك؛ المنصة نفسها لا تطلب أي حساب.",
                 },
                 {
                   tag: isEn ? "Code Studio" : "استوديو الأكواد",
@@ -1502,23 +1555,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 },
                 {
                   tag: "GitHub",
-                  q: "ماذا يقدم مستكشف مستودعات GitHub الجديد؟",
-                  a: "يتيح لك فحص أي مستودع عام، تصفح شجرة الملفات وقراءة الأكواد، توليد حزمة موحدة للذكاء الاصطناعي بأسلوب Repomix، واستعراض الخريطة ثلاثية الأبعاد (3D) ومخطط الطبقات.",
+                  q: isEn
+                    ? "What does the GitHub Repository Inspector offer?"
+                    : "ماذا يقدم مستكشف مستودعات GitHub الجديد؟",
+                  a: isEn
+                    ? "It lets you inspect any public repository, browse the file tree and source code, generate a unified AI digest (Repomix-style), and explore the interactive 3D architecture graph and layer diagram."
+                    : "يتيح لك فحص أي مستودع عام، تصفح شجرة الملفات وقراءة الأكواد، توليد حزمة موحدة للذكاء الاصطناعي بأسلوب Repomix، واستعراض الخريطة ثلاثية الأبعاد (3D) ومخطط الطبقات.",
                 },
                 {
-                  tag: "الأمان",
-                  q: "كيف يعمل فاحص الأمان والثغرات البرمجية (OWASP)؟",
-                  a: "يفحص الكود البرمجي لاكتشاف الثغرات (مثل SQLi و XSS وتسريب المفاتيح) ويقوم بتأمين الكود وتعديله تلقائياً داخل المحرر، كما يتيح فحص أمان المواقع الخارجية وترويساتها.",
+                  tag: isEn ? "Security" : "الأمان",
+                  q: isEn
+                    ? "How does the OWASP Security & Vulnerability Scanner work?"
+                    : "كيف يعمل فاحص الأمان والثغرات البرمجية (OWASP)؟",
+                  a: isEn
+                    ? "It audits source code for vulnerabilities (such as SQLi, XSS, and leaked secrets), helps patch them automatically, and inspects external websites and their security headers."
+                    : "يفحص الكود البرمجي لاكتشاف الثغرات (مثل SQLi و XSS وتسريب المفاتيح) ويقوم بتأمين الكود وتعديله تلقائياً داخل المحرر، كما يتيح فحص أمان المواقع الخارجية وترويساتها.",
                 },
                 {
-                  tag: "النشر والقواعد",
-                  q: "كيف تعمل مساحة النشر واستضافة المواقع ومساعد قواعد البيانات؟",
-                  a: "يمكنك رفع مواقعك الثابتة مباشرة عبر مفتاح Netlify الشخصي والحصول على رابط مباشر، بالإضافة لاستخدام مساعد قواعد البيانات لربط واستعلام قواعد البيانات بسهولة.",
+                  tag: isEn ? "Deploy & DB" : "النشر والقواعد",
+                  q: isEn
+                    ? "How do Site Deployment and the Database Assistant work?"
+                    : "كيف تعمل مساحة النشر واستضافة المواقع ومساعد قواعد البيانات؟",
+                  a: isEn
+                    ? "You can deploy static websites directly using your personal hosting key and get an instant live URL, plus use the Database Assistant to connect and query databases effortlessly."
+                    : "يمكنك رفع مواقعك الثابتة مباشرة عبر مفتاح Netlify الشخصي والحصول على رابط مباشر، بالإضافة لاستخدام مساعد قواعد البيانات لربط واستعلام قواعد البيانات بسهولة.",
                 },
                 {
-                  tag: "النسخ الاحتياطي",
-                  q: "كيف يمكنني حفظ محادثاتي أو نقلها إلى جهاز آخر؟",
-                  a: "من تبويب (النسخ الاحتياطي) في الإعدادات يمكنك تصدير جميع محادثاتك كملف JSON أو Markdown، أو توليد كود استعادة مشفر لنقلها إلى أي متصفح أو جهاز آخر.",
+                  tag: isEn ? "Backups" : "النسخ الاحتياطي",
+                  q: isEn
+                    ? "How can I save my chats or transfer them to another device?"
+                    : "كيف يمكنني حفظ محادثاتي أو نقلها إلى جهاز آخر؟",
+                  a: isEn
+                    ? "From the Chat Backups tab in Settings, you can export all conversations as JSON or Markdown, or generate an AES-256 encrypted 60-character transfer key to restore them on any other device."
+                    : "من تبويب (النسخ الاحتياطي) في الإعدادات يمكنك تصدير جميع محادثاتك كملف JSON أو Markdown، أو توليد كود استعادة مشفر لنقلها إلى أي متصفح أو جهاز آخر.",
                 },
               ].map((item, idx) => {
                 const isExpanded = openFaqIdx === idx;
@@ -1534,7 +1603,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setOpenFaqIdx(isExpanded ? null : idx)}
-                      className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-right cursor-pointer"
+                      className={`w-full px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer ${
+                        isEn ? "text-left" : "text-right"
+                      }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-bold shrink-0">
@@ -2167,7 +2238,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
       {/* 4. Founder & Platform Story Tab */}
       {activeTab === "story" && (
-        <StorySection />
+        <StorySection language={language} />
       )}
           </div>
         </div>

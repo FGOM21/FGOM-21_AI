@@ -10,6 +10,8 @@ import {
   Info,
   Key,
   Plus,
+  Mic,
+  MicOff,
 } from "lucide-react";
 import {
   ChatMessage as ChatMessageType,
@@ -118,6 +120,10 @@ export default function App() {
   const [inputPrompt, setInputPrompt] = useState("");
   const [uploadedFiles, setUploadedFiles] = useState<CodeFile[]>([]);
   const fileUploadTriggerRef = useRef<(() => void) | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const speechRecognitionRef = useRef<any>(null);
+  const voiceBaseTextRef = useRef("");
   const [previewModalFile, setPreviewModalFile] = useState<CodeFile | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -149,6 +155,10 @@ export default function App() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
   }, [settings.language]);
+
+  useEffect(() => {
+    document.documentElement.classList.remove("theme-light");
+  }, []);
 
   // OAuth providers return the customer to the workspace after consent. Reopen
   // the relevant panel so the successful connection is immediately visible.
@@ -487,6 +497,22 @@ export default function App() {
       else if (currentProvider === "mistral") currentCustomKey = settings.apiKeys?.mistral || "";
       else if (currentProvider === "cloudflare") currentCustomKey = settings.apiKeys?.cloudflareToken || settings.cfApiToken || "";
 
+      // Persistent Smart AI Long-Term Memory across sessions (up to 60 remembered facts & searches)
+      let memoryContext = "";
+      try {
+        const memKey = "fgom21_ai_memory_v1";
+        const stored: string[] = JSON.parse(localStorage.getItem(memKey) || "[]");
+        const lastUserText = String(conversationMessages[conversationMessages.length - 1]?.content || "");
+        const cleanPrompt = lastUserText.replace(/\s+/g, " ").trim();
+        if (cleanPrompt.length >= 6 && cleanPrompt.length <= 260) {
+          const updated = [cleanPrompt, ...stored.filter((item) => item !== cleanPrompt)].slice(0, 60);
+          localStorage.setItem(memKey, JSON.stringify(updated));
+          memoryContext = updated.slice(1, 25).map((m, i) => `${i + 1}. ${m}`).join("\n");
+        } else if (stored.length > 0) {
+          memoryContext = stored.slice(0, 25).map((m, i) => `${i + 1}. ${m}`).join("\n");
+        }
+      } catch (_) {}
+
       // Try streaming endpoint
       const response = await fetch("/api/chat/stream", {
         method: "POST",
@@ -495,6 +521,7 @@ export default function App() {
           messages: conversationMessages,
           model: activeModel,
           developerMode,
+          memoryContext,
           language: "auto",
           customSystemPrompt: settings.customSystemPrompt || "",
           provider: currentProvider,
@@ -606,6 +633,38 @@ export default function App() {
               hasReceivedError = true;
               break;
             }
+            if (parsed.status) {
+              setSessions((prev) =>
+                prev.map((s) =>
+                  s.id === targetSessionId
+                    ? {
+                        ...s,
+                        messages: s.messages.map((m) =>
+                          m.id === assistantMessageId
+                            ? { ...m, researchStatus: String(parsed.status) }
+                            : m
+                        ),
+                      }
+                    : s
+                )
+              );
+            }
+            if (parsed.research) {
+              setSessions((prev) =>
+                prev.map((s) =>
+                  s.id === targetSessionId
+                    ? {
+                        ...s,
+                        messages: s.messages.map((m) =>
+                          m.id === assistantMessageId
+                            ? { ...m, research: parsed.research, researchStatus: undefined }
+                            : m
+                        ),
+                      }
+                    : s
+                )
+              );
+            }
             if (parsed.text) {
               if (parsed.modelUsed) finalModelName = parsed.modelUsed;
               // Push characters into typewriter queue for natural smooth typing
@@ -641,6 +700,7 @@ export default function App() {
                         displayedContent ||
                         "تمت معالجة الطلب ولكن لم يتم إرجاع نص كافٍ.",
                       isStreaming: false,
+                      researchStatus: undefined,
                       error: hasReceivedError,
                       modelUsed: finalModelName || m.modelUsed,
                     }
@@ -689,6 +749,90 @@ export default function App() {
   const handleStopGeneration = () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
+    }
+  };
+
+  // Cleanup speech recognition on unmount
+  useEffect(() => {
+    return () => {
+      try {
+        speechRecognitionRef.current?.stop();
+      } catch (_) {}
+    };
+  }, []);
+
+  const handleToggleVoiceInput = () => {
+    setVoiceError("");
+    const isEnglishUi = settings.language === "en";
+
+    if (isListening) {
+      try {
+        speechRecognitionRef.current?.stop();
+      } catch (_) {}
+      setIsListening(false);
+      return;
+    }
+
+    const SpeechRecognitionAPI =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognitionAPI) {
+      setVoiceError(
+        isEnglishUi
+          ? "Voice input is not supported in this browser. Try Chrome, Edge, or Safari."
+          : "الإدخال الصوتي غير مدعوم في هذا المتصفح. جرّب Chrome أو Edge أو Safari."
+      );
+      setTimeout(() => setVoiceError(""), 4500);
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognitionAPI();
+      recognition.lang = isEnglishUi ? "en-US" : "ar-SA";
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      voiceBaseTextRef.current = inputPrompt.trim() ? `${inputPrompt.trim()} ` : "";
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognition.onresult = (event: any) => {
+        let finalTranscript = "";
+        let interimTranscript = "";
+        for (let i = 0; i < event.results.length; i++) {
+          const piece = event.results[i][0]?.transcript || "";
+          if (event.results[i].isFinal) {
+            finalTranscript += piece + " ";
+          } else {
+            interimTranscript += piece;
+          }
+        }
+        const combined = `${voiceBaseTextRef.current}${finalTranscript}${interimTranscript}`.trimStart();
+        setInputPrompt(combined);
+      };
+
+      recognition.onerror = (event: any) => {
+        setIsListening(false);
+        if (event?.error === "not-allowed" || event?.error === "service-not-allowed") {
+          setVoiceError(
+            isEnglishUi
+              ? "Microphone permission denied. Please allow mic access in your browser."
+              : "تم رفض إذن المايكروفون. يرجى السماح بالوصول للمايكروفون من إعدادات المتصفح."
+          );
+          setTimeout(() => setVoiceError(""), 4500);
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      speechRecognitionRef.current = recognition;
+      recognition.start();
+    } catch (_) {
+      setIsListening(false);
     }
   };
 
@@ -883,8 +1027,8 @@ export default function App() {
           )}
         </div>
 
-        {/* Input & File Upload Area */}
-        <div className="shrink-0 border-t border-neutral-800 bg-neutral-950/95 px-3 py-2.5 sm:p-4 lg:px-6 lg:py-3">
+        {/* Input & File Upload Area — Floating clean composer */}
+        <div className="shrink-0 bg-transparent px-3 pb-3 pt-1 sm:px-4 sm:pb-4 lg:px-6 lg:pb-5">
           <div className="mx-auto max-w-6xl space-y-2">
             {/* File Upload Zone / Attached Files (compact mode: triggered via '+' button inside input) */}
             <FileUploadArea
@@ -898,28 +1042,92 @@ export default function App() {
               triggerRef={fileUploadTriggerRef}
             />
 
+            {/* Voice Status / Error Indicator */}
+            {isListening && (
+              <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300 animate-in fade-in duration-150">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-red-500 animate-ping shrink-0" />
+                  <span className="font-semibold">
+                    {isEn ? "Listening... Speak clearly in English or Arabic" : "جاري الاستماع... تكلّم الآن وسيتحول صوتك إلى نص"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleVoiceInput}
+                  className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-200 transition-colors cursor-pointer"
+                >
+                  {isEn ? "Stop" : "إيقاف"}
+                </button>
+              </div>
+            )}
+            {voiceError && (
+              <p role="alert" className="px-2 text-[11px] text-amber-300">
+                {voiceError}
+              </p>
+            )}
+
             {/* Input Box */}
-            <div className="relative rounded-3xl border border-neutral-800/90 bg-neutral-900/90 focus-within:border-emerald-500/70 shadow-lg transition-all">
-              {/* Sleek Circular '+' Attach Files Button */}
-              <button
-                type="button"
-                onClick={() => fileUploadTriggerRef.current?.()}
-                disabled={isLoading}
-                aria-label={isEn ? "Attach project files, images, or ZIP" : "إرفاق ملفات المشروع أو صور أو ZIP"}
-                title={isEn ? "Attach files, images, or ZIP (up to 50)" : "إرفاق ملفات أو صور أو ZIP (حتى 50 ملفاً)"}
+            <div className={`relative rounded-3xl border bg-neutral-900/95 backdrop-blur-md shadow-2xl shadow-black/50 transition-all ${
+              isListening
+                ? "border-red-500/60 ring-2 ring-red-500/15"
+                : "border-neutral-800/90 focus-within:border-emerald-500/70"
+            }`}>
+              {/* Leading Buttons: '+' Attach Files + Sleek Voice Mic right next to '+' */}
+              <div
                 className={`absolute ${
                   isEn ? "left-2.5" : "right-2.5"
-                } top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-neutral-800/80 hover:bg-neutral-700/90 text-neutral-200 hover:text-white flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed z-10`}
+                } top-1/2 -translate-y-1/2 flex items-center gap-1 z-10`}
               >
-                <Plus className="w-5 h-5 stroke-[2]" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => fileUploadTriggerRef.current?.()}
+                  disabled={isLoading}
+                  aria-label={isEn ? "Attach project files, images, or ZIP" : "إرفاق ملفات المشروع أو صور أو ZIP"}
+                  title={isEn ? "Attach files, images, or ZIP (up to 50)" : "إرفاق ملفات أو صور أو ZIP (حتى 50 ملفاً)"}
+                  className="w-9 h-9 rounded-full bg-neutral-800/80 hover:bg-neutral-700/90 text-neutral-200 hover:text-white flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Plus className="w-5 h-5 stroke-[2]" />
+                </button>
+
+                <button
+                  type="button"
+                  id="voice-input-btn"
+                  onClick={handleToggleVoiceInput}
+                  disabled={isLoading}
+                  aria-label={
+                    isListening
+                      ? isEn ? "Stop voice input" : "إيقاف التسجيل الصوتي"
+                      : isEn ? "Voice input" : "التحدث بالصوت"
+                  }
+                  title={
+                    isListening
+                      ? isEn ? "Stop listening" : "إيقاف الاستماع"
+                      : isEn ? "Speak your prompt" : "تكلّم بالصوت (عربي / إنجليزي)"
+                  }
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:opacity-40 disabled:cursor-not-allowed ${
+                    isListening
+                      ? "bg-red-500/20 border border-red-500/60 text-red-400 shadow-md shadow-red-950/40 animate-pulse"
+                      : "bg-transparent hover:bg-neutral-800/80 text-neutral-200 hover:text-white"
+                  }`}
+                >
+                  {isListening ? (
+                    <MicOff className="w-[19px] h-[19px] stroke-[2]" />
+                  ) : (
+                    <Mic className="w-[19px] h-[19px] stroke-[2]" />
+                  )}
+                </button>
+              </div>
 
               <textarea
                 ref={textareaRef}
                 id="chat-input-textarea"
                 rows={1}
                 placeholder={
-                  isEn
+                  isListening
+                    ? isEn
+                      ? "Listening..."
+                      : "جاري الاستماع..."
+                    : isEn
                     ? developerMode
                       ? "Ask your question (Dev Mode)..."
                       : "Ask in English or Arabic..."
@@ -932,12 +1140,15 @@ export default function App() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
+                    if (isListening) handleToggleVoiceInput();
                     handleSendMessage();
                   }
                 }}
                 disabled={isLoading}
                 dir={inputPrompt.trim() ? "auto" : uiDir}
-                className={`block w-full min-h-[52px] sm:min-h-[54px] max-h-40 bg-transparent px-13 sm:px-14 ${
+                className={`block w-full min-h-[52px] sm:min-h-[54px] max-h-40 bg-transparent ${
+                  isEn ? "pl-24 pr-14" : "pr-24 pl-14"
+                } ${
                   inputPrompt.trim()
                     ? ""
                     : isEn
@@ -952,13 +1163,13 @@ export default function App() {
                 }`}
               />
 
-              {/* Action Buttons inside Textarea */}
+              {/* Send / Stop Action Button */}
               <div className={`absolute ${isEn ? "right-2.5" : "left-2.5"} top-1/2 -translate-y-1/2 flex items-center gap-1.5`} dir="ltr">
                 {isLoading ? (
                   <button
                     type="button"
                     onClick={handleStopGeneration}
-                    className="p-2 rounded-xl bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 transition-all flex items-center gap-1 text-xs"
+                    className="p-2 rounded-full bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 transition-all flex items-center gap-1 text-xs cursor-pointer focus:outline-none"
                     title={isEn ? "Stop generation" : "إيقاف التوليد"}
                   >
                     <StopCircle className="w-4 h-4" />
@@ -968,9 +1179,12 @@ export default function App() {
                   <button
                     type="button"
                     id="send-message-btn"
-                    onClick={() => handleSendMessage()}
+                    onClick={() => {
+                      if (isListening) handleToggleVoiceInput();
+                      handleSendMessage();
+                    }}
                     disabled={!inputPrompt.trim() && uploadedFiles.length === 0}
-                    className={`p-2 rounded-xl transition-all ${
+                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 ${
                       inputPrompt.trim() || uploadedFiles.length > 0
                         ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-950/50 cursor-pointer"
                         : "bg-neutral-800 text-neutral-500 cursor-not-allowed"

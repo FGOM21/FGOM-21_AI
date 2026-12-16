@@ -17,6 +17,7 @@ import helmet from "helmet";
 import * as ArcjetModule from "@arcjet/node";
 import { shield, detectBot, tokenBucket } from "@arcjet/node";
 import { runUnifiedSecurityObservatory } from "./server/securityObservatory.ts";
+import { runWebResearch, extractFirstPublicUrl, shouldAutoRunWebSearch } from "./server/webResearch.ts";
 
 dotenv.config();
 
@@ -215,6 +216,8 @@ const platformContentSecurityPolicy = {
       "https://fgom21-vscode-studio.onrender.com",
       "https://fgom21-n8n-engine-3hjm.onrender.com",
       "https://fgom-21-n8n-0eph.onrender.com",
+      "https://www.youtube.com",
+      "https://www.youtube-nocookie.com",
       "blob:",
     ],
   },
@@ -503,6 +506,110 @@ for (const route of PROXY_ROUTES) {
     req.pipe(proxyReq, { end: true });
   });
 }
+
+// 🛡️ Strict API Origin/CORS Guard + Built-in Fallback Rate Limiter
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://fgom21-ai-7jgc.onrender.com",
+  ...(process.env.APP_URL ? [process.env.APP_URL.trim().replace(/\/$/, "")] : []),
+  ...(process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim().replace(/\/$/, "")).filter(Boolean)
+    : []),
+];
+
+function isAllowedApiOrigin(origin: string, reqHost?: string): boolean {
+  try {
+    const parsed = new URL(origin);
+    const normalized = `${parsed.protocol}//${parsed.host}`;
+    if (reqHost && parsed.host === reqHost) return true;
+    if (DEFAULT_ALLOWED_ORIGINS.includes(normalized)) return true;
+    if (
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
+      (parsed.protocol === "http:" || parsed.protocol === "https:")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function apiOriginGuardMiddleware(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  if (req.path === "/health") return next();
+
+  const origin = req.headers.origin;
+  if (origin) {
+    if (!isAllowedApiOrigin(origin, req.get("host"))) {
+      console.warn(`🚫 [CORS Blocked] Unauthorized Origin: ${origin} -> ${req.method} ${req.originalUrl}`);
+      return res.status(403).json({
+        error: "غير مصرح بالوصول من هذا النطاق الخارجي (Origin Not Allowed).",
+        code: "ORIGIN_NOT_ALLOWED",
+      });
+    }
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With");
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    if (req.method === "OPTIONS") {
+      return res.status(204).end();
+    }
+  }
+  return next();
+}
+
+const fallbackRateBuckets = new Map<string, { count: number; resetAt: number }>();
+const RATE_WINDOW_MS = 60 * 1000;
+const HEAVY_API_PATH_RE = /^\/(chat|chat\/stream|studio\/run-code|hosting\/deploy)(\/|$)/;
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, bucket] of fallbackRateBuckets.entries()) {
+    if (bucket.resetAt <= now) {
+      fallbackRateBuckets.delete(key);
+    }
+  }
+}, 5 * 60 * 1000).unref();
+
+function fallbackRateLimitMiddleware(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  if (req.path === "/health" || req.method === "OPTIONS") return next();
+
+  const isHeavy = HEAVY_API_PATH_RE.test(req.path);
+  const maxRequests = isHeavy ? 25 : 80;
+  const clientIp = (req.ip || req.socket.remoteAddress || "unknown").toString();
+  const bucketKey = `${isHeavy ? "heavy" : "std"}:${clientIp}`;
+  const now = Date.now();
+  const current = fallbackRateBuckets.get(bucketKey);
+
+  if (!current || current.resetAt <= now) {
+    fallbackRateBuckets.set(bucketKey, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return next();
+  }
+
+  current.count += 1;
+  if (current.count > maxRequests) {
+    const retryAfterSec = Math.max(1, Math.ceil((current.resetAt - now) / 1000));
+    res.setHeader("Retry-After", String(retryAfterSec));
+    console.warn(`🛡️ [Fallback Rate Limit] IP: ${clientIp} exceeded ${maxRequests}/min on ${req.originalUrl}`);
+    return res.status(429).json({
+      error: "تم تجاوز الحد المسموح به من الطلبات مؤقتاً. يرجى الانتظار قليلاً ثم المحاولة مجدداً. / Too many requests. Please wait a moment and try again.",
+      code: "RATE_LIMIT_EXCEEDED",
+      retryAfter: retryAfterSec,
+    });
+  }
+
+  return next();
+}
+
+app.use("/api", apiOriginGuardMiddleware, fallbackRateLimitMiddleware);
 
 // Accept up to 50 code files or reference images in one chat request.
 app.use("/api/studio/run-code", express.json({ limit: "256kb" }));
@@ -807,8 +914,12 @@ function detectLatestUserLanguage(
   for (let i = messages.length - 1; i >= 0; i--) {
     const msg = messages[i];
     if (msg?.role === "user" && typeof msg.content === "string" && msg.content.trim()) {
-      // Strip fenced code blocks so code identifiers don't skew prose language detection
-      const prose = msg.content.replace(/```[\s\S]*?```/g, " ").trim();
+      // Strip fenced code blocks and URLs so code/links don't skew prose language detection
+      const prose = msg.content
+        .replace(/```[\s\S]*?```/g, " ")
+        .replace(/https?:\/\/\S+/gi, " ")
+        .replace(/\b(?:www\.)?[a-z0-9-]+\.(?:com|org|net|io|ai|dev|app|sa|ae|gov|edu|co|me|cloud|tech|store|shop|site|gg|tv)\S*/gi, " ")
+        .trim();
       const arabicChars = (prose.match(/[\u0600-\u06FF]/g) || []).length;
       const latinChars = (prose.match(/[A-Za-z]/g) || []).length;
 
@@ -847,6 +958,8 @@ function buildSystemPrompt(
 1. Always place code inside properly fenced code blocks (\`\`\`language) with the exact language identifier (e.g., \`\`\`typescript, \`\`\`python, \`\`\`html).
 2. Include concise, meaningful English comments inside complex code sections.
 3. Provide production-ready, copy-pasteable solutions rather than vague placeholders.
+4. 🎓 Pro Exam, Homework & Visual Solver: Whenever the user uploads an image, exam, quiz, math/science/programming problem, or worksheet, read EVERY visible question carefully, solve each one accurately step-by-step, clearly highlight the final answer (e.g., **✅ Final Answer: ...**), and explain why concisely.
+5. 🎯 Strict Precision & Focus: Follow the user's exact words, count, and scope. If they ask for ONE specific item or the latest item, give ONLY that exact item cleanly without unnecessary filler.
 `;
   } else if (langMode === "bilingual") {
     prompt = `You are "FGOM21 AI", an enterprise-grade Bilingual (Arabic & English) AI Software Engineering & Architecture Assistant powered by (${modelInfo.name}).
@@ -864,6 +977,8 @@ You communicate professionally in BOTH English and Arabic in every response:
 2. جميع الأكواد البرمجية يجب أن تكون داخل كتل كودية (\`\`\`language) محددة اللغة بدقة (مثل: \`\`\`python، \`\`\`typescript، \`\`\`html).
 3. أضف تعليقات واضحة داخل الكود تشرح الأجزاء المعقدة.
 4. لا تفترض أشياء غير منطقية، واقترح حلولاً عملية قابلة للنسخ والتشغيل المباشر.
+5. 🎓 حلّال الاختبارات والمسائل والصور الاحترافي: إذا رفع المستخدم صورة اختبار أو واجب أو مسألة (رياضيات، فيزياء، برمجة، إنجليزي، أو اختيار من متعدد) أو ملفاً غير مفهوم، اقرأ كل سؤال بدقة كاملة، وحلّ كل سؤال خطوة بخطوة بشرح مبسط ومنظّم، ثم أبرز الإجابة النهائية بوضوح تام (مثل: **✅ الإجابة الصحيحة: ...**) مع سبب الاختيار باختصار.
+6. 🎯 دقة وتركيز كامل على طلب المستخدم: التزم حرفياً بما طلبه المستخدم من عدد وتفاصيل؛ إذا طلب شيئاً واحداً فقط أو آخر/أحدث شيء، أعطه هذا الشيء الواحد بدقة ومباشرة بدون حشو أو تشتيت.
 `;
   } else {
     // "auto" — seamless native-level bilingual assistant (Arabic + English)
@@ -4012,6 +4127,8 @@ app.post("/api/chat", arcjetSecurityMiddleware, async (req, res) => {
       apiKey = "",
       language = "auto",
       customSystemPrompt = "",
+      webSearch = false,
+      memoryContext = "",
     } = req.body;
 
     const effectiveLanguage = detectLatestUserLanguage(messages, language);
@@ -4039,12 +4156,21 @@ app.post("/api/chat", arcjetSecurityMiddleware, async (req, res) => {
     }
     res.setHeader("X-FGOM-Requests-Remaining", String(quota.remaining));
 
+    const combinedCustomPrompt = [
+      typeof customSystemPrompt === "string" ? customSystemPrompt.trim() : "",
+      typeof memoryContext === "string" && memoryContext.trim()
+        ? `\n[Persistent User Memory & Context across sessions — use naturally without repeating verbatim]:\n${memoryContext.trim().slice(0, 1800)}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
     const systemPrompt = buildSystemPrompt(
       model,
       Boolean(developerMode),
       files?.length || 0,
       effectiveLanguage,
-      typeof customSystemPrompt === "string" ? customSystemPrompt : ""
+      combinedCustomPrompt
     );
     const selectedModel = MODELS.find((m) => m.id === model) || MODELS[0];
 
@@ -4185,6 +4311,8 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
       cfAccountId = "",
       language = "auto",
       customSystemPrompt = "",
+      webSearch = false,
+      memoryContext = "",
     } = req.body;
 
     const effectiveLanguage = detectLatestUserLanguage(messages, language);
@@ -4212,12 +4340,21 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
     }
     res.setHeader("X-FGOM-Requests-Remaining", String(quota.remaining));
 
+    const combinedCustomPrompt = [
+      typeof customSystemPrompt === "string" ? customSystemPrompt.trim() : "",
+      typeof memoryContext === "string" && memoryContext.trim()
+        ? `\n[Persistent User Memory & Context across sessions — use naturally without repeating verbatim]:\n${memoryContext.trim().slice(0, 1800)}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
     const systemPrompt = buildSystemPrompt(
       model,
       Boolean(developerMode),
       files?.length || 0,
       effectiveLanguage,
-      typeof customSystemPrompt === "string" ? customSystemPrompt : ""
+      combinedCustomPrompt
     );
     const selectedModel = MODELS.find((m) => m.id === model) || MODELS[0];
 
@@ -4258,6 +4395,48 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
         ...messagesWithFiles[lastIndex],
         content: `${filesContext}\n\n${messagesWithFiles[lastIndex].content}`,
       };
+    }
+
+    // 🌐 Smart Web Research & Website Multi-Angle Visual Analyzer
+    const latestUserMessageRaw =
+      messagesWithFiles.length > 0 && messagesWithFiles[messagesWithFiles.length - 1]?.role === "user"
+        ? String(messages[messages.length - 1]?.content || "")
+        : "";
+
+    const hasAttachedAnyFiles = Array.isArray(files) && files.length > 0;
+    const detectedUrlForStatus = extractFirstPublicUrl(latestUserMessageRaw);
+    const shouldRunResearch =
+      Boolean(webSearch) ||
+      Boolean(detectedUrlForStatus) ||
+      shouldAutoRunWebSearch(latestUserMessageRaw, hasAttachedAnyFiles);
+
+    if (shouldRunResearch && latestUserMessageRaw.trim()) {
+      const statusMsg = detectedUrlForStatus
+        ? isEnReq
+          ? "Inspecting website & capturing multi-angle previews..."
+          : "جاري فحص الموقع والتقاط صور من عدة زوايا..."
+        : isEnReq
+        ? "Searching the web for images & trusted sources..."
+        : "جاري البحث في الويب وجلب الصور والمصادر...";
+      res.write(`data: ${JSON.stringify({ status: statusMsg })}\n\n`);
+
+      try {
+        const researchResult = await runWebResearch(latestUserMessageRaw, {
+          forceSearch: Boolean(webSearch),
+          language: isEnReq ? "en" : "ar",
+        });
+
+        if (researchResult) {
+          res.write(`data: ${JSON.stringify({ research: researchResult.payload })}\n\n`);
+          const lastIndex = messagesWithFiles.length - 1;
+          messagesWithFiles[lastIndex] = {
+            ...messagesWithFiles[lastIndex],
+            content: `${messagesWithFiles[lastIndex].content}\n\n${researchResult.promptContext}`,
+          };
+        }
+      } catch (researchErr) {
+        console.warn("Web research warning (continuing with AI reply):", researchErr);
+      }
     }
 
     const hasStreamImages = Array.isArray(files) && files.some((f: any) => Boolean(f?.isImage || f?.dataUrl));

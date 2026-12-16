@@ -13,6 +13,11 @@ import {
   Maximize2,
   X,
   Download,
+  Globe,
+  ExternalLink,
+  Loader2,
+  Layers,
+  Play,
 } from "lucide-react";
 import { ChatMessage as ChatMessageType, ChatFontSize } from "../types";
 import { CodeBlock } from "./CodeBlock";
@@ -36,7 +41,12 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   language = "ar",
 }) => {
   const [copied, setCopied] = useState(false);
-  const [lightboxImage, setLightboxImage] = useState<{ src: string; name: string } | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<{ src: string; name: string; sourceUrl?: string } | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [showAllVisuals, setShowAllVisuals] = useState(false);
+  const [activeYouTubeId, setActiveYouTubeId] = useState<string | null>(null);
+  const markImageFailed = (url: string) =>
+    setFailedImages((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
   const isAssistant = message.role === "assistant";
   const isEn = language === "en";
   // Auto-detect text direction for prose so English replies align left cleanly even in Arabic UI
@@ -215,45 +225,506 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             </div>
           )}
 
-          {/* Fullscreen Image Lightbox */}
+          {/* Fullscreen Image Lightbox — Responsive for Desktop & Mobile */}
           {lightboxImage && (
             <div
               onClick={() => setLightboxImage(null)}
-              className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
+              className="fixed inset-0 z-50 bg-black/92 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6"
+              dir={isEn ? "ltr" : "rtl"}
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="relative max-w-4xl w-full max-h-[90vh] flex flex-col items-center gap-3"
+                className="relative max-w-5xl w-full max-h-[92vh] flex flex-col gap-3 rounded-2xl border border-white/10 bg-neutral-950/95 p-3 sm:p-4 shadow-2xl"
               >
-                <div className="w-full flex items-center justify-between px-2">
-                  <span className="text-sm font-medium text-neutral-200 flex items-center gap-2 truncate">
+                <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-white/10">
+                  <span className="text-xs sm:text-sm font-semibold text-neutral-100 flex items-center gap-2 min-w-0">
                     <ImageIcon className="w-4 h-4 text-emerald-400 shrink-0" />
                     <span className="truncate">{lightboxImage.name}</span>
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-end gap-2 shrink-0">
+                    {lightboxImage.sourceUrl && (
+                      <a
+                        href={lightboxImage.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-semibold text-emerald-200 whitespace-nowrap transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                        <span>{isEn ? "Open Source" : "فتح المصدر"}</span>
+                      </a>
+                    )}
                     <a
                       href={lightboxImage.src}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       download={lightboxImage.name}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white whitespace-nowrap transition-colors"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      {isEn ? "Download" : "تحميل"}
+                      <Download className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isEn ? "Download" : "تحميل"}</span>
                     </a>
                     <button
                       type="button"
                       onClick={() => setLightboxImage(null)}
-                      className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                      aria-label={isEn ? "Close preview" : "إغلاق المعاينة"}
+                      className="p-2 rounded-xl bg-white/10 hover:bg-red-500/25 hover:text-red-200 text-white transition-colors cursor-pointer shrink-0"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
-                <img
-                  src={lightboxImage.src}
-                  alt={lightboxImage.name}
-                  className="max-h-[80vh] max-w-full rounded-2xl border border-white/10 shadow-2xl object-contain"
-                />
+                <div className="w-full max-h-[78vh] overflow-y-auto rounded-xl bg-black/80 flex items-center justify-center p-1 sm:p-2">
+                  <img
+                    src={lightboxImage.src}
+                    alt={lightboxImage.name}
+                    className={
+                      lightboxImage.src.includes("fullPage=true")
+                        ? "w-full h-auto rounded-lg object-contain"
+                        : "max-w-full max-h-[74vh] w-auto h-auto rounded-lg object-contain"
+                    }
+                  />
+                </div>
               </div>
+            </div>
+          )}
+
+          {/* Live Research Status Pill */}
+          {isAssistant && message.researchStatus && !message.research && message.isStreaming && (
+            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs sm:text-sm text-emerald-300">
+              <Loader2 className="w-4 h-4 animate-spin text-emerald-400 shrink-0" />
+              <span>{message.researchStatus}</span>
+            </div>
+          )}
+
+          {/* 🌐 Rich Web Search & Website Multi-Angle Visual Results */}
+          {isAssistant && message.research && (
+            <div className="space-y-4 pt-1 pb-2" dir={isEn ? "ltr" : "rtl"}>
+              {/* Mode A: Website Deep Visual & Multi-Angle Showcase */}
+              {message.research.mode === "url" && message.research.website && (
+                <div className="rounded-2xl border border-neutral-800/90 bg-neutral-950/75 overflow-hidden shadow-xl shadow-black/40">
+                  {/* Website Header */}
+                  <div className="px-4 py-3 border-b border-neutral-800/80 flex flex-wrap items-center justify-between gap-3 bg-neutral-900/60">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {message.research.website.favicon && !failedImages[message.research.website.favicon] ? (
+                        <img
+                          src={message.research.website.favicon}
+                          alt={message.research.website.domain}
+                          onError={() => markImageFailed(message.research!.website!.favicon!)}
+                          className="w-8 h-8 rounded-lg bg-neutral-900 border border-neutral-700/80 p-1 shrink-0 object-contain"
+                        />
+                      ) : (
+                        <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                          <Globe className="w-4 h-4 text-emerald-400" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <h4 className="text-sm sm:text-base font-bold text-white truncate">
+                          {message.research.website.title}
+                        </h4>
+                        <p className="text-xs text-neutral-400 font-mono truncate" dir="ltr">
+                          {message.research.website.domain}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {message.research.website.techHints?.slice(0, 4).map((tech) => (
+                        <span
+                          key={tech}
+                          className="text-[11px] px-2 py-0.5 rounded-full bg-neutral-800/90 border border-neutral-700/80 text-neutral-300 font-mono"
+                        >
+                          {tech}
+                        </span>
+                      ))}
+                      <a
+                        href={message.research.website.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors shadow-sm"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        {isEn ? "Visit Site" : "زيارة الموقع"}
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* Multi-Angle Screenshots & Page Visuals Grid (up to 20 views) */}
+                  {(() => {
+                    const validShots = message.research!.website!.screenshots.filter((s) => !failedImages[s.url]);
+                    if (validShots.length === 0) return null;
+                    const visibleShots = showAllVisuals ? validShots : validShots.slice(0, 6);
+                    return (
+                      <div className="p-3.5 space-y-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-300">
+                            <Layers className="w-3.5 h-3.5 text-emerald-400" />
+                            <span>
+                              {isEn
+                                ? `Website Previews from Multiple Angles (${validShots.length} views · Click to zoom)`
+                                : `صور ومعاينة الموقع من عدة زوايا (${validShots.length} صورة · اضغط للتكبير)`}
+                            </span>
+                          </div>
+                          {validShots.length > 6 && (
+                            <button
+                              type="button"
+                              onClick={() => setShowAllVisuals((prev) => !prev)}
+                              className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 transition-colors cursor-pointer"
+                            >
+                              {showAllVisuals
+                                ? isEn
+                                  ? "Show less"
+                                  : "عرض أقل"
+                                : isEn
+                                ? `Show all (${validShots.length})`
+                                : `عرض الكل (${validShots.length})`}
+                            </button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {visibleShots.map((shot, idx) => (
+                            <button
+                              key={`shot-${idx}-${shot.url}`}
+                              type="button"
+                              onClick={() =>
+                                setLightboxImage({
+                                  src: shot.url,
+                                  name: shot.label || shot.title || message.research!.website!.title,
+                                  sourceUrl: shot.sourceUrl || message.research!.website!.url,
+                                })
+                              }
+                              className="group relative rounded-xl overflow-hidden bg-neutral-900 border border-neutral-800 hover:border-emerald-500/60 transition-all text-start cursor-pointer shadow-md"
+                            >
+                              <div className="aspect-[16/10] w-full overflow-hidden bg-neutral-950">
+                                <img
+                                  src={shot.url}
+                                  alt={shot.title || shot.label || "Website preview"}
+                                  loading="lazy"
+                                  onError={() => markImageFailed(shot.url)}
+                                  className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]"
+                                />
+                              </div>
+                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/80 border border-white/15 text-[11px] font-medium text-white">
+                                  <Maximize2 className="w-3 h-3 text-emerald-400" />
+                                  {isEn ? "Zoom" : "تكبير"}
+                                </span>
+                              </div>
+                              <div className="px-2.5 py-2 bg-neutral-950/95 border-t border-neutral-800/80 flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold text-neutral-200 truncate">
+                                  {shot.label || shot.title}
+                                </span>
+                                <ImageIcon className="w-3 h-3 text-emerald-400 shrink-0" />
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {/* Mode C: Dedicated YouTube Video Showcase (when pasting a YouTube link) */}
+              {message.research.mode === "youtube" && message.research.videos && message.research.videos[0] && (() => {
+                const yt = message.research!.videos![0];
+                const isPlaying = activeYouTubeId === yt.videoId;
+                return (
+                  <div className="rounded-2xl border border-red-500/25 bg-neutral-950/80 overflow-hidden shadow-xl shadow-black/40">
+                    <div className="px-4 py-3 border-b border-neutral-800/80 flex flex-wrap items-center justify-between gap-3 bg-neutral-900/60">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-8 h-8 rounded-lg bg-red-600/20 border border-red-500/40 flex items-center justify-center shrink-0">
+                          <Play className="w-4 h-4 text-red-400 fill-red-400" />
+                        </span>
+                        <div className="min-w-0">
+                          <h4 className="text-sm sm:text-base font-bold text-white truncate">{yt.title}</h4>
+                          <p className="text-xs text-neutral-400 truncate flex items-center gap-2">
+                            <span>{yt.channel || "YouTube"}</span>
+                            {yt.publishedTime && (
+                              <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-300 text-[10px] font-semibold">
+                                {yt.publishedTime}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5">
+                      <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-neutral-800">
+                        {isPlaying ? (
+                          <iframe
+                            src={`https://www.youtube-nocookie.com/embed/${yt.videoId}?autoplay=1`}
+                            title={yt.title}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                            className="w-full h-full border-0"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveYouTubeId(yt.videoId)}
+                            className="group relative w-full h-full cursor-pointer"
+                          >
+                            <img
+                              src={`https://i.ytimg.com/vi/${yt.videoId}/maxresdefault.jpg`}
+                              alt={yt.title}
+                              onLoad={(e) => {
+                                const img = e.currentTarget;
+                                if (img.naturalWidth <= 120 && !img.src.includes("hqdefault.jpg")) {
+                                  img.src = `https://i.ytimg.com/vi/${yt.videoId}/hqdefault.jpg`;
+                                }
+                              }}
+                              onError={(e) => {
+                                if (!e.currentTarget.src.includes("hqdefault.jpg")) {
+                                  e.currentTarget.src = `https://i.ytimg.com/vi/${yt.videoId}/hqdefault.jpg`;
+                                }
+                              }}
+                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                            />
+                            <div className="absolute inset-0 bg-black/35 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                              <span className="w-16 h-16 rounded-full bg-red-600/95 group-hover:bg-red-500 shadow-2xl shadow-red-950/70 flex items-center justify-center transition-transform group-hover:scale-110">
+                                <Play className="w-7 h-7 text-white fill-white ms-1" />
+                              </span>
+                            </div>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Mode B: Visual Image Gallery for Web Search (up to 20 images) */}
+              {message.research.mode === "search" && (() => {
+                const validImgs = message.research!.images.filter((img) => !failedImages[img.url]);
+                if (validImgs.length === 0) return null;
+                const visibleImgs = showAllVisuals ? validImgs : validImgs.slice(0, 6);
+                return (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-300">
+                        <ImageIcon className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>
+                          {isEn
+                            ? `Related Visuals (${validImgs.length})`
+                            : `صور ذات صلة بالبحث (${validImgs.length})`}
+                        </span>
+                      </div>
+                      {validImgs.length > 6 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllVisuals((prev) => !prev)}
+                          className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 transition-colors cursor-pointer"
+                        >
+                          {showAllVisuals
+                            ? isEn
+                              ? "Show less"
+                              : "عرض أقل"
+                            : isEn
+                            ? `Show all (${validImgs.length})`
+                            : `عرض الكل (${validImgs.length})`}
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {visibleImgs.map((img, idx) => (
+                        <button
+                          key={`res-img-${idx}-${img.url}`}
+                          type="button"
+                          onClick={() =>
+                            setLightboxImage({
+                              src: img.url,
+                              name: img.title || message.research!.query,
+                              sourceUrl: img.sourceUrl,
+                            })
+                          }
+                          className="group relative rounded-xl overflow-hidden bg-neutral-900 border border-neutral-800 hover:border-emerald-500/60 transition-all cursor-pointer shadow-md text-start"
+                        >
+                          <div className="aspect-[16/10] w-full overflow-hidden bg-neutral-950">
+                            <img
+                              src={img.url}
+                              alt={img.title || "Search image"}
+                              loading="lazy"
+                              onError={() => markImageFailed(img.url)}
+                              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                          </div>
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-2.5 py-2">
+                            <p className="text-[11px] font-medium text-white truncate">
+                              {img.title || img.label}
+                            </p>
+                            {img.label && (
+                              <span className="text-[10px] text-emerald-300/90 font-mono truncate block">
+                                {img.label}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* YouTube Video Results Row inside Web Search */}
+              {message.research.mode === "search" &&
+                message.research.videos &&
+                message.research.videos.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-300">
+                      <Play className="w-3.5 h-3.5 text-red-400 fill-red-400" />
+                      <span>
+                        {isEn
+                          ? `YouTube Videos (${message.research.videos.length})`
+                          : `مقاطع يوتيوب ذات صلة (${message.research.videos.length})`}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {message.research.videos.slice(0, 6).map((yt) => {
+                        const isPlaying = activeYouTubeId === yt.videoId;
+                        return (
+                          <div
+                            key={`yt-${yt.videoId}`}
+                            className="group flex flex-col rounded-xl overflow-hidden bg-neutral-950/85 border border-neutral-800/90 hover:border-red-500/50 transition-all shadow-sm"
+                          >
+                            <div className="relative aspect-video w-full bg-black overflow-hidden">
+                              {isPlaying ? (
+                                <iframe
+                                  src={`https://www.youtube-nocookie.com/embed/${yt.videoId}?autoplay=1`}
+                                  title={yt.title}
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen
+                                  className="w-full h-full border-0"
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveYouTubeId(yt.videoId)}
+                                  className="relative w-full h-full cursor-pointer"
+                                >
+                                  <img
+                                    src={yt.thumbnail}
+                                    alt={yt.title}
+                                    loading="lazy"
+                                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                  />
+                                  <div className="absolute inset-0 bg-black/30 group-hover:bg-black/15 transition-colors flex items-center justify-center">
+                                    <span className="w-11 h-11 rounded-full bg-red-600/95 group-hover:bg-red-500 shadow-lg flex items-center justify-center transition-transform group-hover:scale-110">
+                                      <Play className="w-5 h-5 text-white fill-white ms-0.5" />
+                                    </span>
+                                  </div>
+                                  <span className="absolute top-2 start-2 px-2 py-0.5 rounded-md bg-red-600/90 text-[10px] font-bold text-white">
+                                    YouTube
+                                  </span>
+                                  {yt.publishedTime && (
+                                    <span className="absolute bottom-2 end-2 px-2 py-0.5 rounded-md bg-black/80 text-[10px] font-medium text-neutral-200">
+                                      {yt.publishedTime}
+                                    </span>
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                            <a
+                              href={yt.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-2.5 flex items-start justify-between gap-2 hover:bg-neutral-900/80 transition-colors"
+                            >
+                              <span className="text-xs font-semibold text-neutral-100 group-hover:text-red-300 line-clamp-2 leading-snug">
+                                {yt.title}
+                              </span>
+                              <ExternalLink className="w-3.5 h-3.5 text-neutral-500 group-hover:text-red-400 shrink-0 mt-0.5" />
+                            </a>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+              {/* Professional Rich Source Cards with Uniform Thumbnails & Links (Web Search mode only) */}
+              {message.research.mode === "search" && message.research.sources.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-300">
+                    <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>
+                      {isEn
+                        ? `Sources & Links (${message.research.sources.length})`
+                        : `المصادر والروابط (${message.research.sources.length})`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {message.research.sources.map((src, idx) => (
+                      <a
+                        key={`src-${idx}-${src.url}`}
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group flex flex-col rounded-xl overflow-hidden bg-neutral-950/80 border border-neutral-800/90 hover:border-emerald-500/50 hover:bg-neutral-900/90 transition-all shadow-sm"
+                      >
+                        <div className="h-28 w-full overflow-hidden bg-gradient-to-br from-neutral-900 via-neutral-950 to-emerald-950/30 border-b border-neutral-800/70 flex items-center justify-center">
+                          {src.image && !failedImages[src.image] ? (
+                            <img
+                              src={src.image}
+                              alt={src.title}
+                              loading="lazy"
+                              onError={() => markImageFailed(src.image!)}
+                              className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex flex-col items-center gap-1.5 opacity-75">
+                              {src.favicon && !failedImages[src.favicon] ? (
+                                <img
+                                  src={src.favicon}
+                                  alt={src.domain}
+                                  onError={() => markImageFailed(src.favicon!)}
+                                  className="w-8 h-8 rounded-lg"
+                                />
+                              ) : (
+                                <Globe className="w-7 h-7 text-emerald-400/70" />
+                              )}
+                              <span className="text-[10px] font-mono text-neutral-400" dir="ltr">
+                                {src.domain}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-3 flex-1 flex flex-col justify-between gap-2">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="w-5 h-5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold flex items-center justify-center shrink-0">
+                                  {idx + 1}
+                                </span>
+                                {src.favicon && !failedImages[src.favicon] && (
+                                  <img
+                                    src={src.favicon}
+                                    alt={src.domain}
+                                    onError={() => markImageFailed(src.favicon!)}
+                                    className="w-3.5 h-3.5 rounded-sm shrink-0"
+                                  />
+                                )}
+                                <span className="text-[11px] text-neutral-400 font-mono truncate" dir="ltr">
+                                  {src.domain}
+                                </span>
+                              </div>
+                              <ExternalLink className="w-3.5 h-3.5 text-neutral-500 group-hover:text-emerald-400 shrink-0 transition-colors" />
+                            </div>
+                            <h5 className="text-xs sm:text-[13px] font-semibold text-neutral-100 group-hover:text-emerald-300 line-clamp-2 transition-colors">
+                              {src.title}
+                            </h5>
+                            {src.snippet && (
+                              <p className="text-[11px] text-neutral-400 line-clamp-2 leading-relaxed">
+                                {src.snippet}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

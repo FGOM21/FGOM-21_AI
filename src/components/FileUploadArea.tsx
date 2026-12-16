@@ -298,16 +298,6 @@ export const FileUploadArea: React.FC<FileUploadAreaProps> = ({
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={onInstantAnalyze}
-                disabled={disabled}
-                className="text-[#00E676] bg-emerald-500/10 border border-emerald-500/25 hover:bg-emerald-500/20 px-2 py-1 rounded-lg font-bold text-[11px] flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
-              >
-                <Sparkles className="w-3 h-3 text-[#00E676] shrink-0" />
-                <span>{isEn ? "Full Analysis" : "تحليل شامل"}</span>
-              </button>
-
               {files.length < MAX_FILES && (
                 <button
                   type="button"

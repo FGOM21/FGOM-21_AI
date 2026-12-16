@@ -1126,6 +1126,9 @@ export const GitHubInspectorModal: React.FC<GitHubInspectorModalProps> = ({
                   {mapEngine === "3d" ? (
                     <Repo3DGraph
                       repoName={repoData.fullName}
+                      owner={repoData.owner}
+                      repo={repoData.name}
+                      branch={repoData.defaultBranch}
                       files={repoData.files}
                       tree={repoData.tree}
                       onSelectFile={(fp) => {

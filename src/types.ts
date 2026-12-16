@@ -10,6 +10,52 @@ export interface CodeFile {
   mimeType?: string;
 }
 
+export interface ResearchSource {
+  title: string;
+  url: string;
+  domain: string;
+  snippet: string;
+  favicon?: string;
+  image?: string;
+}
+
+export interface ResearchImage {
+  url: string;
+  title?: string;
+  sourceUrl?: string;
+  label?: string;
+}
+
+export interface WebsitePreviewData {
+  url: string;
+  domain: string;
+  title: string;
+  description: string;
+  favicon?: string;
+  screenshots: ResearchImage[];
+  headings?: string[];
+  techHints?: string[];
+}
+
+export interface YouTubeVideoResult {
+  videoId: string;
+  title: string;
+  url: string;
+  thumbnail: string;
+  channel?: string;
+  publishedTime?: string;
+  frames?: string[];
+}
+
+export interface WebResearchPayload {
+  mode: "url" | "search" | "youtube";
+  query: string;
+  sources: ResearchSource[];
+  images: ResearchImage[];
+  videos?: YouTubeVideoResult[];
+  website?: WebsitePreviewData;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -18,6 +64,8 @@ export interface ChatMessage {
   modelUsed?: string;
   developerMode?: boolean;
   files?: Array<{ name: string; size: number; language: string; isImage?: boolean; dataUrl?: string }>;
+  research?: WebResearchPayload;
+  researchStatus?: string;
   isStreaming?: boolean;
   error?: boolean;
 }
