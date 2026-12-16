@@ -921,11 +921,11 @@ export default function App() {
                 placeholder={
                   isEn
                     ? developerMode
-                      ? "Ask your engineering question (Developer Mode active)..."
-                      : "Ask your coding question in English or Arabic..."
+                      ? "Ask your question (Dev Mode)..."
+                      : "Ask in English or Arabic..."
                     : developerMode
-                    ? "اكتب سؤالك (وضع المطور نشط)..."
-                    : "اكتب سؤالك البرمجي بالعربية أو الإنجليزية..."
+                    ? "اكتب سؤالك (وضع المطور)..."
+                    : "اكتب سؤالك بالعربية أو الإنجليزية..."
                 }
                 value={inputPrompt}
                 onChange={(e) => setInputPrompt(e.target.value)}
@@ -936,18 +936,18 @@ export default function App() {
                   }
                 }}
                 disabled={isLoading}
-                dir="auto"
-                className={`block w-full min-h-[54px] max-h-40 bg-transparent px-14 ${
+                dir={inputPrompt.trim() ? "auto" : uiDir}
+                className={`block w-full min-h-[52px] sm:min-h-[54px] max-h-40 bg-transparent px-13 sm:px-14 ${
                   inputPrompt.trim()
                     ? ""
                     : isEn
-                    ? "text-left placeholder:text-left"
-                    : "text-right placeholder:text-right"
-                } align-middle text-neutral-100 placeholder:text-neutral-500 focus:outline-none resize-none leading-7 transition-all ${
+                    ? "text-center sm:text-left placeholder:text-center sm:placeholder:text-left"
+                    : "text-center sm:text-right placeholder:text-center sm:placeholder:text-right"
+                } align-middle text-neutral-100 placeholder:text-neutral-500 focus:outline-none resize-none leading-6 sm:leading-7 transition-all ${
                   fontSize === "xlarge"
-                    ? "text-lg sm:text-xl py-4"
+                    ? "text-base sm:text-xl py-3.5 sm:py-4"
                     : fontSize === "large"
-                    ? "text-base sm:text-lg py-3.5"
+                    ? "text-sm sm:text-lg py-3.5"
                     : "text-[13px] sm:text-base py-3.5"
                 }`}
               />
