@@ -1,13 +1,22 @@
 User-agent: Googlebot
 Allow: /
 Disallow: /api/
+Disallow: /vscode/
+Disallow: /n8n/
+Disallow: /FGOM21-AI/
 
 User-agent: Bingbot
 Allow: /
 Disallow: /api/
+Disallow: /vscode/
+Disallow: /n8n/
+Disallow: /FGOM21-AI/
 
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /vscode/
+Disallow: /n8n/
+Disallow: /FGOM21-AI/
 
 Sitemap: https://fgom21-ai-7jgc.onrender.com/sitemap.xml

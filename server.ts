@@ -5191,6 +5191,12 @@ async function startServer() {
       setHeaders: (res: express.Response, filePath: string) => {
         if (filePath.endsWith(".html")) {
           res.setHeader("Cache-Control", "no-cache, must-revalidate");
+        } else if (filePath.match(/(sitemap\.xml|robots\.txt|llms(-full)?\.txt)$/)) {
+          res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
+          res.setHeader("X-Robots-Tag", "all");
+          if (filePath.endsWith("sitemap.xml")) {
+            res.setHeader("Content-Type", "application/xml; charset=utf-8");
+          }
         } else if (filePath.match(/\.(js|css|png|jpg|jpeg|gif|ico|svg|woff2?)$/)) {
           res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
         }
