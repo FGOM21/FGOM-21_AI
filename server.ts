@@ -21,6 +21,13 @@ import { runWebResearch, extractFirstPublicUrl, shouldAutoRunWebSearch } from ".
 
 dotenv.config();
 
+// Also load Render Secret Files (/etc/secrets/.env) automatically if present in hosted deployments
+for (const secretEnvPath of ["/etc/secrets/.env", "/etc/secrets/.env.proxy.secret"]) {
+  if (fs.existsSync(secretEnvPath)) {
+    dotenv.config({ path: secretEnvPath, override: false });
+  }
+}
+
 // Load private server-only proxy targets from secret file if present (never exposed to clients)
 const privateProxyConfigPath =
   process.env.PROXY_SECRET_FILE?.trim() || path.resolve(process.cwd(), ".env.proxy.secret");
@@ -795,12 +802,209 @@ function isValidGeminiKey(key?: string): boolean {
 
 function getGeminiApiKeys(): string[] {
   const candidates: Array<string | undefined> = [process.env.GEMINI_API_KEY];
-  for (let i = 1; i <= 30; i++) {
+  if (process.env.GEMINI_API_KEYS) {
+    for (const part of process.env.GEMINI_API_KEYS.split(/[\n,;]+/)) {
+      candidates.push(part);
+    }
+  }
+  for (let i = 1; i <= 100; i++) {
     candidates.push(process.env[`GEMINI_API_KEY_${i}`]);
   }
   return candidates
     .map((k) => k?.trim() || "")
     .filter((k, idx, arr) => isValidGeminiKey(k) && arr.indexOf(k) === idx);
+}
+
+let builtinGroqCursor = 0;
+const exhaustedGroqCooldown = new Map<string, number>();
+
+function getGroqApiKeys(): string[] {
+  const candidates: Array<string | undefined> = [process.env.GROQ_API_KEY];
+  if (process.env.GROQ_API_KEYS) {
+    for (const part of process.env.GROQ_API_KEYS.split(/[\n,;]+/)) {
+      candidates.push(part);
+    }
+  }
+  for (let i = 1; i <= 50; i++) {
+    candidates.push(process.env[`GROQ_API_KEY_${i}`]);
+  }
+  return candidates
+    .map((k) => k?.trim() || "")
+    .filter((k, idx, arr) => k.length >= 15 && arr.indexOf(k) === idx);
+}
+
+let builtinCerebrasCursor = 0;
+const exhaustedCerebrasCooldown = new Map<string, number>();
+
+function getCerebrasApiKeys(): string[] {
+  const candidates: Array<string | undefined> = [process.env.CEREBRAS_API_KEY];
+  if (process.env.CEREBRAS_API_KEYS) {
+    for (const part of process.env.CEREBRAS_API_KEYS.split(/[\n,;]+/)) {
+      candidates.push(part);
+    }
+  }
+  for (let i = 1; i <= 50; i++) {
+    candidates.push(process.env[`CEREBRAS_API_KEY_${i}`]);
+  }
+  return candidates
+    .map((k) => k?.trim() || "")
+    .filter((k, idx, arr) => k.length >= 15 && arr.indexOf(k) === idx);
+}
+
+let builtinOpenRouterCursor = 0;
+const exhaustedOpenRouterCooldown = new Map<string, number>();
+
+function getOpenRouterApiKeys(): string[] {
+  const candidates: Array<string | undefined> = [process.env.OPENROUTER_API_KEY];
+  if (process.env.OPENROUTER_API_KEYS) {
+    for (const part of process.env.OPENROUTER_API_KEYS.split(/[\n,;]+/)) {
+      candidates.push(part);
+    }
+  }
+  for (let i = 1; i <= 50; i++) {
+    candidates.push(process.env[`OPENROUTER_API_KEY_${i}`]);
+  }
+  return candidates
+    .map((k) => k?.trim() || "")
+    .filter((k, idx, arr) => k.length >= 15 && arr.indexOf(k) === idx);
+}
+
+let builtinNvidiaCursor = 0;
+const exhaustedNvidiaCooldown = new Map<string, number>();
+
+function getNvidiaApiKeys(): string[] {
+  const candidates: Array<string | undefined> = [process.env.NVIDIA_API_KEY];
+  if (process.env.NVIDIA_API_KEYS) {
+    for (const part of process.env.NVIDIA_API_KEYS.split(/[\n,;]+/)) {
+      candidates.push(part);
+    }
+  }
+  for (let i = 1; i <= 10; i++) {
+    candidates.push(process.env[`NVIDIA_API_KEY_${i}`]);
+  }
+  return candidates
+    .map((k) => k?.trim() || "")
+    .filter((k, idx, arr) => k.startsWith("nvapi-") && k.length >= 20 && arr.indexOf(k) === idx);
+}
+
+let builtinCloudflareCursor = 0;
+const exhaustedCloudflareCooldown = new Map<string, number>();
+
+function getCloudflareApiTokens(): string[] {
+  const candidates: Array<string | undefined> = [process.env.CLOUDFLARE_API_TOKEN];
+  if (process.env.CLOUDFLARE_API_TOKENS) {
+    for (const part of process.env.CLOUDFLARE_API_TOKENS.split(/[\n,;]+/)) {
+      candidates.push(part);
+    }
+  }
+  for (let i = 1; i <= 15; i++) {
+    candidates.push(process.env[`CLOUDFLARE_API_TOKEN_${i}`]);
+  }
+  return candidates
+    .map((k) => k?.trim() || "")
+    .filter((k, idx, arr) => k.length >= 15 && !k.startsWith("nvapi-") && arr.indexOf(k) === idx);
+}
+
+async function streamOpenAICompatiblePool(
+  res: express.Response,
+  options: {
+    providerLabel: string;
+    endpoint: string;
+    model: string;
+    keys: string[];
+    cooldownMap: Map<string, number>;
+    startCursor: number;
+    setCursor: (next: number) => void;
+    systemPrompt: string;
+    messages: Array<{ role: string; content: string }>;
+    extraHeaders?: Record<string, string>;
+  }
+): Promise<boolean> {
+  const { providerLabel, endpoint, model, keys, cooldownMap, startCursor, setCursor, systemPrompt, messages, extraHeaders } = options;
+  if (keys.length === 0) return false;
+
+  const now = Date.now();
+  const healthy = keys.filter((k) => (cooldownMap.get(k) || 0) <= now);
+  const pool = healthy.length > 0 ? healthy : keys;
+  const start = startCursor % pool.length;
+  setCursor((start + 1) % pool.length);
+  const ordered = [...pool.slice(start), ...pool.slice(0, start)];
+  const maxAttempts = Math.min(ordered.length, 4);
+
+  for (let i = 0; i < maxAttempts; i++) {
+    const key = ordered[i];
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6500);
+      const resp = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+          ...(extraHeaders || {}),
+        },
+        body: JSON.stringify({
+          model,
+          stream: true,
+          temperature: 0.35,
+          max_tokens: 4096,
+          messages: [
+            { role: "system", content: systemPrompt },
+            ...messages.map((m) => ({
+              role: m.role === "assistant" ? "assistant" : "user",
+              content: String(m.content || ""),
+            })),
+          ],
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (!resp.ok || !resp.body) {
+        const cooldownMs = resp.status === 429 ? 5 * 60 * 1000 : 15 * 60 * 1000;
+        cooldownMap.set(key, Date.now() + cooldownMs);
+        continue;
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let sentAny = false;
+      const tag = `${providerLabel} #${((start + i) % Math.max(1, pool.length)) + 1}`;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith("data:")) continue;
+          const jsonStr = trimmed.slice(5).trim();
+          if (!jsonStr || jsonStr === "[DONE]") continue;
+          try {
+            const parsed = JSON.parse(jsonStr);
+            const delta = parsed?.choices?.[0]?.delta?.content;
+            if (typeof delta === "string" && delta.length > 0) {
+              sentAny = true;
+              res.write(`data: ${JSON.stringify({ text: delta, modelUsed: tag })}\n\n`);
+            }
+          } catch {}
+        }
+      }
+
+      if (sentAny) {
+        res.write(`data: [DONE]\n\n`);
+        res.end();
+        return true;
+      }
+    } catch {
+      cooldownMap.set(key, Date.now() + 90 * 1000);
+      continue;
+    }
+  }
+  return false;
 }
 
 function hasGeminiApiKey(): boolean {
@@ -1095,43 +1299,64 @@ async function tryNvidiaNimAI(
   }
 }
 
-// ⚡ Groq LPU Built-in Engine Fallback
+// ⚡ Groq LPU Built-in 50-Key Pool Engine Fallback
 async function tryGroqAI(
   messages: Array<{ role: string; content: string }>,
   systemPrompt: string
 ): Promise<string | null> {
-  const groqKey = process.env.GROQ_API_KEY;
-  if (!groqKey || groqKey.length < 15) return null;
+  const allGroqKeys = getGroqApiKeys();
+  if (allGroqKeys.length === 0) return null;
 
-  try {
-    const url = "https://api.groq.com/openai/v1/chat/completions";
-    const formattedMessages = [
-      { role: "system", content: systemPrompt },
-      ...messages.map((m) => ({
-        role: m.role === "assistant" ? "assistant" : "user",
-        content: m.content,
-      })),
-    ];
+  const now = Date.now();
+  const healthy = allGroqKeys.filter((k) => (exhaustedGroqCooldown.get(k) || 0) <= now);
+  const pool = healthy.length > 0 ? healthy : allGroqKeys;
+  const startIdx = builtinGroqCursor % pool.length;
+  builtinGroqCursor = (startIdx + 1) % pool.length;
+  const ordered = [...pool.slice(startIdx), ...pool.slice(0, startIdx)];
+  const maxAttempts = Math.min(ordered.length, 4);
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${groqKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
-        messages: formattedMessages,
-        temperature: 0.2,
-      }),
-    });
+  const formattedMessages = [
+    { role: "system", content: systemPrompt },
+    ...messages.map((m) => ({
+      role: m.role === "assistant" ? "assistant" : "user",
+      content: m.content,
+    })),
+  ];
 
-    if (!res.ok) return null;
-    const data = (await res.json()) as any;
-    return data?.choices?.[0]?.message?.content || null;
-  } catch {
-    return null;
+  for (let i = 0; i < maxAttempts; i++) {
+    const groqKey = ordered[i];
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6500);
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "llama-3.3-70b-versatile",
+          messages: formattedMessages,
+          temperature: 0.25,
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        const cooldownMs = res.status === 429 ? 5 * 60 * 1000 : 15 * 60 * 1000;
+        exhaustedGroqCooldown.set(groqKey, Date.now() + cooldownMs);
+        continue;
+      }
+      const data = (await res.json()) as any;
+      const content = data?.choices?.[0]?.message?.content;
+      if (content) return content;
+    } catch {
+      exhaustedGroqCooldown.set(groqKey, Date.now() + 90 * 1000);
+      continue;
+    }
   }
+  return null;
 }
 
 // Check Cloudflare capability
@@ -4441,7 +4666,74 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
 
     const hasStreamImages = Array.isArray(files) && files.some((f: any) => Boolean(f?.isImage || f?.dataUrl));
     if (!hasStreamImages && provider === "builtin") {
-      // ⚡ 1. True Real-Time SSE Streaming directly from 30-Key Gemini 3.5 Flash Lite Pool (~300ms first token!)
+      // ⚡ 0. Optional LiteLLM Proxy Gateway (when LITELLM_BASE_URL is configured)
+      const litellmBaseUrl = process.env.LITELLM_BASE_URL?.trim().replace(/\/$/, "");
+      const litellmApiKey = process.env.LITELLM_API_KEY?.trim() || "";
+      const litellmModel = process.env.LITELLM_MODEL?.trim() || "fgom21-default";
+      if (litellmBaseUrl) {
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 7500);
+          const lResp = await fetch(`${litellmBaseUrl}/v1/chat/completions`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(litellmApiKey ? { Authorization: `Bearer ${litellmApiKey}` } : {}),
+            },
+            body: JSON.stringify({
+              model: litellmModel,
+              stream: true,
+              temperature: 0.35,
+              max_tokens: 4096,
+              messages: [
+                { role: "system", content: systemPrompt },
+                ...messagesWithFiles.map((m) => ({
+                  role: m.role === "assistant" ? "assistant" : "user",
+                  content: String(m.content || ""),
+                })),
+              ],
+            }),
+            signal: controller.signal,
+          });
+          clearTimeout(timeout);
+
+          if (lResp.ok && lResp.body) {
+            const reader = lResp.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            let sentAny = false;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split("\n");
+              buffer = lines.pop() || "";
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed.startsWith("data:")) continue;
+                const jsonStr = trimmed.slice(5).trim();
+                if (!jsonStr || jsonStr === "[DONE]") continue;
+                try {
+                  const parsed = JSON.parse(jsonStr);
+                  const delta = parsed?.choices?.[0]?.delta?.content;
+                  if (typeof delta === "string" && delta.length > 0) {
+                    sentAny = true;
+                    res.write(`data: ${JSON.stringify({ text: delta, modelUsed: `LiteLLM Gateway (${litellmModel})` })}\n\n`);
+                  }
+                } catch {}
+              }
+            }
+            if (sentAny) {
+              res.write(`data: [DONE]\n\n`);
+              return res.end();
+            }
+          }
+        } catch (err) {
+          console.warn("LiteLLM Gateway unavailable, failing over to direct pool:", (err as any)?.message || err);
+        }
+      }
+
+      // ⚡ 1. True Real-Time SSE Streaming from Healthy Gemini Key Pool (max 4 fast attempts @ 6.5s timeout -> zero hanging!)
       const now = Date.now();
       const allKeys = getGeminiApiKeys();
       const healthyKeys = allKeys.filter((k) => (exhaustedKeyCooldown.get(k) || 0) <= now);
@@ -4449,12 +4741,13 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
       const startIdx = pool.length > 0 ? builtinGeminiCursor % pool.length : 0;
       if (pool.length > 0) builtinGeminiCursor = (startIdx + 1) % pool.length;
       const orderedKeys = [...pool.slice(startIdx), ...pool.slice(0, startIdx)];
+      const maxGeminiAttempts = Math.min(orderedKeys.length, 4);
 
-      for (let idx = 0; idx < orderedKeys.length; idx++) {
+      for (let idx = 0; idx < maxGeminiAttempts; idx++) {
         const key = orderedKeys[idx];
         try {
           const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), 15000);
+          const timeout = setTimeout(() => controller.abort(), 6500);
           const streamResp = await fetch(
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse",
             {
@@ -4519,11 +4812,112 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
             return res.end();
           }
         } catch {
+          exhaustedKeyCooldown.set(key, Date.now() + 90 * 1000);
           continue;
         }
       }
 
-      // ⚡ 2. Non-streaming Multi-Provider Fallback (Pollinations Cloud Free)
+      // ⚡ 1.5 Ultra-Fast Free Multi-Provider Live SSE Failover Chain:
+      // NVIDIA NIM (5 keys) -> Cloudflare Workers AI (10 keys) -> Groq -> Cerebras -> OpenRouter
+      if (
+        await streamOpenAICompatiblePool(res, {
+          providerLabel: "NVIDIA NIM (llama-3.3-70b)",
+          endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
+          model: "meta/llama-3.3-70b-instruct",
+          keys: getNvidiaApiKeys(),
+          cooldownMap: exhaustedNvidiaCooldown,
+          startCursor: builtinNvidiaCursor,
+          setCursor: (next) => {
+            builtinNvidiaCursor = next;
+          },
+          systemPrompt,
+          messages: messagesWithFiles,
+        })
+      ) {
+        return;
+      }
+
+      const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || "";
+      const cfTokens = getCloudflareApiTokens();
+      if (cfAccountId && !cfAccountId.startsWith("nvapi-") && cfTokens.length > 0) {
+        if (
+          await streamOpenAICompatiblePool(res, {
+            providerLabel: "Cloudflare Workers AI (llama-3.3-70b)",
+            endpoint: `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/v1/chat/completions`,
+            model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+            keys: cfTokens,
+            cooldownMap: exhaustedCloudflareCooldown,
+            startCursor: builtinCloudflareCursor,
+            setCursor: (next) => {
+              builtinCloudflareCursor = next;
+            },
+            systemPrompt,
+            messages: messagesWithFiles,
+          })
+        ) {
+          return;
+        }
+      }
+
+      if (
+        await streamOpenAICompatiblePool(res, {
+          providerLabel: "Groq LPU (llama-3.3-70b)",
+          endpoint: "https://api.groq.com/openai/v1/chat/completions",
+          model: "llama-3.3-70b-versatile",
+          keys: getGroqApiKeys(),
+          cooldownMap: exhaustedGroqCooldown,
+          startCursor: builtinGroqCursor,
+          setCursor: (next) => {
+            builtinGroqCursor = next;
+          },
+          systemPrompt,
+          messages: messagesWithFiles,
+        })
+      ) {
+        return;
+      }
+
+      if (
+        await streamOpenAICompatiblePool(res, {
+          providerLabel: "Cerebras Cloud (llama-3.3-70b)",
+          endpoint: "https://api.cerebras.ai/v1/chat/completions",
+          model: "llama-3.3-70b",
+          keys: getCerebrasApiKeys(),
+          cooldownMap: exhaustedCerebrasCooldown,
+          startCursor: builtinCerebrasCursor,
+          setCursor: (next) => {
+            builtinCerebrasCursor = next;
+          },
+          systemPrompt,
+          messages: messagesWithFiles,
+        })
+      ) {
+        return;
+      }
+
+      if (
+        await streamOpenAICompatiblePool(res, {
+          providerLabel: "OpenRouter Free (llama-3.3-70b)",
+          endpoint: "https://openrouter.ai/api/v1/chat/completions",
+          model: "meta-llama/llama-3.3-70b-instruct:free",
+          keys: getOpenRouterApiKeys(),
+          cooldownMap: exhaustedOpenRouterCooldown,
+          startCursor: builtinOpenRouterCursor,
+          setCursor: (next) => {
+            builtinOpenRouterCursor = next;
+          },
+          systemPrompt,
+          messages: messagesWithFiles,
+          extraHeaders: {
+            "HTTP-Referer": "https://fgom21-ai-7jgc.onrender.com",
+            "X-Title": "FGOM21 AI",
+          },
+        })
+      ) {
+        return;
+      }
+
+      // ⚡ 2. Ultimate Zero-Key Free Fallback (Pollinations Cloud Free)
       const fastStreamRes = await tryBuiltinMultiProviderAI(messagesWithFiles, systemPrompt);
       if (fastStreamRes) {
         res.write(`data: ${JSON.stringify({ text: fastStreamRes.reply, modelUsed: fastStreamRes.modelUsed })}\n\n`);
