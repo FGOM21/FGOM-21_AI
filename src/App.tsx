@@ -12,7 +12,20 @@ import {
   Plus,
   Mic,
   MicOff,
+  Paperclip,
+  Radio,
+  Monitor,
+  MonitorOff,
+  Camera,
+  CameraOff,
+  Crosshair,
+  Workflow,
+  Volume2,
+  ChevronDown,
+  Check,
+  X,
 } from "lucide-react";
+import { useLiveChatEngine, LIVE_STUDIO_VOICES } from "./hooks/useLiveChatEngine";
 import {
   ChatMessage as ChatMessageType,
   ChatSession,
@@ -20,6 +33,8 @@ import {
   ModelInfo,
   AppSettings,
   ChatFontSize,
+  LivePermissionRequest,
+  LivePermissionTarget,
 } from "./types";
 import {
   loadSessions,
@@ -140,6 +155,10 @@ export default function App() {
   const [deploymentHubOpen, setDeploymentHubOpen] = useState(false);
   const [deploymentHubPath, setDeploymentHubPath] = useState<"hosting" | "database" | "accounts">("hosting");
   const [flowMapOpen, setFlowMapOpen] = useState(false);
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [voicePickerOpen, setVoicePickerOpen] = useState(false);
+  const plusMenuRef = useRef<HTMLDivElement | null>(null);
+  const voicePickerRef = useRef<HTMLDivElement | null>(null);
   const [guideModalOpen, setGuideModalOpen] = useState(false);
   const [showSplash, setShowSplash] = useState(() => {
     try {
@@ -399,6 +418,188 @@ export default function App() {
     setDeveloperMode(newSettings.developerModeDefault);
   };
 
+  // Close '+' action menu & 30-voice picker on outside click
+  useEffect(() => {
+    if (!plusMenuOpen && !voicePickerOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (plusMenuOpen && plusMenuRef.current && !plusMenuRef.current.contains(e.target as Node)) {
+        setPlusMenuOpen(false);
+      }
+      if (voicePickerOpen && voicePickerRef.current && !voicePickerRef.current.contains(e.target as Node)) {
+        setVoicePickerOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [plusMenuOpen, voicePickerOpen]);
+
+  // Streaming upsert for Live Voice / Vision / UI-TARS turns directly inside the active chat
+  const liveSessionIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    liveSessionIdRef.current = currentSessionId;
+  }, [currentSessionId]);
+
+  const upsertLiveChatTurn = (
+    turnId: string,
+    role: "user" | "assistant",
+    content: string,
+    appendDelta: boolean = false,
+    permissionRequest?: LivePermissionRequest
+  ) => {
+    if (!content && !permissionRequest) return;
+    setSessions((prev) => {
+      let targetId = liveSessionIdRef.current;
+      const exists = targetId && prev.some((s) => s.id === targetId);
+      if (exists && targetId) {
+        return prev.map((s) => {
+          if (s.id !== targetId) return s;
+          const existingIdx = s.messages.findIndex((m) => m.id === turnId);
+          if (existingIdx !== -1) {
+            const updatedMessages = [...s.messages];
+            const prevMsg = updatedMessages[existingIdx];
+            updatedMessages[existingIdx] = {
+              ...prevMsg,
+              content: appendDelta ? `${prevMsg.content}${content}` : content,
+              permissionRequest: permissionRequest || prevMsg.permissionRequest,
+            };
+            return { ...s, messages: updatedMessages, updatedAt: Date.now() };
+          }
+          const newMsg: ChatMessageType = {
+            id: turnId,
+            role,
+            content: appendDelta ? content : content.trim(),
+            timestamp: Date.now(),
+            model: role === "assistant" ? "FGOM21 Live Engine" : undefined,
+            permissionRequest,
+          };
+          return { ...s, messages: [...s.messages, newMsg], updatedAt: Date.now() };
+        });
+      }
+
+      const newSessionId = `session-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+      liveSessionIdRef.current = newSessionId;
+      const firstMsg: ChatMessageType = {
+        id: turnId,
+        role,
+        content: appendDelta ? content : content.trim(),
+        timestamp: Date.now(),
+        model: role === "assistant" ? "FGOM21 Live Engine" : undefined,
+        permissionRequest,
+      };
+      const newSession: ChatSession = {
+        id: newSessionId,
+        title: content.trim().slice(0, 34) || "محادثة لايف مباشرة",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        model: activeModel,
+        developerMode,
+        messages: [firstMsg],
+      };
+      setCurrentSessionIdState(newSessionId);
+      return [newSession, ...prev];
+    });
+  };
+
+  const liveEngine = useLiveChatEngine({
+    language: settings.language === "en" ? "en" : "ar",
+    onUpsertLiveTurn: upsertLiveChatTurn,
+    onOpenCodeSnippet: (snippet) => {
+      setSandboxInitialCode(snippet);
+      setSandboxOpen(true);
+    },
+  });
+
+  // Handle interactive [Approve / Reject] permission card clicks directly inside chat messages
+  const handlePermissionAction = async (
+    messageId: string,
+    target: LivePermissionTarget,
+    approved: boolean
+  ) => {
+    const updateMsgStatus = (status: "pending" | "approved" | "rejected") => {
+      setSessions((prev) =>
+        prev.map((s) => ({
+          ...s,
+          messages: s.messages.map((m) => {
+            if (m.id !== messageId) return m;
+            const cleanedContent = m.content
+              .replace(/\[REQUEST_(?:SCREEN|CAMERA|UITARS|N8N|VSCODE|AGENT|GITHUB3D|SECURITY)\]/gi, "")
+              .trim();
+            return {
+              ...m,
+              content: cleanedContent,
+              permissionRequest: {
+                target,
+                reason: m.permissionRequest?.reason || "تفعيل الأداة المطلوبة تلقائياً",
+                status,
+              },
+            };
+          }),
+        }))
+      );
+    };
+
+    if (!approved) {
+      updateMsgStatus("rejected");
+      liveEngine.notifyPermissionDecision(target, false);
+      return;
+    }
+
+    if (target === "n8n") {
+      updateMsgStatus("approved");
+      setFlowMapOpen(true);
+      liveEngine.notifyPermissionDecision(target, true);
+      return;
+    }
+    if (target === "vscode") {
+      updateMsgStatus("approved");
+      setVscodeModalOpen(true);
+      liveEngine.notifyPermissionDecision(target, true);
+      return;
+    }
+    if (target === "agent") {
+      updateMsgStatus("approved");
+      setAgentModalOpen(true);
+      liveEngine.notifyPermissionDecision(target, true);
+      return;
+    }
+    if (target === "github3d") {
+      updateMsgStatus("approved");
+      setGithubModalOpen(true);
+      liveEngine.notifyPermissionDecision(target, true);
+      return;
+    }
+    if (target === "security") {
+      updateMsgStatus("approved");
+      setSecurityModalOpen(true);
+      liveEngine.notifyPermissionDecision(target, true);
+      return;
+    }
+
+    if (target === "uitars") {
+      if (!liveEngine.screenActive) {
+        const started = await liveEngine.toggleVision("screen");
+        if (!started) {
+          updateMsgStatus("pending");
+          return;
+        }
+      }
+      updateMsgStatus("approved");
+      liveEngine.notifyPermissionDecision("uitars", true);
+      window.setTimeout(() => {
+        liveEngine.runUiTarsOnScreen(inputPrompt);
+      }, 600);
+      return;
+    }
+
+    const started = await liveEngine.toggleVision(target === "camera" ? "camera" : "screen");
+    if (started) {
+      updateMsgStatus("approved");
+      liveEngine.notifyPermissionDecision(target, true);
+    } else {
+      updateMsgStatus("pending");
+    }
+  };
+
   // Send message
   const handleSendMessage = async (customPrompt?: string) => {
     const promptToSend = (customPrompt || inputPrompt).trim();
@@ -571,8 +772,8 @@ export default function App() {
           }
 
           if (charQueue.length > 0) {
-            // Write letter-by-letter smoothly. Dynamically adapt if queue has a burst
-            const takeCount = charQueue.length > 80 ? 28 : charQueue.length > 20 ? 14 : 6;
+            // Write letter-by-letter smoothly with zero UI lag
+            const takeCount = charQueue.length > 120 ? 45 : charQueue.length > 40 ? 22 : 10;
             const nextLetters = charQueue.splice(0, takeCount).join("");
             displayedContent += nextLetters;
 
@@ -605,7 +806,7 @@ export default function App() {
             clearInterval(typewriterTimer);
             resolve();
           }
-        }, 16); // ~60fps smooth letter-by-letter typewriter pace
+        }, 35); // Ultra-smooth ~30fps typewriter pace without UI thread locking
       });
 
       while (true) {
@@ -1014,6 +1215,7 @@ export default function App() {
                     onAuditSecurity={() => {
                       setSecurityModalOpen(true);
                     }}
+                    onPermissionAction={handlePermissionAction}
                     onRegenerate={
                       isLast && message.role === "assistant" && !isLoading
                         ? handleRegenerate
@@ -1041,6 +1243,190 @@ export default function App() {
               compact={true}
               triggerRef={fileUploadTriggerRef}
             />
+
+            {/* Inline Live Engine Pill Bar (Single sleek horizontal row, zero stretched selects!) */}
+            {liveEngine.isLiveActive && (
+              <div className="rounded-2xl border border-emerald-500/30 bg-neutral-900/95 backdrop-blur-md px-3 py-2 shadow-xl shadow-black/50 space-y-2 animate-in fade-in duration-150">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  {/* Status + Waveform */}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      dir="ltr"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-500/15 text-red-300 border border-red-500/40 shrink-0"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shrink-0" />
+                      <span>
+                        {liveEngine.liveState === "connecting"
+                          ? isEn ? "CONNECTING" : "اتصال..."
+                          : "LIVE"}
+                      </span>
+                    </span>
+
+                    <span className="text-xs font-semibold text-neutral-200 truncate">
+                      {liveEngine.aiSpeaking
+                        ? isEn ? "Speaking to you..." : "يتحدث معك الآن..."
+                        : liveEngine.micActive
+                        ? isEn ? "Listening live — speak now..." : "تكلّم الآن، يستمع إليك..."
+                        : isEn ? "Live Session Ready" : "البث المباشر جاهز"}
+                    </span>
+
+                    {(liveEngine.micActive || liveEngine.aiSpeaking) && (
+                      <div className="flex items-center gap-0.5 h-4 px-1 shrink-0">
+                        {[35, 70, 100, 55, 85, 45].map((b, i) => (
+                          <span
+                            key={i}
+                            className={`w-1 rounded-full transition-all duration-100 ${
+                              liveEngine.aiSpeaking ? "bg-cyan-400" : "bg-emerald-400"
+                            }`}
+                            style={{
+                              height: `${Math.max(
+                                28,
+                                Math.min(100, liveEngine.aiSpeaking ? b : Math.max(28, (liveEngine.micLevel * b) / 45))
+                              )}%`,
+                            }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Unified All-in-One Live Action Pills (30 Studio Voices + Mic + Screen + Cam + UI-TARS + n8n + End) */}
+                  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                    {/* 4 Studio Voices Picker */}
+                    <div ref={voicePickerRef} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setVoicePickerOpen((prev) => !prev)}
+                        title={isEn ? "Choose AI Voice (4 Voices)" : "اختر نبرة الصوت (4 أصوات)"}
+                        className="px-2.5 py-1 rounded-lg bg-neutral-800/90 hover:bg-neutral-700 border border-neutral-700/80 text-neutral-100 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Volume2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>{liveEngine.liveVoice}</span>
+                        <ChevronDown className="w-3 h-3 text-neutral-400" />
+                      </button>
+
+                      {voicePickerOpen && (
+                        <div
+                          className={`absolute bottom-9 ${
+                            isEn ? "right-0" : "left-0"
+                          } w-64 sm:w-72 rounded-2xl bg-neutral-950/98 backdrop-blur-xl border border-neutral-800 shadow-2xl shadow-black/90 p-2 z-50`}
+                        >
+                          <div className="px-2 py-1 mb-1.5 border-b border-neutral-800 flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-neutral-200">
+                              {isEn ? "AI Voice (4 Voices)" : "نبرة الصوت المباشر"}
+                            </span>
+                            <span className="text-[10px] font-mono text-emerald-400">{liveEngine.liveVoice}</span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {LIVE_STUDIO_VOICES.map((v) => {
+                              const active = liveEngine.liveVoice === v.id;
+                              return (
+                                <button
+                                  key={v.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setVoicePickerOpen(false);
+                                    liveEngine.selectLiveVoice(v.id);
+                                  }}
+                                  className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl border text-start transition-all cursor-pointer ${
+                                    active
+                                      ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-200"
+                                      : "bg-neutral-900/80 hover:bg-neutral-800 border-neutral-800/80 text-neutral-300"
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-[11px] font-bold font-mono truncate">{v.id}</div>
+                                    <div className="text-[9px] text-neutral-400 truncate">
+                                      {isEn ? v.en : v.ar}
+                                    </div>
+                                  </div>
+                                  {active && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => liveEngine.toggleLiveMic()}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                        liveEngine.micActive
+                          ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm shadow-emerald-950/50"
+                          : "bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
+                      }`}
+                    >
+                      {liveEngine.micActive ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+                      <span>{liveEngine.micActive ? (isEn ? "Mic" : "مايك") : isEn ? "Muted" : "صامت"}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoicePickerOpen(false);
+                        liveEngine.stopLiveSession();
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-red-600/20 hover:bg-red-600/35 border border-red-500/40 text-red-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>{isEn ? "End" : "إنهاء"}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Compact Picture-in-Picture Screen / Camera Preview (only appears when AI activates it via Approve card!) */}
+                {(liveEngine.screenActive || liveEngine.cameraActive) && (
+                  <div className="relative h-36 sm:h-44 rounded-xl bg-black border border-neutral-800 overflow-hidden flex items-center justify-center">
+                    <button
+                      type="button"
+                      onClick={() => liveEngine.stopVision()}
+                      className="absolute top-2 left-2 z-20 px-2 py-1 rounded-lg bg-neutral-950/85 hover:bg-red-950/80 border border-neutral-700 text-neutral-200 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                      <span>{isEn ? "Stop View" : "إيقاف العرض"}</span>
+                    </button>
+                    <video
+                      ref={liveEngine.videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className="w-full h-full object-contain"
+                    />
+                    <canvas ref={liveEngine.canvasRef} className="hidden" />
+                    {liveEngine.tarsTarget &&
+                      typeof liveEngine.tarsTarget.x === "number" &&
+                      typeof liveEngine.tarsTarget.y === "number" && (
+                        <div
+                          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2"
+                          style={{
+                            left: `${Math.max(4, Math.min(96, liveEngine.tarsTarget.x / 10))}%`,
+                            top: `${Math.max(4, Math.min(96, liveEngine.tarsTarget.y / 10))}%`,
+                          }}
+                        >
+                          <div className="w-7 h-7 rounded-full bg-cyan-500/25 border-2 border-cyan-300 flex items-center justify-center animate-pulse">
+                            <Crosshair className="w-3.5 h-3.5 text-cyan-200" />
+                          </div>
+                        </div>
+                      )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {liveEngine.liveError && (
+              <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+                <span>{liveEngine.liveError}</span>
+                <button
+                  type="button"
+                  onClick={() => liveEngine.setLiveError("")}
+                  className="text-amber-200 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             {/* Voice Status / Error Indicator */}
             {isListening && (
@@ -1072,40 +1458,106 @@ export default function App() {
                 ? "border-red-500/60 ring-2 ring-red-500/15"
                 : "border-neutral-800/90 focus-within:border-emerald-500/70"
             }`}>
-              {/* Leading Buttons: '+' Attach Files + Sleek Voice Mic right next to '+' */}
+              {/* Leading Buttons: '+' Rich Action Menu + Sleek Voice Mic right next to '+' */}
               <div
+                ref={plusMenuRef}
                 className={`absolute ${
                   isEn ? "left-2.5" : "right-2.5"
-                } top-1/2 -translate-y-1/2 flex items-center gap-1 z-10`}
+                } top-1/2 -translate-y-1/2 flex items-center gap-1 z-20`}
               >
                 <button
                   type="button"
-                  onClick={() => fileUploadTriggerRef.current?.()}
+                  onClick={() => setPlusMenuOpen((prev) => !prev)}
                   disabled={isLoading}
-                  aria-label={isEn ? "Attach project files, images, or ZIP" : "إرفاق ملفات المشروع أو صور أو ZIP"}
-                  title={isEn ? "Attach files, images, or ZIP (up to 50)" : "إرفاق ملفات أو صور أو ZIP (حتى 50 ملفاً)"}
-                  className="w-9 h-9 rounded-full bg-neutral-800/80 hover:bg-neutral-700/90 text-neutral-200 hover:text-white flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:opacity-40 disabled:cursor-not-allowed"
+                  aria-label={isEn ? "Open tools & attachments menu" : "فتح قائمة الأدوات والمرفقات"}
+                  title={isEn ? "Files, Live Voice, Screen Vision & UI-TARS" : "ملفات، صوت لايف، مشاركة شاشة، ووكيل UI-TARS"}
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:opacity-40 disabled:cursor-not-allowed ${
+                    plusMenuOpen
+                      ? "bg-emerald-600 text-white rotate-45 shadow-md shadow-emerald-950/50"
+                      : "bg-neutral-800/80 hover:bg-neutral-700/90 text-neutral-200 hover:text-white"
+                  }`}
                 >
                   <Plus className="w-5 h-5 stroke-[2]" />
                 </button>
 
+                {/* Ultra-Clean Minimal '+' Popover (No manual Screen/Cam/UI-TARS/n8n buttons — AI Brain handles them automatically!) */}
+                {plusMenuOpen && (
+                  <div
+                    className={`absolute bottom-12 ${
+                      isEn ? "left-0" : "right-0"
+                    } w-64 sm:w-72 rounded-2xl bg-neutral-950/98 backdrop-blur-xl border border-neutral-800 shadow-2xl shadow-black/85 p-1.5 space-y-1 z-40 animate-in fade-in slide-in-from-bottom-2 duration-150`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        fileUploadTriggerRef.current?.();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-neutral-800/90 text-neutral-200 text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      <Paperclip className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <div className="text-start min-w-0">
+                        <div className="font-bold text-neutral-100">{isEn ? "Upload Files or Images" : "إرفاق ملفات أو صور أو ZIP"}</div>
+                        <div className="text-[10px] text-neutral-400">{isEn ? "Code, screenshots, exams, archives" : "أكواد، صور اختبارات، مستندات"}</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        if (liveEngine.isLiveActive) {
+                          liveEngine.stopLiveSession();
+                        } else {
+                          liveEngine.openUnifiedLiveHub();
+                        }
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-neutral-800/90 text-neutral-200 text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      <Radio className={`w-4 h-4 shrink-0 ${liveEngine.isLiveActive ? "text-red-400 animate-pulse" : "text-emerald-400"}`} />
+                      <div className="text-start min-w-0">
+                        <div className="font-bold text-neutral-100">
+                          {liveEngine.isLiveActive
+                            ? isEn ? "End Live Conversation" : "إنهاء المحادثة المباشرة"
+                            : isEn ? "Talk Live with AI" : "محادثة صوتية لايف مباشرة"}
+                        </div>
+                        <div className="text-[10px] text-neutral-400">
+                          {isEn
+                            ? "4 voices • AI auto-triggers tools as needed"
+                            : "4 أصوات • الذكاء يفهم طلبك ويفعّل الأدوات تلقائياً"}
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   id="voice-input-btn"
-                  onClick={handleToggleVoiceInput}
+                  onClick={() => {
+                    if (liveEngine.isLiveActive) {
+                      liveEngine.toggleLiveMic();
+                    } else {
+                      handleToggleVoiceInput();
+                    }
+                  }}
                   disabled={isLoading}
                   aria-label={
-                    isListening
-                      ? isEn ? "Stop voice input" : "إيقاف التسجيل الصوتي"
+                    isListening || liveEngine.micActive
+                      ? isEn ? "Mute or stop voice" : "إيقاف أو كتم الصوت"
                       : isEn ? "Voice input" : "التحدث بالصوت"
                   }
                   title={
-                    isListening
+                    liveEngine.micActive
+                      ? isEn ? "Live Mic Active (click to mute)" : "مايك اللايف متصل (اضغط للكتم)"
+                      : isListening
                       ? isEn ? "Stop listening" : "إيقاف الاستماع"
                       : isEn ? "Speak your prompt" : "تكلّم بالصوت (عربي / إنجليزي)"
                   }
                   className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:opacity-40 disabled:cursor-not-allowed ${
-                    isListening
+                    liveEngine.micActive
+                      ? "bg-emerald-500/20 border border-emerald-500/60 text-emerald-400 shadow-md shadow-emerald-950/40 animate-pulse"
+                      : isListening
                       ? "bg-red-500/20 border border-red-500/60 text-red-400 shadow-md shadow-red-950/40 animate-pulse"
                       : "bg-transparent hover:bg-neutral-800/80 text-neutral-200 hover:text-white"
                   }`}
@@ -1123,7 +1575,11 @@ export default function App() {
                 id="chat-input-textarea"
                 rows={1}
                 placeholder={
-                  isListening
+                  liveEngine.micActive
+                    ? isEn
+                      ? "Live Voice active — speak or type to talk live..."
+                      : "محادثة لايف نشطة — تكلّم بصوتك أو اكتب رسالتك..."
+                    : isListening
                     ? isEn
                       ? "Listening..."
                       : "جاري الاستماع..."
@@ -1141,6 +1597,12 @@ export default function App() {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
                     if (isListening) handleToggleVoiceInput();
+                    if (liveEngine.liveState === "connected" && uploadedFiles.length === 0 && inputPrompt.trim()) {
+                      if (liveEngine.sendLiveText(inputPrompt)) {
+                        setInputPrompt("");
+                        return;
+                      }
+                    }
                     handleSendMessage();
                   }
                 }}
@@ -1181,6 +1643,12 @@ export default function App() {
                     id="send-message-btn"
                     onClick={() => {
                       if (isListening) handleToggleVoiceInput();
+                      if (liveEngine.liveState === "connected" && uploadedFiles.length === 0 && inputPrompt.trim()) {
+                        if (liveEngine.sendLiveText(inputPrompt)) {
+                          setInputPrompt("");
+                          return;
+                        }
+                      }
                       handleSendMessage();
                     }}
                     disabled={!inputPrompt.trim() && uploadedFiles.length === 0}

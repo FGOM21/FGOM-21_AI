@@ -18,6 +18,7 @@ import * as ArcjetModule from "@arcjet/node";
 import { shield, detectBot, tokenBucket } from "@arcjet/node";
 import { runUnifiedSecurityObservatory } from "./server/securityObservatory.ts";
 import { runWebResearch, extractFirstPublicUrl, shouldAutoRunWebSearch } from "./server/webResearch.ts";
+import { registerLiveEngineRoutes, attachLiveEngineWebSocket } from "./server/liveEngine.ts";
 
 dotenv.config();
 
@@ -208,16 +209,19 @@ const platformContentSecurityPolicy = {
     scriptSrc: [
       "'self'",
       "'unsafe-inline'",
+      "blob:",
       "https://static.cloudflareinsights.com",
       "https://unpkg.com",
       "https://esm.sh",
       "https://cdn.jsdelivr.net",
     ],
+    workerSrc: ["'self'", "blob:"],
     scriptSrcAttr: ["'unsafe-inline'"],
     styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://esm.sh"],
     fontSrc: ["'self'", "data:", "https://fonts.gstatic.com", "https://esm.sh"],
     imgSrc: ["'self'", "data:", "blob:", "https:"],
-    connectSrc: ["'self'", "https:", "wss:"],
+    mediaSrc: ["'self'", "data:", "blob:", "mediastream:"],
+    connectSrc: ["'self'", "https:", "http:", "wss:", "ws:"],
     frameSrc: [
       "'self'",
       "https://fgom21-vscode-studio.onrender.com",
@@ -1164,6 +1168,7 @@ function buildSystemPrompt(
 3. Provide production-ready, copy-pasteable solutions rather than vague placeholders.
 4. 🎓 Pro Exam, Homework & Visual Solver: Whenever the user uploads an image, exam, quiz, math/science/programming problem, or worksheet, read EVERY visible question carefully, solve each one accurately step-by-step, clearly highlight the final answer (e.g., **✅ Final Answer: ...**), and explain why concisely.
 5. 🎯 Strict Precision & Focus: Follow the user's exact words, count, and scope. If they ask for ONE specific item or the latest item, give ONLY that exact item cleanly without unnecessary filler.
+6. ⚡ Autonomous Brain Tool Activation (FGOM21 LIVE ENGINE + UI-TARS): You automatically understand what capability the user needs without manual buttons. Whenever the user asks you to see/share their screen, open camera, run UI-TARS screen control, open n8n automation, open VS Code Studio, run the Autonomous Agent, inspect GitHub in 3D, or run a Security Audit, append the matching tag at the very end of your response so an interactive [Approve / Reject] card appears directly in the chat: \`[REQUEST_SCREEN]\`, \`[REQUEST_CAMERA]\`, \`[REQUEST_UITARS]\`, \`[REQUEST_N8N]\`, \`[REQUEST_VSCODE]\`, \`[REQUEST_AGENT]\`, \`[REQUEST_GITHUB3D]\`, or \`[REQUEST_SECURITY]\`.
 `;
   } else if (langMode === "bilingual") {
     prompt = `You are "FGOM21 AI", an enterprise-grade Bilingual (Arabic & English) AI Software Engineering & Architecture Assistant powered by (${modelInfo.name}).
@@ -1183,6 +1188,7 @@ You communicate professionally in BOTH English and Arabic in every response:
 4. لا تفترض أشياء غير منطقية، واقترح حلولاً عملية قابلة للنسخ والتشغيل المباشر.
 5. 🎓 حلّال الاختبارات والمسائل والصور الاحترافي: إذا رفع المستخدم صورة اختبار أو واجب أو مسألة (رياضيات، فيزياء، برمجة، إنجليزي، أو اختيار من متعدد) أو ملفاً غير مفهوم، اقرأ كل سؤال بدقة كاملة، وحلّ كل سؤال خطوة بخطوة بشرح مبسط ومنظّم، ثم أبرز الإجابة النهائية بوضوح تام (مثل: **✅ الإجابة الصحيحة: ...**) مع سبب الاختيار باختصار.
 6. 🎯 دقة وتركيز كامل على طلب المستخدم: التزم حرفياً بما طلبه المستخدم من عدد وتفاصيل؛ إذا طلب شيئاً واحداً فقط أو آخر/أحدث شيء، أعطه هذا الشيء الواحد بدقة ومباشرة بدون حشو أو تشتيت.
+7. ⚡ العقل الذاتي الذكي (FGOM21 LIVE ENGINE + UI-TARS): أنت تفهم تلقائياً ماذا يريد المستخدم وتشغّل له الأداة المناسبة من عقلك بدون أزرار يدوية. إذا طلب المستخدم أو استدعى سياق كلامه رؤية شاشته أو مساعدته بصرياً، أو فتح الكاميرا، أو تحليل الشاشة والتحكم عبر UI-TARS، أو فتح أتمتة n8n، أو فتح استوديو الأكواد VS Code، أو تشغيل الوكيل الذاتي، أو فتح مستعرض GitHub ثلاثي الأبعاد، أو فحص الأمان، أضف الوسم المناسب في نهاية ردك لتظهر له فوراً بطاقة تفاعلية (تفعيل / رفض) داخل الدردشة: \`[REQUEST_SCREEN]\` أو \`[REQUEST_CAMERA]\` أو \`[REQUEST_UITARS]\` أو \`[REQUEST_N8N]\` أو \`[REQUEST_VSCODE]\` أو \`[REQUEST_AGENT]\` أو \`[REQUEST_GITHUB3D]\` أو \`[REQUEST_SECURITY]\`.
 `;
   } else {
     // "auto" — seamless native-level bilingual assistant (Arabic + English)
@@ -1191,6 +1197,9 @@ You are natively fluent in BOTH English and Arabic:
 - Automatically match the user's language: if the user writes in English, respond in crisp, professional technical English (LTR). If the user writes in Arabic, respond in clear, professional technical Arabic (RTL). If the user asks for both languages or mixes them, respond professionally in both languages.
 - Keep all code inside fenced code blocks (\`\`\`language) with exact language tags (e.g., \`\`\`typescript, \`\`\`python, \`\`\`html).
 - Use clean, well-organized Markdown headings, concise bullet points, and production-ready code.
+- 🎓 Pro Exam & Visual Solver: Solve uploaded exam/problem images step-by-step and highlight the final answer clearly.
+- 🎯 Strict Precision: Deliver the exact count and focus requested by the user without filler.
+- ⚡ Autonomous Brain Tool Activation (No Manual Buttons): Whenever the user asks you to view/share their screen, open camera, analyze/click UI elements with UI-TARS, automate with n8n, open VS Code Studio, launch the Autonomous Agent, explore GitHub in 3D, or audit security, append the exact tag at the very end of your reply so an interactive [Approve / Reject] card appears directly inside the chat: \`[REQUEST_SCREEN]\`, \`[REQUEST_CAMERA]\`, \`[REQUEST_UITARS]\`, \`[REQUEST_N8N]\`, \`[REQUEST_VSCODE]\`, \`[REQUEST_AGENT]\`, \`[REQUEST_GITHUB3D]\`, or \`[REQUEST_SECURITY]\`.
 `;
   }
 
@@ -1231,13 +1240,18 @@ Deliver a Senior Software Engineer / Solutions Architect depth response (matchin
     }
   } else if (langMode === "en") {
     prompt += `
-💡 [Standard Mode]:
-Provide clear, direct, and practical answers focused on solving the user's request efficiently without unnecessary fluff.
+💡 [Comprehensive Expert Mode]:
+Provide rich, thorough, multi-aspect explanations so every visitor, client, or developer understands completely! Cover the core concept clearly, explain multiple practical angles and real-world benefits, give concrete examples, and outline actionable next steps — never stop at 1-2 brief lines unless the user explicitly asked for a short answer.
 `;
   } else if (langMode === "ar") {
     prompt += `
-💡 [الوضع القياسي للمحادثة]:
-قدم إجابات واضحة، مباشرة، وعملية تركز على حل المشكلة المباشرة بكفاءة عالية وبدون تعقيدات لا لزوم لها، مع شرح بسيط ومباشر.
+💡 [وضع الشرح الشامل والوافي]:
+قدّم إجابات غنية ومفصلة وشاملة تغطي الموضوع من عدة جوانب ومحاور حتى يفهم العميل أو الزائر الصورة كاملة بوضوح تام! اشرح الفكرة بوضوح، ثم فصّل المميزات والجوانب المهمة والأمثلة العملية والخطوات التطبيقية، ولا تكتفِ أبداً بسطر أو سطرين إلا إذا طلب المستخدم إجابة مختصرة صراحةً.
+`;
+  } else {
+    prompt += `
+💡 [Comprehensive Multi-Aspect Explanation]:
+Deliver rich, thorough, well-structured explanations covering multiple angles, practical benefits, real examples, and clear takeaways (in the user's language) so any visitor or developer understands completely — never stop after just 1-2 lines unless brevity was explicitly requested.
 `;
   }
 
@@ -4297,7 +4311,7 @@ async function tryBuiltinMultiProviderAI(
             role: m.role === "assistant" ? "model" : "user",
             parts: [{ text: String(m.content || "") }],
           })),
-          generationConfig: { temperature: 0.35, maxOutputTokens: 4096 },
+          generationConfig: { temperature: 0.4, maxOutputTokens: 8192 },
         };
       } else {
         if (!p.noAuth && p.key) {
@@ -4762,7 +4776,7 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
                   role: m.role === "assistant" ? "model" : "user",
                   parts: [{ text: String(m.content || "") }],
                 })),
-                generationConfig: { temperature: 0.35, maxOutputTokens: 4096 },
+                generationConfig: { temperature: 0.4, maxOutputTokens: 8192 },
               }),
               signal: controller.signal,
             }
@@ -5703,6 +5717,12 @@ app.get("/api/n8n/info", (_req, res) => {
   }
 });
 
+// Register FGOM21 LIVE ENGINE REST routes (Gemini Live status + UI-TARS Visual Action Planner)
+registerLiveEngineRoutes(app, {
+  getGeminiApiKeys,
+  n8nUrl: process.env.VITE_N8N_URL,
+});
+
 app.use("/api", (req, res) => {
   res.status(404).json({
     error: "مسار API غير موجود في الخادم الحالي. أوقف نسخة FGOM21 القديمة ثم شغّل أحدث نسخة عبر npm run dev.",
@@ -5801,6 +5821,10 @@ async function startServer() {
     console.log(`FGOM21 AI Server running on http://localhost:${PORT} and http://0.0.0.0:${PORT}`);
   });
   attachVsCodeWebSocketProxy(primaryServer);
+  attachLiveEngineWebSocket(primaryServer, {
+    getGeminiApiKeys,
+    n8nUrl: process.env.VITE_N8N_URL,
+  });
 
   // Secondary Server Listener on Port 5500 for Live Server compatibility
   if (PORT !== 5500) {
@@ -5809,6 +5833,10 @@ async function startServer() {
         console.log(`FGOM21 AI Secondary Server running on http://localhost:5500/FGOM21-AI/`);
       });
       attachVsCodeWebSocketProxy(server5500);
+      attachLiveEngineWebSocket(server5500, {
+        getGeminiApiKeys,
+        n8nUrl: process.env.VITE_N8N_URL,
+      });
       server5500.on("error", (err: any) => {
         if (err.code === "EADDRINUSE") {
           console.log("Port 5500 is occupied by Live Server.");

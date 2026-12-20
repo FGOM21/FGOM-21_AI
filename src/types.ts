@@ -56,16 +56,34 @@ export interface WebResearchPayload {
   website?: WebsitePreviewData;
 }
 
+export type LivePermissionTarget =
+  | "screen"
+  | "camera"
+  | "uitars"
+  | "n8n"
+  | "vscode"
+  | "agent"
+  | "github3d"
+  | "security";
+
+export interface LivePermissionRequest {
+  target: LivePermissionTarget;
+  reason: string;
+  status: "pending" | "approved" | "rejected";
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   timestamp: number;
+  model?: string;
   modelUsed?: string;
   developerMode?: boolean;
   files?: Array<{ name: string; size: number; language: string; isImage?: boolean; dataUrl?: string }>;
   research?: WebResearchPayload;
   researchStatus?: string;
+  permissionRequest?: LivePermissionRequest;
   isStreaming?: boolean;
   error?: boolean;
 }

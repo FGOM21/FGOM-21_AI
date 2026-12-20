@@ -18,8 +18,12 @@ import {
   Loader2,
   Layers,
   Play,
+  Monitor,
+  Camera,
+  Workflow,
+  Crosshair,
 } from "lucide-react";
-import { ChatMessage as ChatMessageType, ChatFontSize } from "../types";
+import { ChatMessage as ChatMessageType, ChatFontSize, LivePermissionRequest, LivePermissionTarget } from "../types";
 import { CodeBlock } from "./CodeBlock";
 import { BrandLogo } from "./BrandLogo";
 
@@ -29,6 +33,7 @@ interface ChatMessageProps {
   fontSize?: ChatFontSize;
   onRunInSandbox?: (code: string, language: string) => void;
   onAuditSecurity?: (code: string, language: string) => void;
+  onPermissionAction?: (messageId: string, target: LivePermissionTarget, approved: boolean) => void;
   language?: "ar" | "en";
 }
 
@@ -38,6 +43,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   fontSize = "large",
   onRunInSandbox,
   onAuditSecurity,
+  onPermissionAction,
   language = "ar",
 }) => {
   const [copied, setCopied] = useState(false);
@@ -816,7 +822,9 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                 },
               }}
             >
-              {message.content}
+              {message.content
+                .replace(/\[REQUEST_(?:SCREEN|CAMERA|UITARS|N8N|VSCODE|AGENT|GITHUB3D|SECURITY)\]/gi, "")
+                .trim()}
             </ReactMarkdown>
 
             {/* Pulsing indicator when streaming */}
@@ -824,6 +832,131 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
               <span className="inline-block w-2.5 h-5 ml-1.5 bg-emerald-400 animate-pulse align-middle rounded-xs" />
             )}
           </div>
+
+          {/* Interactive Brain-Driven Approve / Reject Card */}
+          {(() => {
+            let perm: LivePermissionRequest | undefined = message.permissionRequest;
+            if (!perm && message.role === "assistant") {
+              const tagMap: Array<{ rx: RegExp; target: LivePermissionTarget; ar: string; en: string }> = [
+                {
+                  rx: /\[REQUEST_SCREEN\]/i,
+                  target: "screen",
+                  ar: "السماح للذكاء الاصطناعي برؤية شاشتك ومساعدتك مباشرة.",
+                  en: "Allow FGOM21 AI to view your screen and assist you live.",
+                },
+                {
+                  rx: /\[REQUEST_CAMERA\]/i,
+                  target: "camera",
+                  ar: "السماح للذكاء الاصطناعي بفتح الكاميرا المباشرة.",
+                  en: "Allow FGOM21 AI to open your live camera.",
+                },
+                {
+                  rx: /\[REQUEST_UITARS\]/i,
+                  target: "uitars",
+                  ar: "مشاركة الشاشة وتشغيل وكيل UI-TARS لتحديد الأزرار والخطوات.",
+                  en: "Share screen and run UI-TARS visual step analysis.",
+                },
+                {
+                  rx: /\[REQUEST_N8N\]/i,
+                  target: "n8n",
+                  ar: "فتح لوحة التحكم بأتمتة n8n داخل المنصة.",
+                  en: "Open n8n Workflow Automation Studio.",
+                },
+                {
+                  rx: /\[REQUEST_VSCODE\]/i,
+                  target: "vscode",
+                  ar: "فتح استوديو الأكواد (VS Code) داخل المنصة.",
+                  en: "Open VS Code Studio workspace.",
+                },
+                {
+                  rx: /\[REQUEST_AGENT\]/i,
+                  target: "agent",
+                  ar: "تشغيل الوكيل البرمجي الذاتي لبناء المشروع.",
+                  en: "Launch the Autonomous Coding Agent.",
+                },
+                {
+                  rx: /\[REQUEST_GITHUB3D\]/i,
+                  target: "github3d",
+                  ar: "فتح مستعرض مستودعات GitHub ثلاثي الأبعاد (3D).",
+                  en: "Open the 3D Holographic GitHub Explorer.",
+                },
+                {
+                  rx: /\[REQUEST_SECURITY\]/i,
+                  target: "security",
+                  ar: "تشغيل فاحص الأمان والثغرات الشامل.",
+                  en: "Launch the Security Audit Observatory.",
+                },
+              ];
+              for (const item of tagMap) {
+                if (item.rx.test(message.content)) {
+                  perm = { target: item.target, reason: isEn ? item.en : item.ar, status: "pending" };
+                  break;
+                }
+              }
+            }
+            if (!perm) return null;
+
+            const metaMap: Record<LivePermissionTarget, { Icon: any; ar: string; en: string }> = {
+              screen: { Icon: Monitor, ar: "طلب تفعيل مشاركة الشاشة المباشرة", en: "Live Screen Share Request" },
+              camera: { Icon: Camera, ar: "طلب تفعيل الكاميرا المباشرة", en: "Live Camera Request" },
+              uitars: { Icon: Crosshair, ar: "طلب تشغيل وكيل UI-TARS على الشاشة", en: "UI-TARS Visual Control Request" },
+              n8n: { Icon: Workflow, ar: "طلب فتح أتمتة n8n", en: "n8n Automation Request" },
+              vscode: { Icon: FileCode, ar: "طلب فتح استوديو الأكواد VS Code", en: "VS Code Studio Request" },
+              agent: { Icon: Cpu, ar: "طلب تشغيل الوكيل البرمجي الذاتي", en: "Autonomous Agent Request" },
+              github3d: { Icon: Layers, ar: "طلب فتح مستعرض GitHub 3D", en: "3D GitHub Explorer Request" },
+              security: { Icon: ShieldCheck, ar: "طلب تشغيل فاحص الأمان", en: "Security Audit Request" },
+            };
+            const meta = metaMap[perm.target] || metaMap.screen;
+            const PermIcon = meta.Icon;
+            const permTitle = isEn ? meta.en : meta.ar;
+
+            return (
+              <div className="mt-3 rounded-2xl border border-cyan-500/35 bg-gradient-to-r from-neutral-900/95 via-cyan-950/25 to-neutral-900/95 p-3.5 shadow-lg shadow-black/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/35 flex items-center justify-center shrink-0">
+                    <PermIcon className="w-5 h-5 text-cyan-300" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-neutral-100">{permTitle}</div>
+                    <div className="text-[11px] sm:text-xs text-neutral-400 leading-relaxed">{perm.reason}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  {perm.status === "pending" ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onPermissionAction?.(message.id, perm!.target, true)}
+                        className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-emerald-950/50 transition-all cursor-pointer active:scale-95"
+                      >
+                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span>{isEn ? "Approve" : "تفعيل"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onPermissionAction?.(message.id, perm!.target, false)}
+                        className="px-3 py-1.5 rounded-xl bg-neutral-800/90 hover:bg-red-950/60 border border-neutral-700 hover:border-red-500/40 text-neutral-300 hover:text-red-200 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>{isEn ? "Reject" : "رفض"}</span>
+                      </button>
+                    </>
+                  ) : perm.status === "approved" ? (
+                    <span className="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{isEn ? "Approved & Active" : "تم التفعيل"}</span>
+                    </span>
+                  ) : (
+                    <span className="px-3 py-1 rounded-xl bg-neutral-800/80 border border-neutral-700 text-neutral-400 text-xs font-semibold flex items-center gap-1.5">
+                      <X className="w-3.5 h-3.5" />
+                      <span>{isEn ? "Rejected" : "تم الرفض"}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Action Footer for Assistant Messages */}
           {isAssistant && !message.isStreaming && (
