@@ -1,206 +1,308 @@
 <div align="center">
 
-<!-- Animated Dark Emerald Header Banner -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:07090D,45:064E3B,100:10B981&height=220&section=header&text=FGOM21%20AI&fontSize=64&fontColor=F8FAFC&fontAlignY=38&desc=Mohammed%20Yousef%20%7C%20Full-Stack%20Developer%20%E2%80%A2%20AI%20%26%20Cybersecurity%20%E2%80%A2%2070%2B%20Systems%20Built&descAlignY=63&descSize=15&animation=fadeIn" width="100%" />
-
-<!-- Official FGOM21 AI Logo -->
+<!-- Official 3D Launch Banner for FGOM21 AI v2.0 -->
 <p align="center">
-  <img src="https://raw.githubusercontent.com/FGOM21/FGOM-21_AI/main/public/logo.png" width="104" height="104" alt="FGOM21 AI Logo" />
+  <img width="1344" height="756" alt="fgom21-v2-banner" src="https://github.com/user-attachments/assets/2ca92403-395b-463d-9b63-bf6e14a39ff4" />
+
 </p>
 
-<!-- Dynamic Emerald Typing Animation -->
-<a href="https://github.com/FGOM21">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&duration=3200&pause=900&color=10B981&center=true&vCenter=true&width=720&lines=Hi%2C+I'm+Mohammed+Yousef+(FGOM21)+%F0%9F%91%8B;Founder+%26+Creator+of+FGOM21+AI+v2.0;Full-Stack+Web+Developer+%E2%80%A2+70%2B+Web+Apps+%26+Systems;Cybersecurity+%E2%80%A2+UI%2FUX+Studio+%E2%80%A2+AI+Automation" alt="Typing SVG" />
+<br />
+
+<!-- Dynamic Typing Banner -->
+<a href="https://github.com/FGOM21/FGOM-21_AI">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&duration=3200&pause=900&color=10B981&center=true&vCenter=true&width=720&lines=FGOM21+AI+v2.0+%E2%80%94+Full+Technical+Documentation;Live+Voice+%E2%80%A2+Screen+Share+%E2%80%A2+Visual+Web+Search;Standalone+UI%2FUX+Studio+%E2%80%A2+VS+Code+%E2%80%A2+GitHub+3D;Zero-Database+Architecture+%E2%80%A2+Zero-Storage+Support" alt="FGOM21 AI Typing SVG" />
 </a>
 
-<!-- Live Profile & Repo Badges -->
+<!-- Project Badges -->
 <p align="center">
   <a href="https://github.com/FGOM21/FGOM-21_AI/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/FGOM21_AI-v2.0-06B6D4?style=for-the-badge" alt="v2.0" />
-  <img src="https://img.shields.io/badge/Projects_Built-70%2B-F59E0B?style=for-the-badge" alt="70+ Projects" />
-  <img src="https://img.shields.io/github/followers/FGOM21?style=for-the-badge&color=6366F1&label=Followers" alt="Followers" />
-  <img src="https://img.shields.io/github/stars/FGOM21/FGOM-21_AI?style=for-the-badge&color=10B981&label=Stars" alt="Stars" />
-  <img src="https://img.shields.io/badge/Privacy-Zero--Database-0EA5E9?style=for-the-badge" alt="Zero-Database" />
+  <img src="https://img.shields.io/badge/Version-v2.0-06B6D4?style=for-the-badge" alt="v2.0" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Node.js-Express-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
+  <img src="https://img.shields.io/badge/Privacy-Zero--Database-10B981?style=for-the-badge" alt="Zero-Database" />
+  <img src="https://img.shields.io/badge/Support-Zero--Storage-0EA5E9?style=for-the-badge" alt="Zero-Storage" />
 </p>
 
 <p align="center">
-  <strong><a href="#english">🌐 English</a></strong> &nbsp;•&nbsp;
-  <strong><a href="#العربية">🌍 العربية</a></strong> &nbsp;•&nbsp;
-  <a href="#-languages--frontend">Skills (55+)</a> &nbsp;•&nbsp;
-  <a href="#-live-github-analytics">Live Stats</a> &nbsp;•&nbsp;
-  <a href="#-connect-with-me">Connect</a>
+  <strong><a href="#english-documentation">🌐 English Docs</a></strong> &nbsp;•&nbsp;
+  <strong><a href="#التوثيق-العربي">🌍 التوثيق العربي</a></strong> &nbsp;•&nbsp;
+  <a href="#-system-architecture">Architecture</a> &nbsp;•&nbsp;
+  <a href="#-complete-module-breakdown">Modules</a> &nbsp;•&nbsp;
+  <a href="#-project-structure">Structure</a> &nbsp;•&nbsp;
+  <a href="#-installation--deployment">Setup</a>
 </p>
 
 </div>
 
 ---
 
-<a id="english"></a>
+<a id="english-documentation"></a>
 
-## 🌐 About Me & FGOM21 AI
+## 🌐 English Documentation
 
-- 👨‍💻 **Mohammed Yousef (`FGOM21`)** — Full-Stack Web Developer, Software Engineer & Cybersecurity Enthusiast from **Saudi Arabia** (Certified under the Saudi Freelance Program).
-- 🚀 **Creator of [FGOM21 AI](https://github.com/FGOM21/FGOM-21_AI) (v2.0)** — an all-in-one bilingual AI workspace combining Multi-Provider AI Chat, Live Voice & Screen Sharing, Visual Web Search, Standalone UI/UX Studio, VS Code, 3D GitHub Explorer, Hosting & Database Workspaces, and OWASP Security Auditing with **Zero-Database Privacy**.
-- ⚡ Built **70+ web apps, AI tools, automation pipelines, and security systems**.
-- 🛡️ Passionate about **Zero-Storage Privacy**, **OWASP Security**, **Clean Architecture**, and **Modern Bilingual UI/UX**.
+### 1. Project Overview
+
+**FGOM21 AI (v2.0)** is an open-source, bilingual (**Arabic RTL & English LTR**) AI software engineering, multimodal streaming, and visual UI/UX design platform created by **Mohammed Yousef (`FGOM21`)**.
+
+Unlike fragmented tools that force users to switch between chat apps, IDEs, design tools, and deployment dashboards, **FGOM21 AI** unifies the entire software creation lifecycle into one fast, zero-login web platform built on **Zero-Database & Zero-Storage privacy principles**.
 
 ---
 
-<a id="العربية"></a>
+### 1.1 What's New in v2.0
+
+- **Standalone UI / UX Design Studio (`/suika-studio/`):** Embedded bilingual (Arabic & English) vector & artboard studio powered by WebAssembly (`PathKit`).
+- **Separated Hosting & Database Workspaces:** Split into two dedicated standalone full-screen pages (**Project Hosting & Deployment** + **Database Assistant**).
+- **Zero-Storage Support System:** Instant Nodemailer SMTP delivery + branded HTML customer receipt with **zero visitor data stored on disk**.
+- **Full Day & Night Mode (`Light / Dark`):** Instant theme switching across both the Landing Page and Settings.
+- **5 Standalone HTML Info Pages (`/pages/`):** Dedicated pages for `Live AI`, `Dev Studio`, `UI / UX Studio`, `Privacy & Security`, and `About`.
+- **Upgraded Workspace UX:** Collapsible desktop sidebar with illuminated tool icons, GPU-optimized 60fps 3D welcome visuals (zero typing lag), mobile UX polish, and a 4-column footer with official X, Threads & GitHub links.
+
+---
+
+### 2. Languages & Tech Stack Used in FGOM21 AI
+
+<p align="center">
+  <img src="https://skillicons.dev/icons?i=ts,js,html,css,react,vite,tailwind,wasm,nodejs,express,threejs,md,docker,git,github,vscode&perline=8&theme=dark" alt="FGOM21 AI Tech Stack" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
+  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
+  <img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white" />
+  <img src="https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white" />
+  <img src="https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
+  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" />
+  <img src="https://img.shields.io/badge/WebAssembly-654FF0?style=for-the-badge&logo=webassembly&logoColor=white" />
+  <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" />
+  <img src="https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white" />
+  <img src="https://img.shields.io/badge/Three.js_%26_Canvas_3D-000000?style=for-the-badge&logo=threedotjs&logoColor=white" />
+  <img src="https://img.shields.io/badge/WebSockets-10B981?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Nodemailer_SMTP-0F9D58?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Arcjet_%26_Helmet-10B981?style=for-the-badge" />
+</p>
+
+---
+
+### 3. System Architecture
+
+```text
+┌─────────────────────────────────────────────────────────────────────────┐
+│                FRONTEND (React 19 • TypeScript • Tailwind v4)           │
+│  Landing Page (3D + Light/Dark) │ AI Chat │ Live Voice/Screen/Camera    │
+│  Standalone UI/UX Studio (WASM) │ VS Code │ GitHub 3D │ Hosting │ DB    │
+└────────────────────────────────────┬────────────────────────────────────┘
+                                     │ HTTPS / WebSockets
+┌────────────────────────────────────▼────────────────────────────────────┐
+│               BACKEND (Node.js • Express • Helmet • Arcjet)             │
+│  • Multi-Provider AI Router (Gemini, OpenAI, Claude, DeepSeek, Groq...) │
+│  • Real-Time Live Voice & Vision Engine                                 │
+│  • Visual Web Search (High-Res Images + YouTube + Verified Citations)   │
+│  • Zero-Storage Support Mailer (Direct Encrypted SMTP • Zero Disk Save) │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+### 3. Complete Module Breakdown
+
+| Module | Key Technical Capabilities |
+|---|---|
+| **Multi-Provider AI Engine** | Bring-your-own API keys for `Google Gemini`, `OpenAI`, `Anthropic Claude`, `DeepSeek`, `Groq`, `Mistral`, `OpenRouter`, and `Cloudflare Workers AI`, with live key verification from Settings. |
+| **Live Multimodal Engine** | Real-time low-latency voice conversation with **4 curated studio voices**, live screen sharing, and live camera vision toggled from one clean unified bar. |
+| **Visual Web Search** | Automatically enriches answers with real high-resolution images, inline playable YouTube tutorials, and verified clickable source links. |
+| **Standalone UI / UX Studio** | Embedded bilingual (**Arabic & English**) vector and artboard studio powered by WebAssembly (`PathKit`), served cleanly at `/suika-studio/` with zero branding clutter. |
+| **VS Code & GitHub 3D Explorer** | Integrated VS Code Web environment alongside an interactive 3D repository architecture visualizer for inspecting public/private GitHub repos. |
+| **Standalone Hosting & Database Pages** | Completely separated full-screen workspaces: **Project Deployment & Hosting** (`StaticSiteDeploymentPanel`) and **Database Assistant** (`ProjectDatabaseAssistant` for `Supabase`, `Neon`, `PlanetScale`, `Turso`). |
+| **OWASP Security & Arcjet Shield** | Real-time rate limiting, bot detection, and attack protection via `@arcjet/node`, hardened HTTP headers via `helmet`, plus an interactive OWASP Top 10 code auditor. |
+| **Zero-Storage Support System** | Powered by `Nodemailer` over TLS/SSL (`465`). Delivers an instant admin notification + branded HTML confirmation receipt to the visitor with **zero visitor PII written to disk or databases**. |
+| **Day & Night Theme + Mobile UX** | Full Light/Dark theme switching across Landing Page and Settings, collapsible desktop sidebar with illuminated tool icons, GPU-optimized 60fps welcome visuals, and tuned mobile UX. |
+| **5 Standalone HTML Info Pages** | Dedicated SEO-friendly pages under `/pages/`: `live-ai.html`, `dev-studio.html`, `ui-ux-studio.html`, `privacy-security.html`, and `about.html`. |
+
+---
+
+### 4. Security & Privacy Architecture
+
+1. **Zero-Database User Architecture:** No central database stores accounts, chat histories, or uploaded source files; all conversations remain locally inside the user's browser (`LocalStorage`).
+2. **Zero-Storage Support Delivery:** Support tickets (`POST /api/support/ticket`) transmit directly via encrypted SMTP and never persist visitor names, emails, or messages to disk (`localPersistence: false`).
+3. **Real-Time Live Privacy:** Voice, screen-share frames, and camera streams are processed transiently in real time and never recorded or archived.
+4. **Secret Isolation:** `.env`, `.env.proxy.secret`, and custom email templates (`server/secrets/*.secret.html`) are strictly excluded via `.gitignore`.
+5. **100% Ownership:** All code, architectures, and designs generated using FGOM21 AI belong exclusively to the user.
+
+---
+
+### 5. Core API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/` | Serves the production SPA (`dist/index.html`) |
+| `GET` | `/suika-studio/` | Serves the standalone bilingual UI / UX Design Studio |
+| `GET` | `/pages/*.html` | Serves the 5 standalone informational & policy pages |
+| `POST` | `/api/chat` | Streaming multi-provider AI completion + visual web search |
+| `POST` | `/api/support/ticket` | Zero-Storage email-only support ticket & receipt dispatcher |
+| `GET` | `/api/support/status` | Returns real-time support mailer & zero-storage health status |
+| `POST` | `/api/test-key` | Live validation for user-supplied AI provider API keys |
+
+---
+
+### 6. Project Structure
+
+```text
+FGOM21-AI/
+├── public/
+│   ├── pages/                    # 5 standalone HTML info pages (live-ai, dev-studio, ui-ux, privacy, about)
+│   ├── suika-studio/             # Built bilingual Arabic/English UI/UX Vector Studio (WASM)
+│   ├── logo.png                  # Official FGOM21 AI brand mark
+│   └── freelance-logo*.png       # Saudi Freelance certification marks (light & dark)
+├── server/
+│   ├── liveEngine.ts             # Real-time Live Voice & Vision engine
+│   ├── webResearch.ts            # Visual web search (images, YouTube, sources)
+│   ├── supportMailer.ts          # Zero-Storage Nodemailer engine (Admin + Customer Receipt)
+│   └── secrets/                  # Git-ignored private HTML email templates
+├── src/
+│   ├── components/
+│   │   ├── LandingPage.tsx       # 3D Hero, Marquee, Benchmarks, Comparison & 4-Column Footer
+│   │   ├── Sidebar.tsx           # Collapsible sidebar with illuminated standalone tool links
+│   │   ├── PromptSuggestions.tsx # Memoized 60fps 3D Neural Sphere & Constellation welcome screen
+│   │   ├── SettingsModal.tsx     # AI Keys (with brand logos), Day/Night theme, Privacy Policy v2.0
+│   │   ├── UiUxStudioModal.tsx   # Standalone UI/UX Studio host
+│   │   ├── DeploymentHubModal.tsx# Separate standalone Hosting & Database Assistant pages
+│   │   ├── GitHubInspectorModal.tsx # 3D GitHub Repository Explorer
+│   │   └── SecurityAuditModal.tsx# OWASP Security Auditor
+│   ├── hooks/                    # Live engine & UI hooks
+│   ├── App.tsx                   # Main workspace orchestrator
+│   └── index.css                 # Tailwind v4 + full Light/Dark theme tokens
+├── server.ts                     # Express + Helmet + Arcjet production server
+├── .env.example                  # Environment variables template
+├── LICENSE                       # MIT License
+└── package.json                  # Scripts & dependencies
+```
+
+---
+
+### 7. Installation & Deployment
+
+#### Requirements
+- **Node.js** `v18+` (recommended `v20+`)
+- **npm** `v9+`
+
+#### Local Setup
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/FGOM21/FGOM-21_AI.git
+cd FGOM-21_AI
+
+# 2. Install dependencies
+npm install
+
+# 3. Configure environment variables
+cp .env.example .env
+
+# 4. Run in development mode
+npm run dev
+
+# 5. Build & run in production mode
+npm run build
+NODE_ENV=production node dist/server.cjs
+```
+
+#### Key Environment Variables (`.env`)
+
+```env
+PORT=3001
+GEMINI_API_KEY=your_gemini_key
+ARCJET_KEY=your_arcjet_key
+
+# Zero-Storage Support Mailer (Gmail SMTP)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=your_email@gmail.com
+SMTP_PASS=your_16_char_app_password
+SUPPORT_ADMIN_EMAIL=your_email@gmail.com
+```
+
+---
+
+<a id="التوثيق-العربي"></a>
 
 <div dir="rtl">
 
-## 🌍 نبذة عني وعن منصة FGOM21 AI
+## 🌍 التوثيق العربي — تفاصيل مشروع FGOM21 AI (الإصدار v2.0)
 
-- 👨‍💻 **محمد يوسف (`FGOM21`)** — مطور ويب شامل (Full-Stack) ومهندس برمجيات ومهتم بالأمن السيبراني من **المملكة العربية السعودية** (موثّق في منصة العمل الحر).
-- 🚀 **مؤسس ومطور منصة [FGOM21 AI](https://github.com/FGOM21/FGOM-21_AI) (الإصدار v2.0)** — مساحة عمل ذكية متكاملة تجمع الذكاء الاصطناعي، البث المباشر لايف، استوديو تصميم `UI / UX`، استوديو الأكواد `VS Code`، مستعرض `GitHub 3D`، النشر، قواعد البيانات، وفاحص الأمان **بدون قواعد بيانات وبخصوصية كاملة**.
-- ⚡ قمت ببناء أكثر من **70 تطبيقاً وموقعاً ونظاماً برمجياً** باستخدام أحدث تقنيات الويب والذكاء الاصطناعي.
+### 1. نظرة شاملة على المشروع
 
-</div>
+منصة **FGOM21 AI (الإصدار v2.0)** هي منصة مفتوحة المصدر ثنائية اللغة (**عربي RTL وإنجليزي LTR**) لهندسة البرمجيات والذكاء الاصطناعي وتصميم الواجهات، من تطوير **محمد يوسف (`FGOM21`)** والمعتمدة ضمن منظومة العمل الحر في المملكة العربية السعودية.
 
----
-
-<a id="-languages--frontend"></a>
-
-## 💻 Languages & Frontend (14)
-
-<p align="center">
-  <img src="https://skillicons.dev/icons?i=html,css,js,ts,react,nextjs,vite,tailwind,bootstrap,sass,md,svg,wasm,figma&perline=7&theme=dark" alt="Frontend Icons" />
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white" />
-  <img src="https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white" />
-  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
-  <img src="https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" />
-  <img src="https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" />
-  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
-  <img src="https://img.shields.io/badge/Bootstrap-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white" />
-  <img src="https://img.shields.io/badge/Sass-CC6699?style=for-the-badge&logo=sass&logoColor=white" />
-  <img src="https://img.shields.io/badge/WebAssembly-654FF0?style=for-the-badge&logo=webassembly&logoColor=white" />
-  <img src="https://img.shields.io/badge/Markdown-000000?style=for-the-badge&logo=markdown&logoColor=white" />
-  <img src="https://img.shields.io/badge/Canvas_3D-10B981?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/UI_%2F_UX_Design-A855F7?style=for-the-badge&logo=figma&logoColor=white" />
-</p>
+تجمع المنصة كامل دورة بناء المشاريع الرقمية في مكان واحد بدون تسجيل دخول وبمعمارية **انعدام قواعد البيانات (`Zero-Database`)** و**انعدام التخزين للدعم الفني (`Zero-Storage`)**.
 
 ---
 
-## ⚙️ Backend, APIs & Databases (12)
+### 1.1 أبرز ما تمت إضافته جديداً في الإصدار v2.0
 
-<p align="center">
-  <img src="https://skillicons.dev/icons?i=nodejs,express,python,postgres,supabase,firebase,mongodb,sqlite,graphql,postman,npm,pnpm&perline=6&theme=dark" alt="Backend Icons" />
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" />
-  <img src="https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white" />
-  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-  <img src="https://img.shields.io/badge/REST_APIs-0EA5E9?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/WebSockets-10B981?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" />
-  <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" />
-  <img src="https://img.shields.io/badge/Neon_DB-00E599?style=for-the-badge&logoColor=black" />
-  <img src="https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" />
-  <img src="https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white" />
-  <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" />
-  <img src="https://img.shields.io/badge/Nodemailer-0F9D58?style=for-the-badge" />
-</p>
+- **استوديو تصميم `UI / UX` المستقل (`/suika-studio/`):** بيئة تصميم واجهات ولوحات عمل مدمجة بالكامل باللغتين العربية والإنجليزية عبر WebAssembly (`PathKit`).
+- **فصل النشر عن قواعد البيانات بالكامل:** صفحتان مستقلتان تماماً — صفحة لـ **نشر واستضافة المشاريع** وصفحة مستقلة لـ **مساعد قواعد البيانات**.
+- **نظام دعم فني بدون تخزين (`Zero-Storage`):** إرسال فوري بالبريد المشفّر مع إيصال تأكيد رسمي للعميل دون حفظ أي بيانات للزوار على الخادم.
+- **الوضع الصباحي والليلي الكامل:** تبديل سلس بين الوضع الفاتح والداكن في الصفحة الرئيسية وداخل الإعدادات.
+- **5 صفحات تعريفية مستقلة (`/pages/`):** صفحات مخصصة لـ البث المباشر لايف، بيئة المطورين، استوديو `UI / UX`، الخصوصية والأمان، وعن المنصة والمؤسس.
+- **تحسينات شاملة لتجربة الاستخدام:** قائمة جانبية قابلة للطي بأيقونات مضيئة، خلفية ثلاثية الأبعاد سلسة `60fps` بدون أي تعليق أثناء الكتابة، تحسينات شاملة للجوال، وفوتر منظم من 4 أقسام مع روابط التواصل (`X` و `Threads` و `GitHub`).
 
 ---
 
-## 🤖 AI Engines, Agents & Automation (10)
+### 2. أبرز الأنظمة والمميزات التقنية في 
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Google_Gemini-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white" />
-  <img src="https://img.shields.io/badge/OpenAI-412991?style=for-the-badge&logo=openai&logoColor=white" />
-  <img src="https://img.shields.io/badge/Anthropic_Claude-D97757?style=for-the-badge&logo=anthropic&logoColor=white" />
-  <img src="https://img.shields.io/badge/DeepSeek_AI-4D6BFE?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Groq_LPU-F55036?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Mistral_AI-FA520F?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Cloudflare_AI-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" />
-  <img src="https://img.shields.io/badge/OpenRouter-6366F1?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/n8n_Automation-EA4B71?style=for-the-badge&logo=n8n&logoColor=white" />
-  <img src="https://img.shields.io/badge/Live_Voice_%26_Vision_AI-10B981?style=for-the-badge" />
-</p>
+- **محرك ذكاء اصطناعي متعدد المزودين:** ربط مباشر بمفاتيحك الخاصة لأشهر المزودين (`Google Gemini`، `OpenAI`، `Anthropic Claude`، `DeepSeek`، `Groq`، `Mistral`، `OpenRouter`، `Cloudflare Workers AI`) مع أداة فحص فوري للمفاتيح.
+- **البث المباشر لايف (صوت + شاشة + كاميرا):** محادثة صوتية فورية بـ **4 أصوات احترافية** مع تشغيل أو إطفاء مشاركة الشاشة والكاميرا من شريط واحد موحّد.
+- **البحث البصري الذكي:** إرفاق تلقائي لصور عالية الدقة وفيديوهات يوتيوب توضيحية تعمل داخل المحادثة مع روابط المصادر الموثّقة.
+- **استوديو تصميم `UI / UX` المستقل:** بيئة تصميم واجهات ولوحات عمل احترافية مدمجة داخل المنصة باللغتين العربية والإنجليزية عبر WebAssembly (`PathKit`).
+- **فصل النشر عن قواعد البيانات بالكامل:** صفحة مستقلة لـ **نشر واستضافة المشاريع** وصفحة مستقلة لـ **مساعد قواعد البيانات** (`Supabase`, `Neon`, `PlanetScale`, `Turso`).
+- **بيئة المطورين الشاملة:** استوديو **VS Code** مدمج + مستعرض **GitHub ثلاثي الأبعاد (`3D`)** + أتمتة **n8n** + فاحص الأمان **OWASP + درع Arcjet**.
+- **الوضع الصباحي والليلي + تجربة الجوال:** تبديل فوري بين الوضعين في الصفحة الرئيسية وداخل الإعدادات، مع قائمة جانبية قابلة للطي بأيقونات مضيئة وخلفية تفاعلية سلسة بسرعة `60fps`.
+- **دعم فني بنظام انعدام التخزين (`Zero-Storage`):** إرسال فوري عبر البريد المشفّر (`Nodemailer`) مع إيصال تأكيد رسمي للعميل دون حفظ أي بيانات للزوار على الخادم.
 
 ---
 
-## 🛡️ Cybersecurity, Cloud & DevOps (12)
+### 3. التشغيل المحلي السريع
 
-<p align="center">
-  <img src="https://skillicons.dev/icons?i=linux,ubuntu,kali,docker,cloudflare,vercel,netlify,githubactions,git,github,vscode,powershell&perline=6&theme=dark" alt="DevOps and OS Icons" />
-</p>
+```bash
+git clone https://github.com/FGOM21/FGOM-21_AI.git
+cd FGOM-21_AI
+npm install
+cp .env.example .env
+npm run build
+node dist/server.cjs
+```
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Windows_11-0078D6?style=for-the-badge&logo=windows11&logoColor=white" />
-  <img src="https://img.shields.io/badge/Ubuntu_Linux-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" />
-  <img src="https://img.shields.io/badge/Kali_Linux-557C94?style=for-the-badge&logo=kalilinux&logoColor=white" />
-  <img src="https://img.shields.io/badge/OWASP_Security-000000?style=for-the-badge&logo=owasp&logoColor=white" />
-  <img src="https://img.shields.io/badge/Arcjet_Shield-10B981?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Cloudflare-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" />
-  <img src="https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white" />
-  <img src="https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=black" />
-  <img src="https://img.shields.io/badge/Netlify-00C7B7?style=for-the-badge&logo=netlify&logoColor=white" />
-  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" />
-  <img src="https://img.shields.io/badge/VS_Code-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white" />
-  <img src="https://img.shields.io/badge/Git_%26_GitHub-181717?style=for-the-badge&logo=github&logoColor=white" />
-</p>
+افتح المتصفح على: `http://localhost:3001/`
 
----
+------
 
-## ⭐ Flagship Project
+<div align="center">
 
-<p align="center">
-  <a href="https://github.com/FGOM21/FGOM-21_AI">
-    <img src="https://github-readme-stats.vercel.app/api/pin/?username=FGOM21&repo=FGOM-21_AI&bg_color=0B0F14&title_color=10B981&text_color=CBD5E1&icon_color=06B6D4&border_color=1E293B" alt="FGOM21 AI" />
-  </a>
-</p>
-
----
-
-<a id="-live-github-analytics"></a>
-
-## 📊 Live GitHub Analytics & Trophies
-
-<p align="center">
-  <img src="https://github-profile-trophy.vercel.app/?username=FGOM21&theme=onedark&no-frame=true&no-bg=true&row=1&column=6&margin-w=10" alt="GitHub Trophies" />
-</p>
-
-<p align="center">
-  <img src="https://github-readme-stats.vercel.app/api?username=FGOM21&show_icons=true&bg_color=0B0F14&title_color=10B981&text_color=E2E8F0&icon_color=06B6D4&border_color=1E293B" height="165" alt="FGOM21 Stats" />
-  <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=FGOM21&layout=compact&bg_color=0B0F14&title_color=10B981&text_color=E2E8F0&border_color=1E293B" height="165" alt="Top Languages" />
-</p>
-
-<p align="center">
-  <img src="https://streak-stats.demolab.com?user=FGOM21&background=0B0F14&ring=10B981&fire=06B6D4&currStreakLabel=10B981&sideLabels=CBD5E1&dates=94A3B8&stroke=1E293B&border=1E293B" alt="GitHub Streak" />
-</p>
-
-<p align="center">
-  <img src="https://github-readme-activity-graph.vercel.app/graph?username=FGOM21&bg_color=0B0F14&color=10B981&line=06B6D4&point=F8FAFC&area=true&hide_border=false&border_color=1E293B" alt="Activity Graph" width="100%" />
-</p>
-
----
-
-<a id="-connect-with-me"></a>
-
-## 🌐 Connect With Me
+### 🌐 التواصل والرخصة &nbsp;|&nbsp; Connect & License
 
 <p align="center">
   <a href="https://x.com/FGOM2030" target="_blank">
     <img src="https://img.shields.io/badge/X-@FGOM2030-000000?style=for-the-badge&logo=x&logoColor=white" alt="X" />
   </a>
+  &nbsp;
   <a href="https://www.threads.com/@he.lp6609" target="_blank">
     <img src="https://img.shields.io/badge/Threads-@he.lp6609-101010?style=for-the-badge&logo=threads&logoColor=white" alt="Threads" />
   </a>
-  <a href="https://github.com/FGOM21" target="_blank">
-    <img src="https://img.shields.io/badge/GitHub-FGOM21-10B981?style=for-the-badge&logo=github&logoColor=white" alt="GitHub" />
+  &nbsp;
+  <a href="https://github.com/FGOM21/FGOM-21_AI" target="_blank">
+    <img src="https://img.shields.io/badge/GitHub-FGOM21--AI-10B981?style=for-the-badge&logo=github&logoColor=white" alt="GitHub" />
   </a>
+  &nbsp;
   <a href="https://github.com/FGOM21/FGOM-21_AI/blob/main/LICENSE" target="_blank">
     <img src="https://img.shields.io/badge/License-MIT-06B6D4?style=for-the-badge" alt="MIT License" />
   </a>
 </p>
 
-<!-- Bottom Animated Emerald Wave Footer -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:10B981,55:064E3B,100:07090D&height=110&section=footer" width="100%" />
+<br />
+
+<sub><strong>FGOM21 AI • v2.0</strong> — Crafted by Mohammed Yousef (FGOM21) • Open-Source under MIT License</sub>
+
+</div>
