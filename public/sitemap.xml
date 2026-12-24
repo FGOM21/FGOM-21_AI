@@ -5,20 +5,50 @@
   xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://fgom21-ai-7jgc.onrender.com/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="ar" href="https://fgom21-ai-7jgc.onrender.com/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://fgom21-ai-7jgc.onrender.com/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fgom21-ai-7jgc.onrender.com/" />
     <image:image>
-      <image:loc>https://fgom21-ai-7jgc.onrender.com/logo.png</image:loc>
-      <image:title>FGOM21 AI — Enterprise AI Software Engineering Platform</image:title>
+      <image:loc>https://fgom21-ai-7jgc.onrender.com/fgom21-v2-banner.jpg</image:loc>
+      <image:title>FGOM21 AI v2.0 — AI Engineering, Live Voice &amp; UI/UX Studio</image:title>
     </image:image>
   </url>
   <url>
+    <loc>https://fgom21-ai-7jgc.onrender.com/pages/live-ai.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://fgom21-ai-7jgc.onrender.com/pages/dev-studio.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://fgom21-ai-7jgc.onrender.com/pages/ui-ux-studio.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://fgom21-ai-7jgc.onrender.com/pages/privacy-security.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://fgom21-ai-7jgc.onrender.com/pages/about.html</loc>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://fgom21-ai-7jgc.onrender.com/llms.txt</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
