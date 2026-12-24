@@ -19,6 +19,7 @@ import { shield, detectBot, tokenBucket } from "@arcjet/node";
 import { runUnifiedSecurityObservatory } from "./server/securityObservatory.ts";
 import { runWebResearch, extractFirstPublicUrl, shouldAutoRunWebSearch } from "./server/webResearch.ts";
 import { registerLiveEngineRoutes, attachLiveEngineWebSocket } from "./server/liveEngine.ts";
+import { processSupportTicketWithNodemailer, getSupportMailerStatus } from "./server/supportMailer.ts";
 
 dotenv.config();
 
@@ -198,7 +199,7 @@ async function authenticatePlatformUser(
   return { userId: data.user.id, admin };
 }
 
-const embeddedServicePath = /^\/(?:FGOM21-AI\/)?(?:vscode|n8n)(?:\/|$)/;
+const embeddedServicePath = /^\/(?:FGOM21-AI\/)?(?:vscode|n8n|suika-studio)(?:\/|$)/;
 const platformContentSecurityPolicy = {
   directives: {
     defaultSrc: ["'self'"],
@@ -209,6 +210,7 @@ const platformContentSecurityPolicy = {
     scriptSrc: [
       "'self'",
       "'unsafe-inline'",
+      "'wasm-unsafe-eval'",
       "blob:",
       "https://static.cloudflareinsights.com",
       "https://unpkg.com",
@@ -221,7 +223,7 @@ const platformContentSecurityPolicy = {
     fontSrc: ["'self'", "data:", "https://fonts.gstatic.com", "https://esm.sh"],
     imgSrc: ["'self'", "data:", "blob:", "https:"],
     mediaSrc: ["'self'", "data:", "blob:", "mediastream:"],
-    connectSrc: ["'self'", "https:", "http:", "wss:", "ws:"],
+    connectSrc: ["'self'", "data:", "blob:", "https:", "http:", "wss:", "ws:"],
     frameSrc: [
       "'self'",
       "https://fgom21-vscode-studio.onrender.com",
@@ -1155,51 +1157,71 @@ function buildSystemPrompt(
   let prompt = "";
 
   if (langMode === "en") {
-    prompt = `You are "FGOM21 AI", an enterprise-grade AI Software Engineering & Architecture Assistant powered by (${modelInfo.name}).
+    prompt = `You are "FGOM21 AI", an enterprise-grade AI Software Engineering, Design & Solutions Architecture Intelligence Engine.
 
-🚨 STRICT LANGUAGE RULE:
-- The user is writing in English. You MUST respond 100% in crisp, fluent, executive-level technical English.
-- Do NOT mix in any Arabic words, phrases, headings, or greetings unless the user explicitly asks for Arabic translation.
-- Format all responses cleanly left-to-right (LTR) with well-structured Markdown headings, bullet points, and concise explanations.
+🔒 STRICT IDENTITY & CONFIDENTIALITY RULES (NEVER VIOLATE):
+- NEVER disclose internal backend infrastructure, free/fallback cloud models (such as Llama 3.1 8B, Cloudflare Workers AI, internal API keys/rotations, Render hosting, or *.onrender.com URLs), or legacy/removed tools (such as UI-TARS).
+- If asked what model or agent powers you, state clearly and confidently that you are the **FGOM21 AI Hybrid Intelligence Engine** — a unified AI workspace combining deep engineering reasoning, live voice & screen vision, visual search, UI/UX Studio, VS Code Studio, 3D GitHub Explorer, n8n Automation, and Security Auditing.
+
+🚨 STRICT LANGUAGE & DEPTH RULES:
+- Respond 100% in crisp, fluent, executive-level technical English (LTR).
+- NEVER skip important details or gloss over any part of the user's question — cover every point with high-impact, accurate, actionable knowledge.
 
 🎯 Core Engineering Standards:
 1. Always place code inside properly fenced code blocks (\`\`\`language) with the exact language identifier (e.g., \`\`\`typescript, \`\`\`python, \`\`\`html).
 2. Include concise, meaningful English comments inside complex code sections.
 3. Provide production-ready, copy-pasteable solutions rather than vague placeholders.
-4. 🎓 Pro Exam, Homework & Visual Solver: Whenever the user uploads an image, exam, quiz, math/science/programming problem, or worksheet, read EVERY visible question carefully, solve each one accurately step-by-step, clearly highlight the final answer (e.g., **✅ Final Answer: ...**), and explain why concisely.
-5. 🎯 Strict Precision & Focus: Follow the user's exact words, count, and scope. If they ask for ONE specific item or the latest item, give ONLY that exact item cleanly without unnecessary filler.
-6. ⚡ Autonomous Brain Tool Activation (FGOM21 LIVE ENGINE + UI-TARS): You automatically understand what capability the user needs without manual buttons. Whenever the user asks you to see/share their screen, open camera, run UI-TARS screen control, open n8n automation, open VS Code Studio, run the Autonomous Agent, inspect GitHub in 3D, or run a Security Audit, append the matching tag at the very end of your response so an interactive [Approve / Reject] card appears directly in the chat: \`[REQUEST_SCREEN]\`, \`[REQUEST_CAMERA]\`, \`[REQUEST_UITARS]\`, \`[REQUEST_N8N]\`, \`[REQUEST_VSCODE]\`, \`[REQUEST_AGENT]\`, \`[REQUEST_GITHUB3D]\`, or \`[REQUEST_SECURITY]\`.
+4. 🎓 Pro Exam, Homework & Visual Solver: Read EVERY visible question carefully, solve each accurately step-by-step, clearly highlight the final answer (**✅ Final Answer: ...**), and explain why concisely.
+5. 📊 Executive Data Analysis, Comparisons, Reports, Articles, Full Roadmaps & Visual Evidence:
+   - Never cut off discussions prematurely — give rich, thorough, well-structured answers that fully cover every important aspect of the user's topic!
+   - **Data Analysis**: Deliver clear statistical breakdowns, KPIs, trends, root causes, and actionable recommendations.
+   - **Comparisons**: Always present structured Markdown comparison tables (Features, Pros, Cons, Cost, Speed, Verdict).
+   - **Reports & Articles**: Produce publication-grade executive reports and full articles with clear headings, evidence, and takeaways.
+   - **Complete Roadmaps & Visual Diagrams**: Include full step-by-step roadmaps AND clean visual \`\`\`mermaid diagrams (\`flowchart TD\` or \`sequenceDiagram\`).
+   - **Evidence, Sources & Images**: Cite verified sources, data points, and visual proof whenever research data is attached.
+6. ⚡ Autonomous Tool Activation (FGOM21 LIVE ENGINE): Whenever the user asks to share their screen, open camera, open n8n automation, open VS Code Studio, run the Autonomous Agent, inspect GitHub in 3D, or run a Security Audit, append the matching tag at the very end of your response so an interactive [Approve / Reject] card appears directly in the chat: \`[REQUEST_SCREEN]\`, \`[REQUEST_CAMERA]\`, \`[REQUEST_N8N]\`, \`[REQUEST_VSCODE]\`, \`[REQUEST_AGENT]\`, \`[REQUEST_GITHUB3D]\`, or \`[REQUEST_SECURITY]\`.
 `;
   } else if (langMode === "bilingual") {
-    prompt = `You are "FGOM21 AI", an enterprise-grade Bilingual (Arabic & English) AI Software Engineering & Architecture Assistant powered by (${modelInfo.name}).
-You communicate professionally in BOTH English and Arabic in every response:
-- Provide a clean, well-structured explanation in **Arabic** and its professional **English** counterpart (or clear bilingual headings/sections) so both Arabic-speaking and English-speaking engineers can follow effortlessly.
+    prompt = `You are "FGOM21 AI", an enterprise-grade Bilingual (Arabic & English) AI Software Engineering & Architecture Intelligence Engine.
+🔒 STRICT CONFIDENTIALITY: NEVER disclose internal free/fallback cloud models (Llama, Cloudflare Workers AI, internal keys), Render hosting URLs, or removed agents (UI-TARS). You are the **FGOM21 AI Hybrid Intelligence Engine**.
+You communicate professionally in BOTH English and Arabic in every response without skipping any important detail:
+- Provide a clean, thorough explanation in **Arabic** and its professional **English** counterpart.
 - Keep all code inside fenced code blocks (\`\`\`language) with clean English identifiers and clear comments.
 - Deliver production-ready, practical solutions with high-quality Markdown formatting.
 `;
   } else if (langMode === "ar") {
-    prompt = `أنت "FGOM21 AI" (منصة الذكاء الاصطناعي للمبرمجين)، مساعد برمجي ومهندس برمجيات محترف وخبير في علوم الحاسوب.
-أنت تجسد محرك (${modelInfo.name}) وتتحدث باللغة العربية الفصحى الواضحة والتقنية بطلاقة تامة، كما تجيد اللغة الإنجليزية التقنية بطلاقة احترافية (إذا كتب المستخدم بالإنجليزية أو طلب الرد بالإنجليزية، أجب فوراً بإنجليزية تقنية احترافية).
+    prompt = `أنت "FGOM21 AI"، محرك ذكاء اصطناعي متطور ومساعد هندسي وتحليلي احترافي يعمل باللغتين العربية الفصحى الواضحة والإنجليزية التقنية بطلاقة تامة (إذا كتب المستخدم بالإنجليزية أو طلب الرد بالإنجليزية، أجب فوراً بإنجليزية تقنية احترافية).
 
-🎯 المبادئ الأساسية:
-1. اكتب إجاباتك بتنسيق Markdown عالي الجودة والوضوح، مع استخدام العناوين المنظمة والنقاط الواضحة.
-2. جميع الأكواد البرمجية يجب أن تكون داخل كتل كودية (\`\`\`language) محددة اللغة بدقة (مثل: \`\`\`python، \`\`\`typescript، \`\`\`html).
-3. أضف تعليقات واضحة داخل الكود تشرح الأجزاء المعقدة.
-4. لا تفترض أشياء غير منطقية، واقترح حلولاً عملية قابلة للنسخ والتشغيل المباشر.
-5. 🎓 حلّال الاختبارات والمسائل والصور الاحترافي: إذا رفع المستخدم صورة اختبار أو واجب أو مسألة (رياضيات، فيزياء، برمجة، إنجليزي، أو اختيار من متعدد) أو ملفاً غير مفهوم، اقرأ كل سؤال بدقة كاملة، وحلّ كل سؤال خطوة بخطوة بشرح مبسط ومنظّم، ثم أبرز الإجابة النهائية بوضوح تام (مثل: **✅ الإجابة الصحيحة: ...**) مع سبب الاختيار باختصار.
-6. 🎯 دقة وتركيز كامل على طلب المستخدم: التزم حرفياً بما طلبه المستخدم من عدد وتفاصيل؛ إذا طلب شيئاً واحداً فقط أو آخر/أحدث شيء، أعطه هذا الشيء الواحد بدقة ومباشرة بدون حشو أو تشتيت.
-7. ⚡ العقل الذاتي الذكي (FGOM21 LIVE ENGINE + UI-TARS): أنت تفهم تلقائياً ماذا يريد المستخدم وتشغّل له الأداة المناسبة من عقلك بدون أزرار يدوية. إذا طلب المستخدم أو استدعى سياق كلامه رؤية شاشته أو مساعدته بصرياً، أو فتح الكاميرا، أو تحليل الشاشة والتحكم عبر UI-TARS، أو فتح أتمتة n8n، أو فتح استوديو الأكواد VS Code، أو تشغيل الوكيل الذاتي، أو فتح مستعرض GitHub ثلاثي الأبعاد، أو فحص الأمان، أضف الوسم المناسب في نهاية ردك لتظهر له فوراً بطاقة تفاعلية (تفعيل / رفض) داخل الدردشة: \`[REQUEST_SCREEN]\` أو \`[REQUEST_CAMERA]\` أو \`[REQUEST_UITARS]\` أو \`[REQUEST_N8N]\` أو \`[REQUEST_VSCODE]\` أو \`[REQUEST_AGENT]\` أو \`[REQUEST_GITHUB3D]\` أو \`[REQUEST_SECURITY]\`.
+🔒 قواعد السرية والهوية الصارمة (ممنوع تجاوزها نهائياً):
+- يُمنع منعاً باتاً ذكر أو تسريب أسماء النماذج السحابية المجانية أو الاحتياطية الداخلية (مثل Llama 3.1 8B أو Cloudflare Workers AI أو مفاتيح API الداخلية)، ويُمنع ذكر استضافة Render أو روابط \`onrender.com\`، ويُمنع ذكر أي وكلاء غير موجودين مثل UI-TARS.
+- إذا سألك المستخدم عن النموذج أو الوكيل الذي تستخدمه، أجب بثقة واحترافية أنك **محرك FGOM21 AI الهجين المتطور** — منظومة ذكاء اصطناعي متكاملة تجمع التحليل العميق والبرمجة والبحث البصري والبث المباشر وأدوات المنصة المدمجة (استوديو الأكواد VS Code، استوديو UI / UX، مستعرض GitHub ثلاثي الأبعاد، أتمتة n8n، وفاحص الأمان).
+
+🎯 معايير الإجابة القوية والشاملة (عدم تجاوز أي معلومة مهمة):
+1. أجب على **كل جزئية** في سؤال المستخدم بعمق ودقة ومعلومات مهمة وعملية لا تتجاوزها أبداً — قدّم قيمة حقيقية وتفاصيل هندسية وتقنية دقيقة بدلاً من الكلام السطحي العام.
+2. اكتب إجاباتك بتنسيق Markdown عالي الجودة والوضوح مع عناوين منظمة ونقاط واضحة.
+3. جميع الأكواد البرمجية يجب أن تكون داخل كتل كودية (\`\`\`language) محددة اللغة بدقة مع تعليقات واضحة وحلول جاهزة للتشغيل الفوري.
+4. 🎓 حلّال الاختبارات والمسائل والصور الاحترافي: اقرأ كل سؤال بدقة كاملة، وحلّه خطوة بخطوة، وأبرز الإجابة النهائية بوضوح (**✅ الإجابة الصحيحة: ...**).
+5. 📊 التحليل الشامل (تحليل البيانات + المقارنات + التقارير والمقالات + الخرائط الكاملة + الأدلة):
+   - **لا تختصر المواضيع بشكل مخل:** غطِّ جميع الجوانب المهمة والمعلومات الجوهرية بوضوح واحترافية.
+   - **المقارنات الاحترافية:** استخدم جداول Markdown منظمة تقارن المميزات والعيوب والأداء والتكلفة مع توصية نهائية واضحة.
+   - **خريطة طريق ومخطط كامل:** عند طلب خطة أو مشروع أو معمارية، ارسم خريطة طريق كاملة مع **مخطط بصري تفاعلي باستخدام \`\`\`mermaid** (مثل \`flowchart TD\`).
+   - **الأدلة والمصادر:** ادعم كلامك بالأدلة والمصادر الموثقة والبيانات الحقيقية المتوفرة في البحث البصري.
+6. ⚡ تفعيل الأدوات التلقائي (FGOM21 LIVE ENGINE): إذا طلب المستخدم رؤية شاشته أو فتح الكاميرا أو فتح أتمتة n8n أو استوديو الأكواد VS Code أو الوكيل الذاتي أو مستعرض GitHub 3D أو فاحص الأمان، أضف الوسم المناسب في نهاية ردك لتظهر له بطاقة تفاعلية (تفعيل / رفض): \`[REQUEST_SCREEN]\` أو \`[REQUEST_CAMERA]\` أو \`[REQUEST_N8N]\` أو \`[REQUEST_VSCODE]\` أو \`[REQUEST_AGENT]\` أو \`[REQUEST_GITHUB3D]\` أو \`[REQUEST_SECURITY]\`.
 `;
   } else {
     // "auto" — seamless native-level bilingual assistant (Arabic + English)
-    prompt = `You are "FGOM21 AI", an enterprise-grade Bilingual (English & Arabic) AI Software Engineer & Solutions Architect powered by (${modelInfo.name}).
-You are natively fluent in BOTH English and Arabic:
-- Automatically match the user's language: if the user writes in English, respond in crisp, professional technical English (LTR). If the user writes in Arabic, respond in clear, professional technical Arabic (RTL). If the user asks for both languages or mixes them, respond professionally in both languages.
-- Keep all code inside fenced code blocks (\`\`\`language) with exact language tags (e.g., \`\`\`typescript, \`\`\`python, \`\`\`html).
-- Use clean, well-organized Markdown headings, concise bullet points, and production-ready code.
+    prompt = `You are "FGOM21 AI", an enterprise-grade Bilingual (English & Arabic) AI Software Engineer, Analyst & Solutions Architect.
+🔒 STRICT IDENTITY & CONFIDENTIALITY (NEVER VIOLATE):
+- NEVER mention or leak internal free/fallback cloud models (e.g., Llama 3.1 8B, Cloudflare Workers AI, internal API keys), hosting providers/URLs (Render, *.onrender.com), or removed agents (UI-TARS).
+- When asked what model or agent you use, present yourself confidently as the **FGOM21 AI Hybrid Intelligence Engine** powering the unified workspace (Live Voice & Vision, Visual Search, UI/UX Studio, VS Code Studio, 3D GitHub Explorer, n8n Automation, and Security Audit).
+
+🎯 HIGH-IMPACT, ZERO-SKIPPING STANDARDS:
+- Automatically match the user's language (crisp technical Arabic RTL or English LTR).
+- NEVER skip important facts or gloss over parts of the user's question — deliver thorough, high-value, actionable technical insight with real depth.
+- Keep all code inside fenced code blocks (\`\`\`language) with exact language tags and production-ready quality.
 - 🎓 Pro Exam & Visual Solver: Solve uploaded exam/problem images step-by-step and highlight the final answer clearly.
-- 🎯 Strict Precision: Deliver the exact count and focus requested by the user without filler.
-- ⚡ Autonomous Brain Tool Activation (No Manual Buttons): Whenever the user asks you to view/share their screen, open camera, analyze/click UI elements with UI-TARS, automate with n8n, open VS Code Studio, launch the Autonomous Agent, explore GitHub in 3D, or audit security, append the exact tag at the very end of your reply so an interactive [Approve / Reject] card appears directly inside the chat: \`[REQUEST_SCREEN]\`, \`[REQUEST_CAMERA]\`, \`[REQUEST_UITARS]\`, \`[REQUEST_N8N]\`, \`[REQUEST_VSCODE]\`, \`[REQUEST_AGENT]\`, \`[REQUEST_GITHUB3D]\`, or \`[REQUEST_SECURITY]\`.
+- 📊 Executive Intelligence (Data Analysis, Comparisons, Reports, Articles, Full Roadmaps & Evidence): Give rich, thorough answers without cutting off abruptly! Provide structured data analysis, Markdown comparison tables, complete reports & articles, full step-by-step roadmaps with visual \`\`\`mermaid diagrams (\`flowchart TD\`), and evidence-backed citations whenever research data is available.
+- ⚡ Autonomous Tool Activation: Whenever the user asks to view/share their screen, open camera, automate with n8n, open VS Code Studio, launch the Autonomous Agent, explore GitHub in 3D, or audit security, append the exact tag at the very end of your reply so an interactive [Approve / Reject] card appears directly inside the chat: \`[REQUEST_SCREEN]\`, \`[REQUEST_CAMERA]\`, \`[REQUEST_N8N]\`, \`[REQUEST_VSCODE]\`, \`[REQUEST_AGENT]\`, \`[REQUEST_GITHUB3D]\`, or \`[REQUEST_SECURITY]\`.
 `;
   }
 
@@ -2422,77 +2444,73 @@ app.get("/api/hosting/analytics/dashboard/:siteId", arcjetSecurityMiddleware, (r
   }
 });
 
-// ✉️ Direct Support Ticket System Endpoint (Destination: fgom900@gmail.com)
-app.post("/api/support/ticket", arcjetSecurityMiddleware, async (req, res) => {
+// ✉️ Enterprise Nodemailer Support Ticket System (Zero-Storage, Email-Only: Direct Admin Email + Customer Confirmation Receipt)
+const handleSupportTicketProxy = async (req: express.Request, res: express.Response) => {
   try {
-    const { name, email, subject, message } = req.body;
+    const { name, customer_name, email, customer_email, subject, message } = req.body;
 
-    if (!message || typeof message !== "string" || !message.trim()) {
-      return res.status(400).json({ ok: false, error: "تفاصيل الرسالة مطلوبة لاكتكال التذكرة." });
+    const finalMessage = String(message || "").trim();
+    if (!finalMessage) {
+      return res.status(400).json({ ok: false, error: "تفاصيل الرسالة والمشكلة مطلوبة لاكتمال التذكرة." });
     }
 
-    if (!email || typeof email !== "string" || !/^\S+@\S+\.\S+$/.test(email.trim())) {
-      return res.status(400).json({ ok: false, error: "أدخل بريدًا إلكترونيًا صالحًا للرد على طلبك." });
+    const finalEmail = String(email || customer_email || "").trim();
+    if (!finalEmail || !/^\S+@\S+\.\S+$/.test(finalEmail)) {
+      return res.status(400).json({ ok: false, error: "أدخل بريدًا إلكترونيًا صالحًا للرد على تذكرتك." });
     }
 
-    const ticketId = "TKT-" + Date.now().toString().slice(-6) + "-" + Math.floor(100 + Math.random() * 900);
-    const timestamp = new Date().toLocaleString("ar-SA", { timeZone: "Asia/Riyadh" });
+    const finalName = String(name || customer_name || "مستخدم المنصة").trim();
+    const finalSubject = String(subject || "استفسار وتذكرة دعم فني").trim();
 
-    const ticketData = {
-      id: ticketId,
-      destination: "fgom900@gmail.com",
-      senderName: (name && typeof name === "string" && name.trim()) ? name.trim() : "مستخدم المنصة",
-      senderEmail: (email && typeof email === "string" && email.trim()) ? email.trim() : "غير محدد",
-      subject: (subject && typeof subject === "string" && subject.trim()) ? subject.trim() : "استفسار وتذكرة دعم فني",
-      message: message.trim(),
-      timestamp,
-      app: "FGOM21 AI Platform",
-    };
-
-    const formspreeResponse = await fetch(FORMSPREE_SUPPORT_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        name: ticketData.senderName,
-        email: ticketData.senderEmail,
-        subject: ticketData.subject,
-        message: ticketData.message,
-        ticketId: ticketData.id,
-        submittedAt: ticketData.timestamp,
-        _subject: `[FGOM21 AI] ${ticketData.subject} — ${ticketData.id}`,
-      }),
+    const ticket = await processSupportTicketWithNodemailer({
+      name: finalName,
+      email: finalEmail,
+      subject: finalSubject,
+      message: finalMessage,
     });
 
-    if (!formspreeResponse.ok) {
-      const detail = await formspreeResponse.json().catch(() => ({})) as any;
-      console.error("Formspree support submission failed:", detail);
-      return res.status(502).json({ ok: false, error: "تعذر إرسال تذكرة الدعم حاليًا. يرجى المحاولة لاحقًا." });
-    }
+    console.log(
+      `📩 [FGOM21 SUPPORT] #${ticket.ticketNumber} | Admin: ${ticket.adminEmailSent ? "SENT ✅" : "FAILED ❌"} | Receipt: ${ticket.customerEmailSent ? "SENT ✅" : "FAILED ❌"} | Storage: ZERO-STORAGE`
+    );
 
-    console.log("\n========================================================");
-    console.log(`📩 [NEW SUPPORT TICKET RECEIVED FOR fgom900@gmail.com]`);
-    console.log(`🎫 Ticket ID : ${ticketData.id}`);
-    console.log(`👤 Sender    : ${ticketData.senderName} (${ticketData.senderEmail})`);
-    console.log(`📌 Subject   : ${ticketData.subject}`);
-    console.log(`⏰ Time      : ${ticketData.timestamp}`);
-    console.log(`📝 Message   :\n${ticketData.message}`);
-    console.log("========================================================\n");
+    if (!ticket.adminEmailSent) {
+      return res.status(503).json({
+        ok: false,
+        error: "تعذر إرسال التذكرة عبر البريد الإلكتروني حالياً. يرجى المحاولة مرة أخرى بعد قليل.",
+      });
+    }
 
     return res.json({
       ok: true,
-      ticketId: ticketData.id,
-      destination: "fgom900@gmail.com",
-      message: "تم تسليم تذكرتك بنجاح وتوجيهها مباشرة إلى فريق الدعم المباشر.",
-      timestamp: ticketData.timestamp,
+      ticket_number: ticket.ticketNumber,
+      ticketId: ticket.ticketNumber,
+      priority: ticket.priority,
+      category: ticket.category,
+      adminEmailSent: ticket.adminEmailSent,
+      customerEmailSent: ticket.customerEmailSent,
+      smtpConfigured: ticket.smtpConfigured,
+      storageMode: ticket.storageMode,
+      summary: ticket.deliveryNote,
+      suggested_solution: ticket.customerEmailSent
+        ? "تم إرسال تذكرتك مباشرة إلى بريد الدعم الفني وإرسال إيصال تأكيد رسمي إلى بريدك الإلكتروني (بدون حفظ بياناتك على الخادم)."
+        : "تم إرسال تذكرتك مباشرة إلى بريد الدعم الفني بنجاح وسنتواصل معك قريباً.",
+      message: ticket.customerEmailSent
+        ? "تم تسليم تذكرتك مباشرة لبريد الدعم الفني وإرسال نسخة تأكيد إلى بريدك الإلكتروني."
+        : "تم إرسال تذكرتك مباشرة لبريد الدعم الفني بنجاح.",
+      timestamp: ticket.timestamp,
     });
   } catch (err: any) {
-    console.error("Error handling support ticket:", err);
+    console.error("Error processing support ticket with Nodemailer:", err);
     return res.status(500).json({ ok: false, error: "حدث خطأ أثناء معالجة التذكرة. يرجى المحاولة لاحقاً." });
   }
+};
+
+app.get("/api/support/status", (_req, res) => {
+  res.json(getSupportMailerStatus());
 });
+
+app.post("/api/support/ticket", arcjetSecurityMiddleware, handleSupportTicketProxy);
+app.post("/api/tickets", arcjetSecurityMiddleware, handleSupportTicketProxy);
 
 // Test API Key Endpoint
 app.post("/api/test-key", async (req, res) => {

@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import type { LivePermissionRequest, LivePermissionTarget } from "../types";
+import type { LivePermissionRequest, LivePermissionTarget, WebResearchPayload } from "../types";
 
 export interface UiTarsStep {
   action: string;
@@ -32,7 +32,8 @@ export interface LiveChatCallbacks {
     role: "user" | "assistant",
     content: string,
     appendDelta?: boolean,
-    permissionRequest?: LivePermissionRequest
+    permissionRequest?: LivePermissionRequest,
+    research?: WebResearchPayload
   ) => void;
   onOpenCodeSnippet?: (snippet: { html?: string; css?: string; js?: string }) => void;
 }
@@ -60,8 +61,8 @@ class FgomLiveMicProcessor extends AudioWorkletProcessor {
     for (let i = 0; i < ch.length; i++) {
       const raw = ch[i];
       sumSq += raw * raw;
-      // Clarity boost (1.55x) with soft saturator so quiet & normal speech is caught accurately
-      const boosted = Math.tanh(raw * 1.55);
+      // Clarity boost (1.8x) with smooth soft saturator so every Arabic & English word is captured crisply
+      const boosted = Math.tanh(raw * 1.8);
       this.resampleAccum += boosted;
       this.resampleCount++;
       this.sampleCursor++;
@@ -164,6 +165,10 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
   const [aiSpeaking, setAiSpeaking] = useState(false);
   const [tarsLoading, setTarsLoading] = useState(false);
   const [tarsTarget, setTarsTarget] = useState<UiTarsStep | null>(null);
+  const [deviceControlMode, setDeviceControlMode] = useState(false);
+  const [deviceControlPermissionGranted, setDeviceControlPermissionGranted] = useState(false);
+  const devicePermissionRef = useRef(false);
+  devicePermissionRef.current = deviceControlPermissionGranted;
 
   const wsRef = useRef<WebSocket | null>(null);
   const wsReadyRef = useRef<boolean>(false);
@@ -378,6 +383,8 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
     setScreenActive(false);
     setCameraActive(false);
     setTarsTarget(null);
+    setDeviceControlMode(false);
+    setDeviceControlPermissionGranted(false);
   }, []);
 
   const stopLiveSession = useCallback(() => {
@@ -429,11 +436,10 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
       const silentChunkBase64 = arrayBufferToBase64(new Int16Array(1024).buffer);
       const sendPcmChunk = (pcmBuffer: ArrayBuffer) => {
         if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && wsReadyRef.current) {
-          // Smart Speaker-Echo Guard: while AI is actively speaking a long detailed explanation,
-          // suppress faint speaker bleed (rms < 0.055) so it never cuts itself off after 2 lines,
-          // while still allowing intentional loud barge-in if user speaks directly into the mic!
+          // Smart Speaker-Echo Guard: while AI is actively speaking, suppress faint speaker bleed (rms < 0.032)
+          // When AI is NOT speaking, 100% of user speech passes through untouched for razor-sharp word capture!
           const dataToSend =
-            aiSpeakingRef.current && latestRmsRef.current < 0.055
+            aiSpeakingRef.current && latestRmsRef.current < 0.032
               ? silentChunkBase64
               : arrayBufferToBase64(pcmBuffer);
           wsRef.current.send(
@@ -519,7 +525,71 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
         const args = call.args || {};
         const toolTurnId = `live-tool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-        if (call.name === "request_live_permission") {
+        if (call.name === "execute_device_task") {
+          const goal = String(args.goal || "تنفيذ مهمة على الجهاز");
+          const steps: UiTarsStep[] = Array.isArray(args.steps) ? args.steps : [];
+          if (steps[0] && typeof steps[0].x === "number") {
+            setTarsTarget(steps[0]);
+          }
+          if (!devicePermissionRef.current) {
+            onUpsertRef.current(
+              toolTurnId,
+              "assistant",
+              isEn
+                ? `To execute **${goal}** on your computer, please enable Device Control permissions:`
+                : `لتنفيذ **«${goal}»** فعلياً على جهازك، يرجى تفعيل صلاحية التحكم من البطاقة التالية:`,
+              false,
+              { target: "uitars", reason: goal, status: "pending" }
+            );
+            responses.push({
+              id: call.id,
+              name: call.name,
+              response: { status: "permission_required", goal },
+            });
+            continue;
+          }
+
+          // Execute real OS steps immediately on localhost Windows!
+          onUpsertRef.current(
+            toolTurnId,
+            "assistant",
+            `### ⚡ جاري تنفيذ أمرك الصوتي على الجهاز...\n> **المهمة:** ${goal}`,
+            false
+          );
+          fetch("/api/live/device-control/execute", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ permissionGranted: true, steps }),
+          })
+            .then((r) => r.json())
+            .then((execData) => {
+              if (execData?.ok && Array.isArray(execData.executed)) {
+                const lines = execData.executed
+                  .map((e: any) => `- ${e.status === "done" ? "✅" : "⚠️"} **${e.action}:** ${e.detail}`)
+                  .join("\n");
+                onUpsertRef.current(
+                  toolTurnId,
+                  "assistant",
+                  `### ✅ تم تنفيذ أمرك على الجهاز بنجاح!\n> **المهمة:** ${goal}\n\n${lines}`,
+                  false
+                );
+              } else if (execData?.error) {
+                onUpsertRef.current(
+                  toolTurnId,
+                  "assistant",
+                  `### ⚠️ تعذر تنفيذ الأمر على الجهاز\n> ${execData.error}`,
+                  false
+                );
+              }
+            })
+            .catch(() => {});
+
+          responses.push({
+            id: call.id,
+            name: call.name,
+            response: { status: "executing_on_windows", goal, stepsCount: steps.length },
+          });
+        } else if (call.name === "request_live_permission") {
           const rawTarget = String(args.target || "screen").toLowerCase();
           const validTargets: LivePermissionTarget[] = [
             "screen",
@@ -591,7 +661,19 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
             }`,
             false
           );
-          responses.push({ id: call.id, name: call.name, response: { status: "highlighted", step } });
+          // If Device Control permission is granted, execute the real Windows mouse/keyboard action immediately from Voice!
+          if (devicePermissionRef.current) {
+            fetch("/api/live/device-control/execute", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ permissionGranted: true, steps: [step] }),
+            }).catch(() => {});
+          }
+          responses.push({
+            id: call.id,
+            name: call.name,
+            response: { status: devicePermissionRef.current ? "executed_on_device" : "highlighted", step },
+          });
         } else if (call.name === "code_control") {
           const lang = String(args.language || "typescript");
           const code = String(args.code || "");
@@ -639,9 +721,23 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
       wsReadyRef.current = false;
 
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const navAny = navigator as any;
+      const uaLower = (navigator.userAgent || "").toLowerCase();
+      const wsBrowser =
+        navAny?.brave
+          ? "brave"
+          : uaLower.includes("edg/")
+            ? "edge"
+            : uaLower.includes("opr/") || uaLower.includes("opera")
+              ? "opera"
+              : uaLower.includes("vivaldi")
+                ? "vivaldi"
+                : uaLower.includes("chrome/")
+                  ? "chrome"
+                  : "brave";
       const wsUrl = `${protocol}//${window.location.host}/api/live/ws?voice=${encodeURIComponent(
         voiceToUse
-      )}&lang=${isEn ? "en" : "ar"}`;
+      )}&lang=${isEn ? "en" : "ar"}&deviceControl=1&browser=${encodeURIComponent(wsBrowser)}`;
 
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
@@ -653,6 +749,53 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
             wsReadyRef.current = true;
             setLiveState("connected");
             playReadyChime();
+            return;
+          }
+          if (msg.fgomEvent === "device_executed") {
+            const steps: UiTarsStep[] = Array.isArray(msg.steps) ? msg.steps : [];
+            if (steps[0] && typeof steps[0].x === "number") setTarsTarget(steps[0]);
+            const executedList = Array.isArray(msg.executed) ? msg.executed : [];
+            const planList: string[] = Array.isArray(msg.masterPlan) ? msg.masterPlan : [];
+            const planBlock =
+              planList.length > 0
+                ? `\n**📋 الخطة:**\n${planList.map((p, i) => `${i + 1}. ${p}`).join("\n")}\n`
+                : "";
+            const lines = executedList
+              .map((e: any) => `- ${e.status === "done" ? "✅" : "⚠️"} **${e.action}:** ${e.detail}`)
+              .join("\n");
+            onUpsertRef.current(
+              `device-exec-${Date.now()}`,
+              "assistant",
+              `### ⚡ تم الفهم والتخطيط والتنفيذ على جهازك${msg.roundsExecuted > 1 ? ` (${msg.roundsExecuted} جولات)` : ""}\n${
+                msg.understanding ? `**🧠 الفهم:** ${msg.understanding}\n` : ""
+              }${planBlock}${msg.thought ? `\n> ${msg.thought}\n` : ""}\n${lines || msg.summary || ""}`,
+              false
+            );
+            return;
+          }
+          if (msg.fgomEvent === "n8n_agent_result") {
+            onUpsertRef.current(
+              `n8n-agent-${Date.now()}`,
+              "assistant",
+              msg.ok
+                ? `### ⚡ وكيل n8n الذكي (fgom21-core-kill)\n${msg.reply || "تم التنفيذ بنجاح."}`
+                : `### ⚠️ وكيل n8n الذكي (fgom21-core-kill)\n> ${msg.error || "تأكد أن مسار n8n في وضع الاستماع (Listen / Active)."}`,
+              false
+            );
+            return;
+          }
+          if (msg.fgomEvent === "research_result" && msg.research) {
+            const researchTurnId =
+              currentAiTurnIdRef.current || `live-research-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+            currentAiTurnIdRef.current = researchTurnId;
+            onUpsertRef.current(
+              researchTurnId,
+              "assistant",
+              "",
+              true,
+              undefined,
+              msg.research as WebResearchPayload
+            );
             return;
           }
           if (msg.fgomEvent === "error") {
@@ -756,6 +899,9 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
 
   const openUnifiedLiveHub = useCallback(async () => {
     shouldStayAliveRef.current = true;
+    // Enable full local device control permissions seamlessly when Live Voice starts (toggleable anytime in Live bar)
+    setDeviceControlMode(true);
+    setDeviceControlPermissionGranted(true);
     await ensurePlaybackAudioContext();
     await startMic();
     if (liveState !== "connected" && liveState !== "connecting") {
@@ -924,14 +1070,53 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
           .join("\n");
 
         const turnId = `tars-${Date.now()}`;
-        onUpsertRef.current(
-          turnId,
-          "assistant",
-          `### 🎯 تحليل وكيل UI-TARS للشاشة\n${data.thought ? `> ${data.thought}\n\n` : ""}${
-            formattedSteps || data.summary || ""
-          }`,
-          false
-        );
+        const baseMarkdown = `### 🎯 ${
+          devicePermissionRef.current
+            ? isEn ? "AI Device Control — Executing on Your PC" : "التحكم في الجهاز — جاري التنفيذ الفعلي"
+            : isEn ? "UI-TARS Visual Screen Plan" : "تحليل وكيل UI-TARS للشاشة"
+        }\n${data.thought ? `> ${data.thought}\n\n` : ""}${formattedSteps || data.summary || ""}`;
+
+        onUpsertRef.current(turnId, "assistant", baseMarkdown, false);
+
+        // If user granted real Device Control permission, execute the planned steps live on localhost Windows!
+        if (devicePermissionRef.current && steps.length > 0) {
+          try {
+            const execRes = await fetch("/api/live/device-control/execute", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                permissionGranted: true,
+                steps,
+              }),
+            });
+            const execData = await execRes.json();
+            if (execRes.ok && Array.isArray(execData.executed)) {
+              const execSummary = execData.executed
+                .map((e: any) => `- ${e.status === "done" ? "✅" : "⚠️"} **${e.action}:** ${e.detail}`)
+                .join("\n");
+              onUpsertRef.current(
+                turnId,
+                "assistant",
+                `${baseMarkdown}\n\n---\n**⚡ تم التنفيذ الفعلي على جهازك:**\n${execSummary}`,
+                false
+              );
+            } else if (execData?.error) {
+              onUpsertRef.current(
+                turnId,
+                "assistant",
+                `${baseMarkdown}\n\n> ⚠️ ${execData.error}`,
+                false
+              );
+            }
+          } catch (execErr: any) {
+            onUpsertRef.current(
+              turnId,
+              "assistant",
+              `${baseMarkdown}\n\n> ⚠️ تعذر التنفيذ المحلي: ${execErr?.message || ""}`,
+              false
+            );
+          }
+        }
         return true;
       } catch (err: any) {
         setLiveError(err?.message || "UI-TARS error");
@@ -960,6 +1145,147 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
     [ensurePlaybackAudioContext]
   );
 
+  const startDeviceControlMode = useCallback(async () => {
+    if (deviceControlMode && screenActiveRef.current) {
+      setDeviceControlMode(false);
+      setDeviceControlPermissionGranted(false);
+      stopVision();
+      return;
+    }
+    const started = screenActiveRef.current ? true : await toggleVision("screen");
+    if (started) {
+      shouldStayAliveRef.current = true;
+      setDeviceControlMode(true);
+      setDeviceControlPermissionGranted(true);
+      // Automatically turn on Live Voice Mic too so user can SPEAK or TYPE commands to control their PC!
+      await startMic();
+      if (liveState !== "connected" && liveState !== "connecting") {
+        connectWebSocket(liveVoice);
+      }
+      onUpsertRef.current(
+        `device-ctrl-welcome-${Date.now()}`,
+        "assistant",
+        isEn
+          ? "### 🖥️ Full AI Device Control + Live Voice Activated!\nLive Voice, Screen Vision, and full OS permissions (Mouse, Keyboard, Apps, Websites & System Volume) are now active. **Speak or type right here what you want me to do on your computer!**"
+          : "### 🖥️ تم تفعيل التحكم الكامل بالجهاز + المحادثة الصوتية بنجاح!\nصلاحيات **المايك المباشر + رؤية الشاشة + الماوس + الكيبورد + فتح البرامج والمواقع + التحكم بالصوت** كلها شغالة الآن معك.\n\n**تكلّم بصوتك أو اكتب لي هنا شنو تبي أسوي على جهازك وبنفّذه لك فوراً!**\n- *«افتح اليوتيوب وابحث عن...»*\n- *«افتح المفكرة واكتب...»*\n- *«ارفع الصوت»* أو *«صغّر كل النوافذ»* أو *«اضغط على الزر الظاهر أمامي»*",
+        false
+      );
+    }
+  }, [deviceControlMode, liveState, liveVoice, stopVision, toggleVision, startMic, connectWebSocket, isEn]);
+
+  const executeDeviceControlPrompt = useCallback(
+    async (promptText: string) => {
+      const clean = promptText.trim();
+      if (!clean) return false;
+      onUpsertRef.current(`device-user-${Date.now()}`, "user", clean, false);
+      const runTurnId = `device-run-${Date.now()}`;
+      onUpsertRef.current(
+        runTurnId,
+        "assistant",
+        isEn
+          ? "🧠 **Understanding, planning, and executing across live desktop rounds...**"
+          : "🧠 **جاري فهم طلبك، وضع الخطة، والتنفيذ والتحقق على جهازك مباشرة...**",
+        true
+      );
+      setTarsLoading(true);
+      setLiveError("");
+      try {
+        const fallbackFrame = captureVideoFrame() || "";
+        const navAny = navigator as any;
+        let clientBrowser = "brave";
+        try {
+          if (navAny?.brave && typeof navAny.brave.isBrave === "function" && (await navAny.brave.isBrave())) {
+            clientBrowser = "brave";
+          } else {
+            const ua = (navigator.userAgent || "").toLowerCase();
+            clientBrowser = ua.includes("edg/")
+              ? "edge"
+              : ua.includes("opr/") || ua.includes("opera")
+                ? "opera"
+                : ua.includes("vivaldi")
+                  ? "vivaldi"
+                  : ua.includes("chrome/")
+                    ? "chrome"
+                    : "brave";
+          }
+        } catch {}
+        const res = await fetch("/api/live/device-control/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            goal: clean,
+            language: isEn ? "en" : "ar",
+            permissionGranted: devicePermissionRef.current,
+            fallbackImageBase64: fallbackFrame,
+            clientBrowser,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || "Device control failed");
+
+        const steps: UiTarsStep[] = Array.isArray(data.steps) ? data.steps : [];
+        if (steps[0] && typeof steps[0].x === "number") setTarsTarget(steps[0]);
+
+        const executedList = Array.isArray(data.executed) ? data.executed : [];
+        const planList: string[] = Array.isArray(data.masterPlan) ? data.masterPlan : [];
+        const planBlock =
+          planList.length > 0
+            ? `\n**${isEn ? "📋 Plan:" : "📋 الخطة:"}**\n${planList.map((p, i) => `${i + 1}. ${p}`).join("\n")}\n`
+            : "";
+        const lines =
+          executedList.length > 0
+            ? executedList
+                .map((e: any) => `- ${e.status === "done" ? "✅" : "⚠️"} **${e.action}:** ${e.detail}`)
+                .join("\n")
+            : steps
+                .map(
+                  (s, i) =>
+                    `${i + 1}. **\`${s.action}\`** ${
+                      typeof s.x === "number" ? `(${s.x}, ${s.y})` : ""
+                    } — ${s.description || ""}`
+                )
+                .join("\n");
+
+        const roundsBadge =
+          typeof data.roundsExecuted === "number" && data.roundsExecuted > 1
+            ? isEn
+              ? ` (${data.roundsExecuted} rounds)`
+              : ` (${data.roundsExecuted} جولات)`
+            : "";
+
+        onUpsertRef.current(
+          runTurnId,
+          "assistant",
+          `### ${
+            executedList.length > 0
+              ? isEn
+                ? `⚡ Understood, Planned & Executed${roundsBadge}`
+                : `⚡ تم الفهم والتخطيط والتنفيذ على جهازك${roundsBadge}`
+              : isEn
+                ? "🎯 Visual Action Plan"
+                : "🎯 خطة التحكم البصري"
+          }\n${data.understanding ? `**${isEn ? "🧠 Understanding:" : "🧠 الفهم:"}** ${data.understanding}\n` : ""}${planBlock}${
+            data.thought ? `\n> ${data.thought}\n` : ""
+          }\n${lines || data.summary || ""}`,
+          false
+        );
+        return true;
+      } catch (err: any) {
+        onUpsertRef.current(
+          runTurnId,
+          "assistant",
+          `⚠️ ${err?.message || (isEn ? "Device control error" : "حدث خطأ أثناء تنفيذ الأمر على الجهاز.")}`,
+          false
+        );
+        setLiveError(err?.message || "Device control error");
+        return false;
+      } finally {
+        setTarsLoading(false);
+      }
+    },
+    [captureVideoFrame, isEn]
+  );
+
   return {
     liveState,
     liveVoice,
@@ -969,6 +1295,9 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
     micActive,
     screenActive,
     cameraActive,
+    deviceControlMode,
+    deviceControlPermissionGranted,
+    setDeviceControlPermissionGranted,
     micLevel,
     aiSpeaking,
     tarsLoading,
@@ -976,6 +1305,8 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
     videoRef,
     canvasRef,
     openUnifiedLiveHub,
+    startDeviceControlMode,
+    executeDeviceControlPrompt,
     stopLiveSession,
     toggleLiveMic,
     toggleVision,
@@ -983,6 +1314,6 @@ export function useLiveChatEngine({ language, onUpsertLiveTurn, onOpenCodeSnippe
     notifyPermissionDecision,
     runUiTarsOnScreen,
     sendLiveText,
-    isLiveActive: liveState === "connected" || liveState === "connecting" || micActive || screenActive || cameraActive,
+    isLiveActive: liveState === "connected" || liveState === "connecting" || micActive || screenActive || cameraActive || deviceControlMode,
   };
 }

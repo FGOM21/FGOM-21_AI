@@ -18,6 +18,10 @@ import {
   GitBranch,
   Languages,
   Rocket,
+  Database,
+  ChevronDown,
+  Palette,
+  PanelRight,
 } from "lucide-react";
 import { ChatSession } from "../types";
 import { exportSessionMarkdown } from "../utils/storage";
@@ -40,7 +44,11 @@ interface SidebarProps {
   onOpenSecurity?: () => void;
   onOpenGitHub?: () => void;
   onOpenDeployments?: () => void;
+  onOpenDatabases?: () => void;
+  onOpenUiUx?: () => void;
   onOpenGuide?: () => void;
+  desktopCollapsed?: boolean;
+  onToggleDesktopCollapse?: () => void;
   language?: "ar" | "en";
 }
 
@@ -61,11 +69,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSecurity,
   onOpenGitHub,
   onOpenDeployments,
+  onOpenDatabases,
+  onOpenUiUx,
   onOpenGuide,
+  desktopCollapsed = false,
+  onToggleDesktopCollapse,
   language = "ar",
 }) => {
   const isEn = language === "en";
   const [searchTerm, setSearchTerm] = useState("");
+  const [toolsExpanded, setToolsExpanded] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -125,24 +138,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Sidebar container */}
       <aside
         id="app-sidebar"
-        className={`fixed top-0 bottom-0 z-40 w-[260px] sm:w-[280px] md:w-72 bg-neutral-950 border-neutral-800 flex flex-col transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 z-40 w-[260px] sm:w-[280px] bg-neutral-950 border-neutral-800 flex flex-col transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:static lg:translate-x-0 shrink-0 ${
           isEn ? "left-0 border-r" : "right-0 border-l"
         } ${
           isOpen ? "translate-x-0" : isEn ? "-translate-x-full" : "translate-x-full"
+        } ${
+          desktopCollapsed
+            ? "lg:w-0 lg:min-w-0 lg:overflow-hidden lg:border-0 lg:opacity-0 lg:pointer-events-none"
+            : "lg:w-72 lg:opacity-100"
         }`}
       >
         {/* Brand Header */}
-        <div className="p-2.5 sm:p-3.5 border-b border-neutral-800/80 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <BrandLogo size="md" />
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-neutral-100 text-sm sm:text-base tracking-wide font-mono">
-                  FGOM21 AI
-                </span>
-              </div>
-            </div>
+        <div className="p-3 sm:p-4 border-b border-neutral-800/80 flex items-center justify-between gap-2">
+          <div className="flex items-center min-w-0">
+            <span className="font-black text-neutral-100 text-base sm:text-lg tracking-tight font-mono whitespace-nowrap">
+              FGOM21 AI
+            </span>
           </div>
+
+          {onToggleDesktopCollapse && (
+            <button
+              type="button"
+              onClick={onToggleDesktopCollapse}
+              title={isEn ? "Collapse sidebar" : "إخفاء القائمة الجانبية"}
+              aria-label={isEn ? "Collapse sidebar" : "إخفاء القائمة الجانبية"}
+              className="hidden lg:flex items-center justify-center w-8 h-8 rounded-lg hover:bg-neutral-900 text-neutral-400 hover:text-white transition-all cursor-pointer active:scale-95 shrink-0"
+            >
+              <PanelRight className="w-[18px] h-[18px]" />
+            </button>
+          )}
 
           <button
             type="button"
@@ -167,110 +191,148 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] shrink-0" />
             <span className="whitespace-nowrap truncate">{isEn ? "New Coding Chat" : "محادثة برمجية جديدة"}</span>
           </button>
+        </div>
 
-          {/* Core Tools Hub Grid */}
-          <div className="grid grid-cols-2 gap-1.5 pt-1">
-            {onOpenSandbox && (
+        {/* Clean shadcn-style Collapsible Platform & Tools Tree */}
+        <div className="px-3 pb-2">
+          <button
+            type="button"
+            onClick={() => setToolsExpanded((v) => !v)}
+            className="w-full flex items-center justify-between px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 hover:text-neutral-300 transition-colors cursor-pointer"
+          >
+            <span>{isEn ? "Platform Tools" : "أدوات المنصة"}</span>
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${toolsExpanded ? "rotate-0" : "-rotate-90"}`} />
+          </button>
+
+          {toolsExpanded && (
+            <div className={`mt-1 space-y-0.5 ${isEn ? "border-l border-neutral-800/90 ml-2 pl-2" : "border-r border-neutral-800/90 mr-2 pr-2"}`}>
+              {onOpenUiUx && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenUiUx();
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900/90 transition-colors cursor-pointer"
+                >
+                  <Palette className="w-3.5 h-3.5 text-emerald-400 drop-shadow-[0_0_6px_rgba(52,211,153,0.55)] shrink-0" />
+                  <span className="truncate">{isEn ? "UI / UX Studio" : "استوديو UI / UX"}</span>
+                </button>
+              )}
+
+              {onOpenSandbox && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenSandbox();
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900/90 transition-colors cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 text-blue-400 drop-shadow-[0_0_6px_rgba(96,165,250,0.55)] shrink-0" />
+                  <span className="truncate">{isEn ? "VS Code Studio" : "استوديو الأكواد"}</span>
+                </button>
+              )}
+
+              {onOpenAgent && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenAgent();
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900/90 transition-colors cursor-pointer"
+                >
+                  <Bot className="w-3.5 h-3.5 text-purple-400 drop-shadow-[0_0_6px_rgba(192,132,252,0.55)] shrink-0" />
+                  <span className="truncate">{isEn ? "AI Agent" : "الوكيل الذاتي"}</span>
+                </button>
+              )}
+
+              {onOpenSecurity && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenSecurity();
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900/90 transition-colors cursor-pointer"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5 text-rose-400 drop-shadow-[0_0_6px_rgba(251,113,133,0.55)] shrink-0" />
+                  <span className="truncate">{isEn ? "Security Audit" : "فاحص الأمان"}</span>
+                </button>
+              )}
+
+              {onOpenGitHub && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenGitHub();
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900/90 transition-colors cursor-pointer"
+                >
+                  <GitBranch className="w-3.5 h-3.5 text-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.55)] shrink-0" />
+                  <span className="truncate">{isEn ? "GitHub 3D" : "مستودع GitHub"}</span>
+                </button>
+              )}
+
+              {onOpenDeployments && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenDeployments();
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900/90 transition-colors cursor-pointer"
+                >
+                  <Rocket className="w-3.5 h-3.5 text-emerald-400 drop-shadow-[0_0_6px_rgba(52,211,153,0.55)] shrink-0" />
+                  <span className="truncate">{isEn ? "Deploy & Hosting" : "نشر واستضافة"}</span>
+                </button>
+              )}
+
+              {onOpenDatabases && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenDatabases();
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-neutral-300 hover:text-white hover:bg-neutral-900/90 transition-colors cursor-pointer"
+                >
+                  <Database className="w-3.5 h-3.5 text-cyan-400 drop-shadow-[0_0_6px_rgba(34,211,238,0.55)] shrink-0" />
+                  <span className="truncate">{isEn ? "Databases" : "قواعد البيانات"}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Always-Visible Sleek Search Chats Bar */}
+        <div className="px-3 pb-2.5">
+          <div className="relative">
+            <Search className={`w-3.5 h-3.5 absolute top-1/2 -translate-y-1/2 text-neutral-500 ${isEn ? "left-3" : "right-3"}`} />
+            <input
+              type="text"
+              placeholder={isEn ? "Search conversations..." : "بحث في المحادثات..."}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className={`w-full bg-neutral-900/90 border border-neutral-800 rounded-xl py-2 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-emerald-500/60 transition-colors ${
+                isEn ? "pl-9 pr-8" : "pr-9 pl-8"
+              }`}
+            />
+            {searchTerm && (
               <button
                 type="button"
-                aria-label={isEn ? "Open Code Studio" : "فتح استوديو الأكواد"}
-                aria-haspopup="dialog"
-                onClick={() => {
-                  onOpenSandbox();
-                  if (window.innerWidth < 1024) onClose();
-                }}
-                className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-gradient-to-br from-emerald-950/70 to-neutral-900 hover:from-emerald-900/70 hover:to-neutral-850 border border-emerald-500/25 hover:border-emerald-400/50 text-emerald-200 text-[11px] sm:text-xs font-semibold transition-all duration-200 shadow-sm shadow-emerald-950/30 hover:shadow-emerald-900/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 cursor-pointer min-w-0 active:scale-[0.98]"
-                title={
-                  isEn
-                    ? studioOpensCodeServer
-                      ? "Open VS Code workspace inside the platform"
-                      : "Open Monaco editor with live browser preview"
-                    : studioOpensCodeServer
-                    ? "فتح مساحة VS Code داخل المنصة"
-                    : "فتح محرر Monaco بواجهة شبيهة بـ VS Code مع تشغيل ومعاينة مباشرة في المتصفح."
-                }
+                onClick={() => setSearchTerm("")}
+                className={`absolute top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-200 cursor-pointer ${
+                  isEn ? "right-2.5" : "left-2.5"
+                }`}
               >
-                <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300 shrink-0" />
-                <span className="whitespace-nowrap truncate">{isEn ? "Code Studio" : "استوديو الأكواد"}</span>
-              </button>
-            )}
-
-            {onOpenAgent && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenAgent();
-                  if (window.innerWidth < 1024) onClose();
-                }}
-                className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-teal-300 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0"
-              >
-                <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-400 shrink-0" />
-                <span className="whitespace-nowrap truncate">{isEn ? "AI Agent" : "الوكيل الذاتي"}</span>
-              </button>
-            )}
-
-            {onOpenSecurity && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenSecurity();
-                  if (window.innerWidth < 1024) onClose();
-                }}
-                className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-red-300 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0"
-              >
-                <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-400 shrink-0" />
-                <span className="whitespace-nowrap truncate">{isEn ? "Security Audit" : "فاحص الأمان"}</span>
-              </button>
-            )}
-
-            {onOpenGitHub && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenGitHub();
-                  if (window.innerWidth < 1024) onClose();
-                }}
-                className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-blue-300 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0"
-              >
-                <GitBranch className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400 shrink-0" />
-                <span className="whitespace-nowrap truncate">{isEn ? "GitHub Repo" : "مستودع GitHub"}</span>
-              </button>
-            )}
-
-            {onOpenDeployments && (
-              <button
-                type="button"
-                onClick={() => {
-                  onOpenDeployments();
-                  if (window.innerWidth < 1024) onClose();
-                }}
-                className="col-span-2 flex items-center justify-center gap-1.5 px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-neutral-900/90 hover:bg-neutral-850 border border-neutral-800 text-violet-300 text-[11px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0"
-                title={isEn ? "Manage projects, hosting deployments, and databases" : "إدارة المشاريع والنشر وربط قواعد البيانات"}
-              >
-                <Rocket className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-violet-400 shrink-0" />
-                <span className="whitespace-nowrap truncate">{isEn ? "Deploy & Databases" : "النشر وقواعد البيانات"}</span>
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
         </div>
-
-        {/* Search Chats */}
-        {sessions.length > 2 && (
-          <div className="px-3 pb-2">
-            <div className="relative">
-              <Search className={`w-4 h-4 absolute top-2.5 text-neutral-500 ${isEn ? "left-3" : "right-3"}`} />
-              <input
-                type="text"
-                placeholder={isEn ? "Search conversations..." : "بحث في المحادثات..."}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className={`w-full bg-neutral-900 border border-neutral-800 rounded-lg py-1.5 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-emerald-500/60 ${
-                  isEn ? "pl-9 pr-3" : "pr-9 pl-3"
-                }`}
-              />
-            </div>
-          </div>
-        )}
 
         {/* Sessions List */}
         <div className="flex-1 overflow-y-auto px-2 space-y-1 py-1">
@@ -432,13 +494,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onOpenSettings();
               onClose();
             }}
-            className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-neutral-900/60 hover:bg-neutral-900 text-neutral-300 text-xs transition-colors border border-neutral-800/80 cursor-pointer"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-neutral-900/70 hover:bg-neutral-800/90 text-neutral-200 text-xs font-medium transition-all border border-neutral-800/80 hover:border-emerald-500/30 cursor-pointer"
           >
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2 min-w-0">
               <Settings className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span className="whitespace-nowrap truncate">{isEn ? "AI & Platform Settings" : "إعدادات الذكاء الاصطناعي"}</span>
             </div>
-            <span className="text-[10px] text-neutral-500 font-mono">v1.0</span>
+            <span dir="ltr" className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-white/[0.06] border border-neutral-800 text-neutral-300 shrink-0">
+              v2.0
+            </span>
           </button>
 
           {sessions.length > 0 && (

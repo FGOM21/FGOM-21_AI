@@ -43,6 +43,9 @@ import {
   Download,
   HardDrive,
   FileText,
+  LogOut,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { AppSettings, ModelInfo, AIProviderId, CustomApiKeys, ChatSession } from "../types";
 import { AI_PROVIDERS } from "../data/providers";
@@ -69,6 +72,7 @@ interface SettingsModalProps {
   healthStatus: { hasGeminiKey: boolean; hasCloudflareKey: boolean } | null;
   sessions?: ChatSession[];
   onRestoreSessions?: (sessions: ChatSession[], mode: "merge" | "replace") => void;
+  onExitToHome?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -80,6 +84,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   healthStatus,
   sessions = [],
   onRestoreSessions,
+  onExitToHome,
 }) => {
   const [selectedProvider, setSelectedProvider] = useState<string>(
     settings.selectedProvider || "builtin"
@@ -106,6 +111,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [isRestoringCode, setIsRestoringCode] = useState(false);
   const [language, setLanguage] = useState<"ar" | "en">(settings.language === "en" ? "en" : "ar");
   const isEn = language === "en";
+  const [theme, setTheme] = useState<"dark" | "light">(settings.theme === "light" ? "light" : "dark");
+
+  useEffect(() => {
+    setTheme(settings.theme === "light" ? "light" : "dark");
+  }, [settings.theme]);
+
+  const handleToggleTheme = (nextTheme: "dark" | "light") => {
+    setTheme(nextTheme);
+    document.documentElement.classList.toggle("theme-light", nextTheme === "light");
+    onSaveSettings({ ...settings, theme: nextTheme });
+  };
   const [settingsSearch, setSettingsSearch] = useState("");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [copiedClone, setCopiedClone] = useState(false);
@@ -367,26 +383,88 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }, 800);
   };
 
-  const renderProviderIcon = (iconName: string) => {
-    switch (iconName) {
-      case "Sparkles":
-        return <Sparkles className="w-4 h-4 text-emerald-400" />;
-      case "Cpu":
-        return <Cpu className="w-4 h-4 text-sky-400" />;
-      case "Bot":
-        return <Bot className="w-4 h-4 text-green-400" />;
-      case "Zap":
-        return <Zap className="w-4 h-4 text-amber-400" />;
-      case "Binary":
-        return <Binary className="w-4 h-4 text-indigo-400" />;
-      case "Layers":
-        return <Layers className="w-4 h-4 text-orange-400" />;
-      case "Globe":
-        return <Globe className="w-4 h-4 text-cyan-400" />;
-      case "Cloud":
-        return <Cloud className="w-4 h-4 text-amber-500" />;
+  const renderProviderIcon = (providerId: string) => {
+    switch (providerId) {
+      case "builtin":
+        return (
+          <span className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4 text-emerald-400" />
+          </span>
+        );
+      case "gemini":
+        return (
+          <span className="w-7 h-7 rounded-lg bg-[#4285F4]/15 border border-[#4285F4]/30 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" className="w-4 h-4 text-[#4285F4]" fill="currentColor">
+              <path d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10Z" />
+            </svg>
+          </span>
+        );
+      case "openai":
+        return (
+          <span className="w-7 h-7 rounded-lg bg-[#10A37F]/15 border border-[#10A37F]/30 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" className="w-4 h-4 text-[#10A37F]" fill="currentColor">
+              <path d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07zM13.26 22.43a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.8.8 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5zM3.6 18.3a4.47 4.47 0 0 1-.54-3.01l.14.09 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06l-4.84 2.79a4.5 4.5 0 0 1-6.13-1.65zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9zm16.6 3.85-5.84-3.37 2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.5 4.5 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.4-.68zm2.01-3.02-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08L8.7 5.46a.8.8 0 0 0-.39.68v6.72zm1.1-2.37 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5v-3z" />
+            </svg>
+          </span>
+        );
+      case "groq":
+        return (
+          <span className="w-7 h-7 rounded-lg bg-[#F55036]/15 border border-[#F55036]/30 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" className="w-4 h-4 text-[#F55036]" fill="currentColor">
+              <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
+            </svg>
+          </span>
+        );
+      case "deepseek":
+        return (
+          <span className="w-7 h-7 rounded-lg bg-[#4D6BFE]/15 border border-[#4D6BFE]/30 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" className="w-4 h-4 text-[#4D6BFE]" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M8 13c1.2 2 6.8 2 8 0M9.5 9.5h.01M14.5 9.5h.01" />
+            </svg>
+          </span>
+        );
+      case "anthropic":
+        return (
+          <span className="w-7 h-7 rounded-lg bg-[#D97757]/15 border border-[#D97757]/30 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" className="w-4 h-4 text-[#D97757]" fill="currentColor">
+              <path d="M12 2l2.1 6.7L20.8 6l-4.5 5.4L22 14.5l-6.9.7L17 22l-5-4.9L7 22l1.9-6.8L2 14.5l5.7-3.1L3.2 6l6.7 2.7L12 2z" />
+            </svg>
+          </span>
+        );
+      case "openrouter":
+        return (
+          <span className="w-7 h-7 rounded-lg bg-[#06B6D4]/15 border border-[#06B6D4]/30 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" className="w-4 h-4 text-[#06B6D4]" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="5" cy="12" r="2.5" />
+              <circle cx="19" cy="6" r="2.5" />
+              <circle cx="19" cy="18" r="2.5" />
+              <path d="M7.5 11.2 16.5 7M7.5 12.8 16.5 17" />
+            </svg>
+          </span>
+        );
+      case "cloudflare":
+        return (
+          <span className="w-7 h-7 rounded-lg bg-[#F38020]/15 border border-[#F38020]/30 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" className="w-4 h-4 text-[#F38020]" fill="currentColor">
+              <path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" />
+            </svg>
+          </span>
+        );
+      case "mistral":
+        return (
+          <span className="w-7 h-7 rounded-lg bg-[#FF7000]/15 border border-[#FF7000]/30 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" className="w-4 h-4 text-[#FF7000]" fill="currentColor">
+              <path d="M3 4h4v4H3V4zm14 0h4v4h-4V4zM3 10h4v4H3v-4zm7 0h4v4h-4v-4zm7 0h4v4h-4v-4zM3 16h4v4H3v-4zm14 0h4v4h-4v-4z" />
+            </svg>
+          </span>
+        );
       default:
-        return <Cpu className="w-4 h-4 text-emerald-400" />;
+        return (
+          <span className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+            <Cpu className="w-4 h-4 text-emerald-400" />
+          </span>
+        );
     }
   };
 
@@ -567,8 +645,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             })}
           </nav>
 
-          {/* Sidebar Bottom: Language Switcher + Brand */}
+          {/* Sidebar Bottom: Theme Switcher + Language Switcher + Exit */}
           <div className="p-4 border-t border-neutral-800/80 space-y-3">
+            {/* Day / Night Theme Switcher */}
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1.5">
+                {theme === "light" ? (
+                  <Sun className="w-3.5 h-3.5 text-amber-500" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5 text-neutral-400" />
+                )}
+                <span>{isEn ? "Appearance" : "المظهر"}</span>
+              </span>
+              <div className="flex items-center rounded-xl bg-neutral-900 border border-neutral-800 p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => handleToggleTheme("light")}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                    theme === "light"
+                      ? "bg-amber-500/20 text-amber-400 shadow-xs"
+                      : "text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  <Sun className="w-3 h-3" />
+                  <span>{isEn ? "Day" : "صباحي"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleTheme("dark")}
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                    theme === "dark"
+                      ? "bg-emerald-500/20 text-emerald-300 shadow-xs"
+                      : "text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  <Moon className="w-3 h-3" />
+                  <span>{isEn ? "Night" : "ليلي"}</span>
+                </button>
+              </div>
+            </div>
+
             <div className="flex items-center justify-between gap-2 px-1">
               <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5 text-neutral-500" />
@@ -599,6 +715,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </button>
               </div>
             </div>
+
+            {onExitToHome && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onExitToHome();
+                }}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-300 hover:text-red-200 text-xs font-bold transition-all border border-red-500/25 hover:border-red-500/45 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span>{isEn ? "Exit to Home Page" : "خروج للصفحة الرئيسية"}</span>
+              </button>
+            )}
           </div>
         </aside>
 
@@ -699,6 +829,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </nav>
 
               <div className="p-4 border-t border-neutral-800/80 space-y-3">
+                {/* Mobile Day / Night Theme Switcher */}
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1.5">
+                    {theme === "light" ? (
+                      <Sun className="w-3.5 h-3.5 text-amber-500" />
+                    ) : (
+                      <Moon className="w-3.5 h-3.5 text-neutral-400" />
+                    )}
+                    <span>{isEn ? "Appearance" : "المظهر"}</span>
+                  </span>
+                  <div className="flex items-center rounded-xl bg-neutral-900 border border-neutral-800 p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTheme("light")}
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        theme === "light"
+                          ? "bg-amber-500/20 text-amber-400 shadow-xs"
+                          : "text-neutral-400 hover:text-neutral-200"
+                      }`}
+                    >
+                      <Sun className="w-3 h-3" />
+                      <span>{isEn ? "Day" : "صباحي"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTheme("dark")}
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        theme === "dark"
+                          ? "bg-emerald-500/20 text-emerald-300 shadow-xs"
+                          : "text-neutral-400 hover:text-neutral-200"
+                      }`}
+                    >
+                      <Moon className="w-3 h-3" />
+                      <span>{isEn ? "Night" : "ليلي"}</span>
+                    </button>
+                  </div>
+                </div>
+
                 <div className="flex items-center justify-between gap-2 px-1">
                   <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1.5">
                     <Globe className="w-3.5 h-3.5 text-neutral-500" />
@@ -729,6 +897,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {onExitToHome && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileSidebarOpen(false);
+                      onClose();
+                      onExitToHome();
+                    }}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-300 hover:text-red-200 text-xs font-bold transition-all border border-red-500/25 hover:border-red-500/45 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isEn ? "Exit to Home Page" : "خروج للصفحة الرئيسية"}</span>
+                  </button>
+                )}
               </div>
               </motion.aside>
             </div>
@@ -837,7 +1020,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 w-full min-w-0">
                       <div className="flex items-start sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-                        <span className="shrink-0 mt-0.5 sm:mt-0">{renderProviderIcon(provider.icon)}</span>
+                        <span className="shrink-0 mt-0.5 sm:mt-0">{renderProviderIcon(provider.id)}</span>
                         <span className="font-extrabold text-[11px] sm:text-xs text-neutral-100 font-sans leading-snug break-words">
                           {providerName}
                         </span>
@@ -1237,12 +1420,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-medium text-neutral-300 mb-1">
-                      {isEn ? "Full Name:" : "الاسم الكامل:"}
+                      {isEn ? "Full Dual Name:" : "اسم العميل الثنائي (الاسم الأول واسم العائلة):"}
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder={isEn ? "Enter your name or handle..." : "اكتب اسمك الكود أو الكامل..."}
+                      placeholder={isEn ? "Enter your full dual name..." : "اكتب اسمك الثنائي كاملاً..."}
                       value={ticketName}
                       onChange={(e) => setTicketName(e.target.value)}
                       className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-xs text-neutral-100 placeholder-neutral-600 focus:outline-none focus:border-emerald-500"
@@ -1460,9 +1643,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </p>
             </div>
 
-            <div className="p-3 rounded-xl bg-neutral-950 border border-emerald-500/25 space-y-1.5">
-              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
-                <Bot className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs leading-snug">
+                <Bot className="w-3.5 h-3.5 shrink-0 mt-0.5 text-neutral-200" />
                 <span>
                   {isEn
                     ? "6. Official n8n Automation Sign-In Only"
@@ -1482,9 +1665,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </p>
             </div>
 
-            <div className="p-3 rounded-xl bg-neutral-950 border border-cyan-500/25 space-y-1.5">
-              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-cyan-400 leading-snug">
-                <Code2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs leading-snug">
+                <Code2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-neutral-200" />
                 <span>
                   {isEn
                     ? "7. Official VS Code Studio Sign-In & Workspace Privacy"
@@ -1501,6 +1684,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     أي شاشة تسجيل دخول أو ربط حساب داخل استوديو الأكواد (مثل <strong className="text-neutral-200">منصة VS Code الرسمية</strong> أو حساب Microsoft / GitHub أو مزامنة الإعدادات) تخص بيئة <strong className="text-neutral-200">VS Code الرسمية المعزولة</strong> فقط. منصة FGOM21 AI <strong className="text-neutral-200">لا تقرأ ولا تعترض ولا تخزّن</strong> كلمات المرور أو بيانات تسجيل الدخول الخاصة بك في VS Code بأي شكل من الأشكال، ونوصي بتسجيل الخروج بعد الانتهاء في حال استخدام جهاز مشترك.
                   </>
                 )}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs leading-snug">
+                <ServerOff className="w-3.5 h-3.5 shrink-0 mt-0.5 text-neutral-200" />
+                <span>
+                  {isEn
+                    ? "8. Zero-Storage Support Tickets (Email-Only Delivery)"
+                    : "8. نظام الدعم الفني بانعدام التخزين (إرسال بريدي مباشر بدون حفظ)"}
+                </span>
+              </h4>
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
+                {isEn
+                  ? "Support tickets are transmitted directly via encrypted email with an instant confirmation receipt. Visitor names, email addresses, and messages are NEVER stored in any file or database on our servers."
+                  : "عند إرسال تذكرة دعم فني، تُوجّه رسالتك مباشرة عبر البريد المشفّر مع إرسال إيصال تأكيد رسمي فوري لبريدك الإلكتروني؛ ولا يتم حفظ اسمك أو بريدك أو نص رسالتك في أي ملف أو قاعدة بيانات على الخادم نهائياً."}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs leading-snug">
+                <Headphones className="w-3.5 h-3.5 shrink-0 mt-0.5 text-neutral-200" />
+                <span>
+                  {isEn
+                    ? "9. Live Voice, Screen Share & Camera Privacy"
+                    : "9. خصوصية البث المباشر لايف (الصوت ومشاركة الشاشة والكاميرا)"}
+                </span>
+              </h4>
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
+                {isEn
+                  ? "Live sessions process voice, screen frames, and camera input strictly in real time during your active session. Nothing is recorded or archived on our servers, and you can stop sharing instantly with one click."
+                  : "تعمل جلسات البث المباشر (الصوت ومشاركة الشاشة والكاميرا) بمعالجة لحظية فورية فقط أثناء الجلسة النشطة؛ لا يتم تسجيل أو أرشفة أي صوت أو لقطات شاشة على الخادم، ويمكنك إيقاف المشاركة فوراً بضغطة زر."}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs leading-snug">
+                <Layers className="w-3.5 h-3.5 shrink-0 mt-0.5 text-neutral-200" />
+                <span>
+                  {isEn
+                    ? "10. Standalone UI/UX Studio, Hosting & Database Workspaces"
+                    : "10. خصوصية استوديو UI / UX ومساري النشر وقواعد البيانات المستقلين"}
+                </span>
+              </h4>
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
+                {isEn
+                  ? "UI/UX Studio, Project Hosting, and the Database Assistant each operate in dedicated, isolated workspaces with full Arabic/English and Day/Night mode support while keeping your designs and schemas private."
+                  : "يعمل استوديو التصميم UI / UX، وصفحة نشر واستضافة المشاريع، وصفحة مساعد قواعد البيانات في مساحات معزولة ومستقلة بالكامل مع دعم الوضع الصباحي والليلي، مع الحفاظ على خصوصية تصاميمك ومخططات مشاريعك."}
               </p>
             </div>
           </div>

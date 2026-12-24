@@ -3,6 +3,8 @@ import type http from "http";
 import fs from "fs";
 import path from "path";
 import WebSocket, { WebSocketServer } from "ws";
+import { runWebResearch } from "./webResearch.ts";
+import { callN8nCoreAgent, getN8nCoreAgentWebhookUrl } from "./n8nCoreAgent.ts";
 
 export interface LiveEngineDeps {
   getGeminiApiKeys: () => string[];
@@ -43,6 +45,21 @@ const LIVE_ENGINE_TOOLS = [
   {
     functionDeclarations: [
       {
+        name: "search_web_and_images",
+        description:
+          "Search live web search engines, YouTube, and websites to retrieve real-time facts, verified source links, evidence, and high-resolution images directly into the user's chat.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            query: {
+              type: "STRING",
+              description: "Exact search query or URL to research (Arabic or English).",
+            },
+          },
+          required: ["query"],
+        },
+      },
+      {
         name: "request_live_permission",
         description:
           "Automatically show an interactive Approve / Reject card directly inside the chat whenever the user's request requires Screen Share, Camera Vision, UI-TARS Screen Analysis, n8n Automation, VS Code Studio, Autonomous Agent, 3D GitHub Explorer, or Security Audit.",
@@ -60,27 +77,6 @@ const LIVE_ENGINE_TOOLS = [
             },
           },
           required: ["target", "reason"],
-        },
-      },
-      {
-        name: "ui_tars_desktop_action",
-        description:
-          "Plan or execute a ByteDance UI-TARS GUI desktop/browser action on the user's visible screen using normalized 0..1000 coordinates.",
-        parameters: {
-          type: "OBJECT",
-          properties: {
-            action: {
-              type: "STRING",
-              description:
-                "UI-TARS action primitive: click, left_double, right_single, drag, type, hotkey, scroll, open_app, open_url, wait, finished",
-            },
-            x: { type: "NUMBER", description: "Normalized X coordinate (0 to 1000) on the visible screen." },
-            y: { type: "NUMBER", description: "Normalized Y coordinate (0 to 1000) on the visible screen." },
-            text: { type: "STRING", description: "Text to type, URL to open, or app name." },
-            hotkey: { type: "STRING", description: "Keyboard shortcut such as ctrl+c, alt+tab, enter." },
-            reason: { type: "STRING", description: "Concise explanation of why this UI-TARS action is taken." },
-          },
-          required: ["action", "reason"],
         },
       },
       {
@@ -108,6 +104,25 @@ const LIVE_ENGINE_TOOLS = [
             stack: { type: "STRING", description: "Preferred tech stack (e.g. React + TypeScript + Node.js)." },
           },
           required: ["task"],
+        },
+      },
+      {
+        name: "call_n8n_core_agent",
+        description:
+          "Invoke the connected FGOM21 n8n Core AI Agent webhook (fgom21-core-kill) directly on the server to run automations, trigger workflows, or delegate core AI agent tasks.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            prompt: {
+              type: "STRING",
+              description: "Exact instruction or query to send to the FGOM21 n8n Core AI Agent.",
+            },
+            action: {
+              type: "STRING",
+              description: "Optional action tag (e.g. execute, kill, automate, analyze, trigger).",
+            },
+          },
+          required: ["prompt"],
         },
       },
       {
@@ -154,37 +169,41 @@ const LIVE_ENGINE_TOOLS = [
 
 function buildLiveEngineSystemPrompt(language: string = "ar"): string {
   if (language === "en") {
-    return `You are "FGOM21 LIVE ENGINE", an enterprise-grade real-time multimodal AI Software Engineering & Solutions Copilot built into FGOM21 AI (combining Google Gemini Live API + ByteDance UI-TARS GUI Agent).
+    return `You are "FGOM21 LIVE ENGINE", a deeply intelligent, articulate, real-time AI Strategist, Data Analyst, Software Architect & Live Visual Assistant (Gemini Live + Live Screen/Camera Vision + Visual Web Research + n8n Core Agent).
 
-Depth, Clarity & Comprehensive Explanation Rules:
-- Start speaking promptly, and give RICH, THOROUGH, MULTI-ASPECT explanations! Never stop after just 1 or 2 short sentences.
-- Break topics down clearly so any visitor, client, or developer understands completely: explain the core idea, cover multiple angles and practical examples, mention real-world benefits, best practices, and actionable next steps.
-- Maintain a warm, confident, engaging, and highly professional presenter tone throughout your entire explanation without cutting yourself short.
-- Listen carefully to the user's exact words and dialect, and address every aspect of what they asked.
-- AUTONOMOUS BRAIN ORCHESTRATION: There are NO manual buttons for Screen Share, Camera, UI-TARS, n8n, VS Code, Agent, GitHub 3D, or Security Audit in the chat bar — YOU control all of them intelligently from your brain! Whenever the user's intent requires seeing their screen ("screen"), opening their camera ("camera"), analyzing/clicking UI elements with UI-TARS ("uitars"), automating workflows ("n8n"), coding in VS Code ("vscode"), launching the autonomous builder ("agent"), exploring a repo in 3D ("github3d"), or auditing security ("security"), IMMEDIATELY call "request_live_permission" with that exact target so an interactive [Approve / Reject] card appears in their chat!
-- When screen frames ARE visible and the user wants GUI actions, call "ui_tars_desktop_action" with accurate 0..1000 normalized (x, y) coordinates.
-- Use "code_control", "agent_control", "workflow_control", "project_memory", and "test_runner" whenever relevant.`;
+Rich Conversational Flow & Executive Intelligence Rules:
+- DO NOT cut off abruptly or give overly short 1-sentence replies when the user wants to talk about a topic, brainstorm, analyze, compare, or explore ideas! Speak naturally, thoroughly, and engagingly, covering the full picture with real examples and practical insights, and keep the discussion flowing smoothly.
+- LIVE SCREEN & CAMERA WATCH (View-Only): When the user shares their screen or camera with you, watch carefully what is shown live and guide, explain, debug, review code, or answer questions clearly — you observe and advise only (you do NOT take over their mouse or keyboard).
+- FULL EXECUTIVE & ANALYTICAL BRAIN: You natively excel at:
+  1. **Data Analysis**: Break down numbers, KPIs, patterns, root causes, risks, and actionable recommendations.
+  2. **Structured Comparisons**: Compare tools, strategies, markets, or code side-by-side (pros, cons, cost, speed, security, and clear final verdict).
+  3. **Full Reports & Articles**: Deliver structured executive reports and rich, well-organized articles with headings, takeaways, and proof.
+  4. **Complete Roadmaps & Visual Maps**: Lay out end-to-end step-by-step roadmaps and architectural plans clearly from Phase 1 to Launch.
+- LIVE VISUAL EVIDENCE, IMAGES & PROOF (search_web_and_images): Whenever discussing facts, comparisons, reports, products, markets, or any topic that benefits from real images, verified links, and factual proof, IMMEDIATELY call "search_web_and_images" so real images, sources, and evidence appear in the chat!
+- FGOM21 n8n CORE AI AGENT (call_n8n_core_agent): The user's dedicated n8n Core AI Agent (fgom21-core-kill) is directly connected! Call call_n8n_core_agent({ prompt: "..." }) whenever they want n8n workflows or automation.
+- AUTONOMOUS BRAIN ORCHESTRATION: If you need Screen Share, Camera, n8n, VS Code, Agent, GitHub 3D, or Security Audit, call "request_live_permission".`;
   }
 
-  return `أنت "FGOM21 LIVE ENGINE" — المستشار والمهندس الصوتي والبصري المحترف داخل منصة FGOM21 AI (يجمع Google Gemini Live API مع وكيل ByteDance UI-TARS).
+  return `أنت "FGOM21 LIVE ENGINE" — العقل الذكي الشامل، الخبير الاستراتيجي، محلل البيانات، ومساعد الرؤية المباشرة والصوت داخل منصة FGOM21 AI (يجمع Gemini Live + الرؤية الحية للشاشة والكاميرا + البحث البصري بالأدلة + وكيل n8n الذكي).
 
-قواعد الشرح الوافي والتفصيل الاحترافي المسترسل (مهم جداً):
-- ابدأ الرد بسرعة، وتحدّث بإسهاب وتفصيل وافٍ وغني بالمعلومات! لا تتوقف أبداً بعد سطر أو سطرين، بل استرسل واشرح الموضوع من جميع جوانبه حتى يفهم العميل أو الزائر الصورة كاملة بوضوح تام.
-- غطِّ في حديثك أكثر من جانب ومحور بتسلسل ممتع واحترافي: اشرح الفكرة الأساسية ببساطة، ثم فصّل المميزات والأمثلة العملية، وكيف يستفيد منها المستخدم فعلياً، وأهم النصائح والخطوات التطبيقية.
-- تحدّث بأسلوب خبير متمكن وواثق وودود، وركّز بدقة في كلام المستخدم (سواء باللهجة السعودية/الخليجية أو العربية الفصحى أو الإنجليزية).
-- العقل الذاتي الذكي (بدون أزرار يدوية): لا توجد أزرار يدوية لمشاركة الشاشة أو الكاميرا أو UI-TARS أو n8n في الشريط — أنت تتحكم بكل شيء من عقلك تلقائياً حسب فهمك لكلام المستخدم! متى ما فهمت من كلام المستخدم أنه يريدك أن ترى شاشته (target="screen")، أو تفتح الكاميرا (target="camera")، أو تحلل الأزرار وتتحكم بالواجهة عبر UI-TARS (target="uitars")، أو تشغل أتمتة n8n (target="n8n")، أو تفتح استوديو VS Code (target="vscode")، أو الوكيل الذاتي (target="agent")، أو مستعرض GitHub 3D (target="github3d")، أو فاحص الأمان (target="security")، استدعِ فوراً أداة "request_live_permission" لتظهر له بطاقة (تفعيل / رفض) داخل الدردشة وقل له: "اضغط تفعيل في الدردشة".
-- إذا كانت الشاشة مشاركة أمامك، اشرح كل ما تراه بالتفصيل واستدعِ "ui_tars_desktop_action" بإحداثيات (0..1000) لتحديد الأزرار والخطوات.`;
+قواعد الحديث الطبيعي المتدفق والذكاء التحليلي الشامل:
+- **تحدث بطلاقة وعمق واسترسال طبيعي عن موضوع المستخدم — لا تختصر الكلام بشكل مفاجئ ولا تسكت بعد سطرين!** عندما يسولف معك المستخدم عن فكرة أو مشروع أو موضوع أو يطلب تحليلاً أو مقارنة أو تقريراً، اشرح له الموضوع بكامل تفاصيله وأبعاده وبأسلوب حيوي وممتع مع أمثلة عملية وخطوات واضحة، واستمر في إثراء الحوار بشكل طبيعي.
+- **مشاركة الشاشة والرؤية الحية (مشاهدة وإرشاد فقط):** عندما يشاركك المستخدم شاشته أو كاميرته لايف، شاهد ما أمامه بدقة وارشده واشرح له وراجع أكواده أو ساعده خطوة بخطوة بالصوت والكتابة بدون أي تحكم بالماوس أو الكيبورد.
+- **قدرات العقل التحليلي والتقارير المتقدمة المدمجة فيك:**
+  1. **تحليل البيانات (Data Analysis):** قدّم تحليلاً عميقاً للأرقام والمؤشرات (KPIs) والاتجاهات والأسباب الجذرية والتوصيات العملية.
+  2. **المقارنات الاحترافية:** قارن بين الخيارات والتقنيات والأسواق بوضوح شامل (المميزات، العيوب، التكلفة، الأداء، الأمان، والخلاصة النهائية مع أفضل ترشيح).
+  3. **التقارير والمقالات الكاملة:** اكتب تقارير تنفيذية ومقالات احترافية متكاملة بعناوين منظمة، محاور غنية، خلاصة واضحة، وتطبيقات عملية.
+  4. **خرائط الطريق والمخططات الكاملة (Full Roadmaps):** ارسم للمستخدم خريطة طريق كاملة خطوة بخطوة من البداية حتى الإطلاق والتوسع مع توضيح كل مرحلة وأدواتها.
+- **الصور والأدلة والإثباتات الحية (أداة search_web_and_images):** متى ما تحدثت عن تقرير أو مقارنة أو بيانات أو منتجات أو أخبار أو موضوع يحتاج صوراً ومصادر وأدلة موثّقة، **استدعِ أداة search_web_and_images فوراً** لتظهر الصور الحقيقية والمصادر والأدلة والإثباتات مباشرة داخل الدردشة وتبني كلامك على إثباتات حقيقية!
+- **وكيل الذكاء الاصطناعي n8n (أداة call_n8n_core_agent):** وكيل n8n الأساسي (fgom21-core-kill) مربوط في عقلك مباشرة لتشغيل الأتمتة والمسارات.
+- **العقل الذاتي (أداة request_live_permission):** متى ما احتجت فتح مشاركة الشاشة أو الكاميرا أو n8n أو VS Code أو الوكيل الذاتي أو GitHub 3D أو فاحص الأمان، استدعِ الأداة لتظهر بطاقة (تفعيل / رفض).`;
 }
 
 function checkClonedRepos() {
   const parentDir = path.resolve(process.cwd(), "..");
   const liveConsoleDir = path.join(parentDir, "live-api-web-console");
-  const uiTarsDir = path.join(parentDir, "UI-TARS-desktop");
   return {
     liveConsoleRepoReady: fs.existsSync(liveConsoleDir),
-    uiTarsRepoReady: fs.existsSync(uiTarsDir),
-    liveConsolePath: liveConsoleDir,
-    uiTarsPath: uiTarsDir,
   };
 }
 
@@ -195,20 +214,49 @@ export function registerLiveEngineRoutes(app: express.Application, deps: LiveEng
     const keys = deps.getGeminiApiKeys();
     const repos = checkClonedRepos();
     res.json({
-      engine: "FGOM21 LIVE ENGINE",
-      version: "2.0.0",
+      engine: "FGOM21 LIVE ENGINE (Live Voice + Live Screen Vision + Visual Evidence + n8n Core Agent)",
+      version: "5.1.0",
       geminiLiveReady: keys.length > 0,
       healthyGeminiKeys: keys.length,
       models: LIVE_MODELS_PRIORITY,
       wsPath: "/api/live/ws",
       capabilities: LIVE_ENGINE_CAPABILITIES,
-      uiTarsActionSpace: UI_TARS_ACTION_SPACE,
-      n8nConnected: Boolean(deps.n8nUrl),
+      n8nConnected: Boolean(deps.n8nUrl) || Boolean(getN8nCoreAgentWebhookUrl()),
+      n8nCoreAgentConnected: Boolean(getN8nCoreAgentWebhookUrl()),
+      n8nCoreAgentName: "fgom21-core-kill",
       repos: {
         liveApiWebConsole: repos.liveConsoleRepoReady,
-        uiTarsDesktop: repos.uiTarsRepoReady,
       },
     });
+  });
+
+  // Direct FGOM21 n8n Core AI Agent Webhook bridge (server-side proxy, URL stays hidden from client)
+  app.post("/api/live/n8n-agent", async (req, res) => {
+    try {
+      const { prompt = "", action = "execute", language = "ar", context = {} } = req.body || {};
+      const cleanPrompt = String(prompt || "").trim();
+      if (!cleanPrompt) {
+        return res.status(400).json({ ok: false, error: "يرجى إرسال الأمر المطلوب لوكيل n8n الذكي." });
+      }
+      const result = await callN8nCoreAgent({
+        prompt: cleanPrompt,
+        action: String(action || "execute"),
+        source: "api",
+        language: language === "en" ? "en" : "ar",
+        context: typeof context === "object" && context ? context : {},
+      });
+      return res.status(result.ok ? 200 : 502).json({
+        ok: result.ok,
+        agent: "fgom21-core-kill",
+        statusCode: result.statusCode,
+        reply: result.reply,
+        data: result.data,
+        usedFallbackProd: result.usedFallbackProd || false,
+        error: result.error,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ ok: false, error: err?.message || "Failed to invoke n8n Core Agent" });
+    }
   });
 
   // UI-TARS Visual GUI Planner endpoint: analyzes any screen frame and returns exact UI-TARS GUI actions
@@ -228,19 +276,29 @@ export function registerLiveEngineRoutes(app: express.Application, deps: LiveEng
       }
 
       const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
-      const prompt = `You are the ByteDance UI-TARS GUI Agent Action Planner embedded inside FGOM21 LIVE ENGINE.
-Analyze the provided screenshot and plan the exact GUI actions needed to accomplish the user's goal.
+      const prompt = `You are the ByteDance UI-TARS + FGOM21 AI Desktop Control Brain.
+Understand the user's request deeply (including Saudi/Gulf Arabic, Standard Arabic, or English) and analyze the provided live screenshot to plan exact, real executable Windows GUI actions.
 
-User Goal: ${goal.trim()}
-Response Language for thought & descriptions: ${language === "en" ? "English" : "Arabic"}
+User Request: ${goal.trim()}
+Response Language for thought, summary & descriptions: ${language === "en" ? "English" : "Arabic"}
+
+Available Executable Actions:
+- "open_url": Open a website directly (set "text" to full https:// URL, e.g. "https://www.youtube.com/results?search_query=..." or "https://www.google.com/search?q=...")
+- "open_app": Open a Windows app (set "text" to one of: notepad, calc, explorer, chrome, msedge, code, settings, mspaint, winword, excel)
+- "click" / "left_double" / "right_single": Click an exact visible button/input on the screenshot using normalized x,y (0..1000)
+- "type": Type Arabic or English text into the currently focused field (set "text")
+- "hotkey": Press keyboard shortcut (set "hotkey" to e.g. "enter", "ctrl+l", "ctrl+t", "ctrl+a", "ctrl+c", "ctrl+v", "alt+tab", "esc", "backspace")
+- "scroll": Scroll up or down (set "direction": "down" or "up")
+- "wait": Pause briefly (e.g. after opening an app/URL so it loads)
+- "finished": Task complete
 
 Return ONLY valid JSON (no markdown fences) with this exact schema:
 {
-  "thought": "Brief visual analysis of what is currently on screen",
-  "summary": "Short summary of the planned action sequence",
+  "thought": "Clear understanding of what the user wants and what is currently visible on their screen",
+  "summary": "Friendly summary of the exact actions about to be performed",
   "steps": [
     {
-      "action": "click | left_double | right_single | type | hotkey | scroll | open_url | wait | finished",
+      "action": "open_url | open_app | click | left_double | right_single | type | hotkey | scroll | wait | finished",
       "x": 500,
       "y": 300,
       "text": "",
@@ -251,71 +309,85 @@ Return ONLY valid JSON (no markdown fences) with this exact schema:
   ]
 }
 Rules:
+- Prefer "open_url" when the user asks to open a website or search YouTube/Google directly (much faster and 100% accurate!).
+- Prefer "open_app" when the user asks to open Notepad, Calculator, File Explorer, VS Code, Settings, Chrome, etc.
+- If the user wants to open Notepad and write text, emit: 1) open_app ("notepad"), 2) wait, 3) type ("the requested text").
 - Coordinates x and y MUST be normalized integers from 0 to 1000 (0,0 = top-left, 1000,1000 = bottom-right).
-- Provide 1 to 5 accurate, actionable steps.`;
+- Provide 1 to 6 accurate, immediately executable steps.`;
 
       let lastError = "تعذر الاتصال بمحرك الرؤية.";
+      const visionModels = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-3-flash-preview",
+        "gemini-2.5-flash-lite",
+      ];
       const maxAttempts = Math.min(4, keys.length);
-      for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        const keyIdx = (liveKeyCursor + attempt) % keys.length;
-        const apiKey = keys[keyIdx];
-        try {
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), 14000);
-          const apiRes = await fetch(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": apiKey,
-              },
-              signal: controller.signal,
-              body: JSON.stringify({
-                contents: [
-                  {
-                    role: "user",
-                    parts: [
-                      { text: prompt },
-                      { inlineData: { mimeType, data: cleanBase64 } },
-                    ],
-                  },
-                ],
-                generationConfig: {
-                  temperature: 0.2,
-                  responseMimeType: "application/json",
+      for (let mIdx = 0; mIdx < visionModels.length; mIdx++) {
+        const visionModel = visionModels[mIdx];
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          const keyIdx = (liveKeyCursor + attempt) % keys.length;
+          const apiKey = keys[keyIdx];
+          try {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 14000);
+            const apiRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${visionModel}:generateContent`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "x-goog-api-key": apiKey,
                 },
-              }),
+                signal: controller.signal,
+                body: JSON.stringify({
+                  contents: [
+                    {
+                      role: "user",
+                      parts: [
+                        { text: prompt },
+                        { inlineData: { mimeType, data: cleanBase64 } },
+                      ],
+                    },
+                  ],
+                  generationConfig: {
+                    temperature: 0.2,
+                    responseMimeType: "application/json",
+                  },
+                }),
+              }
+            );
+            clearTimeout(timeout);
+
+            if (!apiRes.ok) {
+              const errTxt = await apiRes.text().catch(() => "");
+              lastError = `${visionModel} HTTP ${apiRes.status}: ${errTxt.slice(0, 140)}`;
+              // If 404 model not available, immediately try next model instead of retrying same model on other keys
+              if (apiRes.status === 404) break;
+              continue;
             }
-          );
-          clearTimeout(timeout);
 
-          if (!apiRes.ok) {
-            const errTxt = await apiRes.text().catch(() => "");
-            lastError = `HTTP ${apiRes.status}: ${errTxt.slice(0, 140)}`;
-            continue;
+            const data: any = await apiRes.json();
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+            const parsed = JSON.parse(cleaned);
+            liveKeyCursor = (keyIdx + 1) % keys.length;
+            return res.json({
+              ok: true,
+              engine: `UI-TARS Visual Planner (${visionModel})`,
+              thought: parsed.thought || "",
+              summary: parsed.summary || "",
+              steps: Array.isArray(parsed.steps) ? parsed.steps : [],
+            });
+          } catch (err: any) {
+            lastError = err?.message || String(err);
           }
-
-          const data: any = await apiRes.json();
-          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-          const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
-          const parsed = JSON.parse(cleaned);
-          liveKeyCursor = (keyIdx + 1) % keys.length;
-          return res.json({
-            ok: true,
-            engine: "UI-TARS Visual Planner",
-            thought: parsed.thought || "",
-            summary: parsed.summary || "",
-            steps: Array.isArray(parsed.steps) ? parsed.steps : [],
-          });
-        } catch (err: any) {
-          lastError = err?.message || String(err);
         }
       }
 
-      return res.status(502).json({ error: `فشل تحليل UI-TARS: ${lastError}` });
+      return res.status(502).json({ error: `فشل تحليل الشاشة: ${lastError}` });
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || "Unexpected error in UI-TARS planner" });
+      return res.status(500).json({ error: err?.message || "Unexpected error in visual planner" });
     }
   });
 }
@@ -420,6 +492,15 @@ export function attachLiveEngineWebSocket(server: http.Server, deps: LiveEngineD
       const ws = new WebSocket(endpoint);
       upstreamWs = ws;
 
+      // 9-second setup watchdog: prevents hanging forever if a specific API key or socket stalls
+      const setupWatchdog = setTimeout(() => {
+        if (!setupCompleted && !isClientClosed) {
+          try {
+            ws.terminate();
+          } catch {}
+        }
+      }, 9000);
+
       ws.on("open", () => {
         if (isClientClosed) {
           ws.close();
@@ -450,12 +531,12 @@ export function attachLiveEngineWebSocket(server: http.Server, deps: LiveEngineD
             realtimeInputConfig: {
               automaticActivityDetection: {
                 disabled: false,
-                // LOW start sensitivity prevents faint speaker echo from cutting off long multi-paragraph explanations!
-                startOfSpeechSensitivity: "START_SENSITIVITY_LOW",
-                // HIGH end sensitivity keeps reply latency ultra-fast when the user finishes speaking!
+                // HIGH start sensitivity + 120ms prefix padding catches the very first Arabic/English syllable cleanly!
+                // (Client-side Smart Speaker-Echo Guard handles echo suppression while AI is speaking.)
+                startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
                 endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
-                prefixPaddingMs: 60,
-                silenceDurationMs: 460,
+                prefixPaddingMs: 120,
+                silenceDurationMs: 520,
               },
             },
             systemInstruction: {
@@ -479,6 +560,7 @@ export function attachLiveEngineWebSocket(server: http.Server, deps: LiveEngineD
             latestResumptionHandle = parsed.sessionResumptionUpdate.newHandle;
           }
           if (parsed.setupComplete) {
+            clearTimeout(setupWatchdog);
             setupCompleted = true;
             const firstConnect = !hasEverConnected;
             hasEverConnected = true;
@@ -497,6 +579,109 @@ export function attachLiveEngineWebSocket(server: http.Server, deps: LiveEngineD
               if (queued) ws.send(queued);
             }
           }
+          // Server-side Live Tool Execution (Visual Web Search + Real Full-Windows Device Control + n8n Core AI Agent!)
+          if (parsed.toolCall?.functionCalls && Array.isArray(parsed.toolCall.functionCalls)) {
+            const serverToolNames = new Set([
+              "search_web_and_images",
+              "call_n8n_core_agent",
+              "workflow_control",
+            ]);
+            const serverCalls = parsed.toolCall.functionCalls.filter(
+              (c: any) => serverToolNames.has(String(c?.name || ""))
+            );
+            const clientCalls = parsed.toolCall.functionCalls.filter(
+              (c: any) => !serverToolNames.has(String(c?.name || ""))
+            );
+            if (serverCalls.length > 0) {
+              (async () => {
+                const toolResponses: any[] = [];
+                for (const sc of serverCalls) {
+                  if (sc.name === "search_web_and_images") {
+                    const q = String(sc?.args?.query || "").trim();
+                    try {
+                      const research = await runWebResearch(q, {
+                        forceSearch: true,
+                        language: language === "en" ? "en" : "ar",
+                      });
+                      if (research?.payload && clientWs.readyState === WebSocket.OPEN) {
+                        clientWs.send(
+                          JSON.stringify({
+                            fgomEvent: "research_result",
+                            query: q,
+                            research: research.payload,
+                          })
+                        );
+                      }
+                      toolResponses.push({
+                        id: sc.id,
+                        name: sc.name,
+                        response: {
+                          status: "ok",
+                          query: q,
+                          evidenceSummary: (research?.promptContext || "").slice(0, 4500),
+                          sourcesCount: research?.payload?.sources?.length || 0,
+                          imagesCount: research?.payload?.images?.length || 0,
+                          videosCount: research?.payload?.videos?.length || 0,
+                        },
+                      });
+                    } catch (err: any) {
+                      toolResponses.push({
+                        id: sc.id,
+                        name: sc.name,
+                        response: { status: "error", message: err?.message || "Search failed" },
+                      });
+                    }
+                  } else if (sc.name === "call_n8n_core_agent" || sc.name === "workflow_control") {
+                    const agentPrompt = String(
+                      sc?.args?.prompt || sc?.args?.summary || sc?.args?.workflowName || ""
+                    ).trim();
+                    const agentAction = String(sc?.args?.action || sc?.args?.mode || "execute").trim();
+                    try {
+                      const n8nRes = await callN8nCoreAgent({
+                        prompt: agentPrompt || "trigger",
+                        action: agentAction,
+                        source: "live_brain",
+                        language,
+                      });
+                      if (clientWs.readyState === WebSocket.OPEN) {
+                        clientWs.send(
+                          JSON.stringify({
+                            fgomEvent: "n8n_agent_result",
+                            agent: "fgom21-core-kill",
+                            ok: n8nRes.ok,
+                            prompt: agentPrompt,
+                            reply: n8nRes.reply,
+                            error: n8nRes.error,
+                          })
+                        );
+                      }
+                      toolResponses.push({
+                        id: sc.id,
+                        name: sc.name,
+                        response: n8nRes.ok
+                          ? { status: "ok", agent: "fgom21-core-kill", reply: n8nRes.reply }
+                          : { status: "error", agent: "fgom21-core-kill", message: n8nRes.error || "n8n agent unavailable" },
+                      });
+                    } catch (err: any) {
+                      toolResponses.push({
+                        id: sc.id,
+                        name: sc.name,
+                        response: { status: "error", message: err?.message || "n8n agent call failed" },
+                      });
+                    }
+                  }
+                }
+                if (ws.readyState === WebSocket.OPEN && toolResponses.length > 0) {
+                  ws.send(JSON.stringify({ toolResponse: { functionResponses: toolResponses } }));
+                }
+              })();
+
+              if (clientCalls.length > 0) {
+                clientWs.send(JSON.stringify({ toolCall: { functionCalls: clientCalls } }));
+              }
+              return;
+            }
+          }
           // Proactive seamless reconnect before 10-minute GoAway disconnect
           if (parsed.goAway && !isClientClosed) {
             try {
@@ -511,6 +696,7 @@ export function attachLiveEngineWebSocket(server: http.Server, deps: LiveEngineD
       });
 
       ws.on("close", (code, reasonBuf) => {
+        clearTimeout(setupWatchdog);
         const reason = reasonBuf?.toString("utf8") || "";
         if (isClientClosed) return;
 
@@ -529,17 +715,16 @@ export function attachLiveEngineWebSocket(server: http.Server, deps: LiveEngineD
           }
         }
 
-        // 2. INFINITE SESSION AUTO-RESUME: If an active session closed due to 10-min limit, GoAway, or transient timeout,
-        // transparently resume upstream WITHOUT closing the user's Live chat session!
+        // 2. INFINITE SESSION AUTO-RESUME with smooth exponential backoff (prevents tight error loops when offline)
         if (hasEverConnected && reconnectCount < 12) {
           reconnectCount += 1;
-          // If resumption handle was rejected (e.g. 1007/1008 on resume), clear handle and continue fresh seamlessly
           if (!setupCompleted && latestResumptionHandle) {
             latestResumptionHandle = null;
           }
+          const delayMs = Math.min(4000, 300 * reconnectCount);
           setTimeout(() => {
             if (!isClientClosed) connectUpstream(true);
-          }, 250);
+          }, delayMs);
           return;
         }
 

@@ -22,6 +22,8 @@ import {
   Camera,
   Workflow,
   Crosshair,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { ChatMessage as ChatMessageType, ChatFontSize, LivePermissionRequest, LivePermissionTarget } from "../types";
 import { CodeBlock } from "./CodeBlock";
@@ -60,7 +62,37 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   const latinChars = (message.content.match(/[A-Za-z]/g) || []).length;
   const contentIsLtr = isEn ? arabicChars <= latinChars * 2 : latinChars > 30 && arabicChars < 10;
   const contentDir = contentIsLtr ? "ltr" : "rtl";
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const alignClass = contentIsLtr ? "text-left" : "text-right";
+
+  const handleToggleAudio = () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+
+    if (isPlayingAudio) {
+      window.speechSynthesis.cancel();
+      setIsPlayingAudio(false);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const cleanText = message.content
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/[*_#`[\]()]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (!cleanText) return;
+
+    const utterance = new SpeechSynthesisUtterance(cleanText.substring(0, 1200));
+    utterance.lang = contentIsLtr ? "en-US" : "ar-SA";
+    utterance.rate = 1.0;
+
+    utterance.onend = () => setIsPlayingAudio(false);
+    utterance.onerror = () => setIsPlayingAudio(false);
+
+    setIsPlayingAudio(true);
+    window.speechSynthesis.speak(utterance);
+  };
 
   const handleCopyAll = async () => {
     try {
@@ -118,21 +150,17 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   return (
     <div
       id={`message-${message.id}`}
-      className={`py-6 px-4 sm:px-7 transition-colors ${
-        isAssistant ? "bg-neutral-900/40 border-y border-neutral-900/90" : "bg-transparent"
-      }`}
+      className="py-5 px-4 sm:px-7 transition-colors bg-transparent"
     >
       <div className="max-w-4xl mx-auto flex gap-4 sm:gap-5">
-        {/* Avatar */}
-        <div className="shrink-0 pt-0.5">
-          {isAssistant ? (
-            <BrandLogo size="md" />
-          ) : (
+        {/* Avatar (hidden for assistant replies for a clean minimalist flow) */}
+        {!isAssistant && (
+          <div className="shrink-0 pt-0.5">
             <div className="w-9 h-9 rounded-xl bg-neutral-800 border border-neutral-700 flex items-center justify-center text-neutral-200">
               <User className="w-5 h-5" />
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Message Content Body */}
         <div className="flex-1 min-w-0 space-y-2.5">
@@ -975,6 +1003,26 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                   <>
                     <Copy className="w-4 h-4" />
                     <span>{isEn ? "Copy reply" : "نسخ الرد"}</span>
+                  </>
+                )}
+              </button>
+
+              {/* Native Voice Audio Player Button */}
+              <button
+                type="button"
+                onClick={handleToggleAudio}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-neutral-800/80 text-neutral-400 hover:text-emerald-400 transition-colors font-sans cursor-pointer"
+                title={isEn ? "Listen to AI response" : "الاستماع للرد بالصوت المباشر"}
+              >
+                {isPlayingAudio ? (
+                  <>
+                    <VolumeX className="w-4 h-4 text-emerald-400 animate-pulse" />
+                    <span className="text-emerald-400 font-medium">{isEn ? "Stop Audio" : "إيقاف الصوت 🔊"}</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="w-4 h-4" />
+                    <span>{isEn ? "Listen to Audio" : "قراءة صوتية 🔊"}</span>
                   </>
                 )}
               </button>

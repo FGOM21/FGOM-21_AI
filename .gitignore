@@ -7,6 +7,12 @@ coverage/
 .env*
 !.env.example
 .data/
+data/
+.vscode/
 security-engines/
 __pycache__/
 *.pyc
+
+# Private secret email templates (never push to public GitHub)
+server/secrets/
+*.secret.html

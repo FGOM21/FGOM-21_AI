@@ -26,6 +26,8 @@ interface HeaderProps {
   onChangeFontSize: (size: ChatFontSize) => void;
   onOpenSettings?: () => void;
   onOpenGuide?: () => void;
+  onOpenEcosystem?: () => void;
+  onOpenComputerControl?: () => void;
   activeProviderName?: string;
   hasCustomKey?: boolean;
   language?: "ar" | "en";
@@ -40,6 +42,10 @@ export const Header: React.FC<HeaderProps> = ({
   hasMessages,
   fontSize,
   onChangeFontSize,
+  onOpenSettings,
+  onOpenGuide,
+  onOpenEcosystem,
+  onOpenComputerControl,
   language = "ar",
   onToggleLanguage,
 }) => {
@@ -60,25 +66,22 @@ export const Header: React.FC<HeaderProps> = ({
       ];
 
   return (
-    <header className="h-16 border-b border-neutral-800 bg-neutral-950/90 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between z-20 shrink-0">
-      {/* Right side (in RTL): Menu toggle & Chat Title */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+    <header className="h-13 border-b border-neutral-800/60 bg-neutral-950/90 backdrop-blur-md px-3 flex lg:hidden items-center justify-between z-20 shrink-0">
+      {/* Right side (in RTL): Menu toggle & Clean Brand Wordmark */}
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 transition-colors lg:hidden cursor-pointer shrink-0"
+          className="p-2 rounded-xl bg-neutral-900/90 border border-neutral-800 hover:bg-neutral-800 text-neutral-300 transition-colors lg:hidden cursor-pointer shrink-0"
           title={isEn ? "Toggle sidebar" : "القائمة الجانبية"}
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-4 h-4" />
         </button>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-center lg:justify-start gap-3 min-w-0 px-2">
-            <BrandLogo size="sm" />
-            <h1 className="font-semibold text-[11px] sm:text-sm text-neutral-200 truncate leading-tight">
-              {chatTitle || (isEn ? "New Coding Chat" : "محادثة برمجية جديدة")}
-            </h1>
-          </div>
+        <div className="min-w-0 flex-1 flex items-center justify-center pe-8">
+          <h1 className="font-black text-sm text-white tracking-tight truncate">
+            {hasMessages && chatTitle ? chatTitle : "FGOM21 AI"}
+          </h1>
         </div>
       </div>
 

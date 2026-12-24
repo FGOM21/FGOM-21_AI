@@ -81,8 +81,13 @@
   }
 
   input, select, textarea {
-    font-size: 16px !important; /* يمنع التكبير التلقائي في الآيفون عند الكتابة */
     font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
+  }
+
+  @media (max-width: 767px) {
+    input, select, textarea {
+      font-size: 16px !important; /* يمنع التكبير التلقائي في الآيفون عند الكتابة على الجوال فقط */
+    }
   }
 
   pre, code, kbd, samp {
@@ -316,4 +321,295 @@ a span,
 .xterm-rows > div {
   direction: ltr !important;
   text-align: left !important;
+}
+
+/* =============================================================
+   8. Executive Daylight Mode (الوضع الصباحي الاحترافي داخل المنصة)
+   Clean, eye-friendly pure white & slate surfaces with crisp charcoal typography
+   ============================================================= */
+html.theme-light body {
+  background-color: #ffffff !important;
+  color: #1d1d1f !important;
+}
+
+/* Primary surfaces & ANY dark custom hex containers (#0... / #1...) */
+html.theme-light [class*="bg-neutral-950"]:not([class*="hover:bg-neutral-950"]),
+html.theme-light [class*="bg-slate-950"]:not([class*="hover:bg-slate-950"]),
+html.theme-light [class*="bg-zinc-950"]:not([class*="hover:bg-zinc-950"]),
+html.theme-light [class*="bg-[#0"]:not([class*="hover:bg-"]),
+html.theme-light [class*="bg-[#1"]:not([class*="hover:bg-"]) {
+  background-color: #ffffff !important;
+}
+
+html.theme-light aside#app-sidebar,
+html.theme-light #settings-modal aside {
+  background-color: #f8fafc !important;
+}
+
+/* Elevated dark card & pill surfaces -> clean light surfaces */
+html.theme-light .bg-neutral-900,
+html.theme-light .bg-neutral-900\/95,
+html.theme-light .bg-neutral-900\/90,
+html.theme-light .bg-neutral-900\/85,
+html.theme-light .bg-neutral-900\/80,
+html.theme-light .bg-neutral-900\/75,
+html.theme-light .bg-neutral-900\/70,
+html.theme-light .bg-neutral-900\/60,
+html.theme-light .bg-neutral-900\/50,
+html.theme-light .bg-neutral-900\/40,
+html.theme-light .bg-zinc-900,
+html.theme-light .bg-slate-900 {
+  background-color: #f8fafc !important;
+}
+
+html.theme-light .bg-neutral-800,
+html.theme-light .bg-neutral-800\/95,
+html.theme-light .bg-neutral-800\/90,
+html.theme-light .bg-neutral-800\/80,
+html.theme-light .bg-neutral-800\/70,
+html.theme-light .bg-neutral-800\/60,
+html.theme-light .bg-neutral-800\/50 {
+  background-color: #eef2f6 !important;
+}
+
+/* Dark gradient banners (Settings, Backup, Repo, Story, Privacy, Support) -> crisp soft daylight gradient */
+html.theme-light [class*="bg-gradient-to-"][class*="-950"],
+html.theme-light [class*="bg-gradient-to-"][class*="-900"],
+html.theme-light [class*="bg-gradient-to-"][class*="via-\[\#"] {
+  background-image: linear-gradient(135deg, #ecfdf5 0%, #f8fafc 55%, #f0f9ff 100%) !important;
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+
+/* Dark tinted boxes (emerald-950, indigo-950, purple-950, cyan-950, etc.) -> clean pastel light boxes */
+html.theme-light [class*="bg-emerald-950"],
+html.theme-light [class*="bg-emerald-900"] {
+  background-color: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+}
+
+html.theme-light [class*="bg-cyan-950"],
+html.theme-light [class*="bg-cyan-900"],
+html.theme-light [class*="bg-sky-950"] {
+  background-color: #ecfeff !important;
+  border-color: #a5f3fc !important;
+}
+
+html.theme-light [class*="bg-purple-950"],
+html.theme-light [class*="bg-violet-950"],
+html.theme-light [class*="bg-indigo-950"] {
+  background-color: #f5f3ff !important;
+  border-color: #ddd6fe !important;
+}
+
+html.theme-light [class*="bg-amber-950"] {
+  background-color: #fffbeb !important;
+  border-color: #fde68a !important;
+}
+
+/* Translucent black inner boxes (not full-screen modal backdrops) -> clean soft slate */
+html.theme-light [class*="bg-black/"]:not(.fixed):not([class*="inset-0"]) {
+  background-color: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Hover states across all dark-styled buttons & rows */
+html.theme-light [class*="hover:bg-neutral-950"]:hover,
+html.theme-light [class*="hover:bg-neutral-900"]:hover,
+html.theme-light [class*="hover:bg-neutral-800"]:hover,
+html.theme-light [class*="hover:bg-neutral-700"]:hover {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+html.theme-light [class*="hover:bg-neutral-900"]:hover svg,
+html.theme-light [class*="hover:bg-neutral-800"]:hover svg {
+  color: #0f172a !important;
+}
+
+/* Crisp executive borders & soft elevation on cards */
+html.theme-light .border-neutral-800,
+html.theme-light .border-neutral-800\/90,
+html.theme-light .border-neutral-800\/80,
+html.theme-light .border-neutral-800\/60,
+html.theme-light .border-neutral-700,
+html.theme-light .border-neutral-700\/80,
+html.theme-light .border-neutral-700\/70,
+html.theme-light .border-white\/10,
+html.theme-light .border-white\/5 {
+  border-color: #cbd5e1 !important;
+}
+
+html.theme-light .hover\:border-neutral-600:hover,
+html.theme-light .hover\:border-neutral-700:hover {
+  border-color: #94a3b8 !important;
+}
+
+/* Crisp charcoal typography (excluding solid colored buttons) */
+html.theme-light .text-white:not([class*="bg-emerald-6"]):not([class*="bg-emerald-5"]):not([class*="bg-purple-6"]):not([class*="bg-violet-6"]):not([class*="bg-indigo-6"]):not([class*="bg-cyan-6"]):not([class*="bg-blue-6"]):not([class*="bg-red-6"]) {
+  color: #111827 !important;
+}
+
+html.theme-light .text-neutral-100,
+html.theme-light .text-neutral-200 {
+  color: #111827 !important;
+}
+
+html.theme-light .text-neutral-300 {
+  color: #1f2937 !important;
+}
+
+html.theme-light .text-neutral-400 {
+  color: #374151 !important;
+}
+
+html.theme-light .text-neutral-500 {
+  color: #4b5563 !important;
+}
+
+html.theme-light .placeholder-neutral-500::placeholder,
+html.theme-light .placeholder-neutral-400::placeholder {
+  color: #94a3b8 !important;
+}
+
+html.theme-light .hover\:text-white:hover,
+html.theme-light .hover\:text-neutral-100:hover,
+html.theme-light .hover\:text-neutral-200:hover {
+  color: #0f172a !important;
+}
+
+/* Crisp high-contrast accent texts in Light Mode */
+html.theme-light .text-emerald-200,
+html.theme-light .text-emerald-300,
+html.theme-light .text-emerald-300\/90,
+html.theme-light .text-emerald-400 {
+  color: #047857 !important;
+}
+
+html.theme-light .text-cyan-200,
+html.theme-light .text-cyan-300,
+html.theme-light .text-cyan-400 {
+  color: #0e7490 !important;
+}
+
+html.theme-light .text-purple-200,
+html.theme-light .text-purple-300,
+html.theme-light .text-purple-400,
+html.theme-light .text-violet-200,
+html.theme-light .text-violet-300,
+html.theme-light .text-violet-400 {
+  color: #6d28d9 !important;
+}
+
+html.theme-light .text-indigo-200,
+html.theme-light .text-indigo-300,
+html.theme-light .text-indigo-400 {
+  color: #4338ca !important;
+}
+
+html.theme-light .text-blue-200,
+html.theme-light .text-blue-300,
+html.theme-light .text-blue-400 {
+  color: #1d4ed8 !important;
+}
+
+html.theme-light .text-amber-200,
+html.theme-light .text-amber-300,
+html.theme-light .text-amber-400 {
+  color: #b45309 !important;
+}
+
+html.theme-light .text-red-200,
+html.theme-light .text-red-300,
+html.theme-light .text-red-400 {
+  color: #dc2626 !important;
+}
+
+/* Preserve crisp white text on ALL solid primary colored CTA buttons */
+html.theme-light button[class*="bg-emerald-600"],
+html.theme-light button[class*="bg-emerald-600"] *,
+html.theme-light a[class*="bg-emerald-600"],
+html.theme-light a[class*="bg-emerald-600"] *,
+html.theme-light button[class*="bg-purple-600"],
+html.theme-light button[class*="bg-purple-600"] *,
+html.theme-light a[class*="bg-purple-600"],
+html.theme-light a[class*="bg-purple-600"] *,
+html.theme-light button[class*="bg-violet-600"],
+html.theme-light button[class*="bg-violet-600"] *,
+html.theme-light button[class*="bg-cyan-600"],
+html.theme-light button[class*="bg-cyan-600"] *,
+html.theme-light button[class*="bg-indigo-600"],
+html.theme-light button[class*="bg-indigo-600"] *,
+html.theme-light button[class*="bg-blue-600"],
+html.theme-light button[class*="bg-blue-600"] *,
+html.theme-light button[class*="bg-red-600"],
+html.theme-light button[class*="bg-red-600"] * {
+  color: #ffffff !important;
+}
+
+/* Crisp light search & text inputs */
+html.theme-light input[type="text"],
+html.theme-light input[type="email"],
+html.theme-light input[type="password"],
+html.theme-light input[type="search"],
+html.theme-light textarea {
+  color: #1d1d1f !important;
+}
+
+html.theme-light #app-sidebar input[type="text"],
+html.theme-light #settings-modal input[type="text"],
+html.theme-light #settings-modal input[type="email"],
+html.theme-light #settings-modal input[type="password"],
+html.theme-light #settings-modal textarea {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #1d1d1f !important;
+}
+
+/* Preserve clean dark code blocks inside chat messages for developer readability */
+html.theme-light pre,
+html.theme-light pre code {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+}
+
+/* Light mode select dropdowns */
+html.theme-light select {
+  background-color: #ffffff !important;
+  color: #1d1d1f !important;
+  border-color: #cbd5e1 !important;
+}
+html.theme-light select option {
+  background-color: #ffffff !important;
+  color: #1d1d1f !important;
+}
+
+/* Subtle shadows on light mode cards & inputs */
+html.theme-light .shadow-black\/30,
+html.theme-light .shadow-black\/40,
+html.theme-light .shadow-2xl {
+  --tw-shadow-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+/* =============================================================
+   9. Infinite Smooth Marquee Animation (AI Providers Showcase)
+   ============================================================= */
+@keyframes fgom-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: fgom-marquee 34s linear infinite;
+  will-change: transform;
+}
+
+.marquee-wrapper:hover .animate-marquee {
+  animation-play-state: paused;
 }

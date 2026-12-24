@@ -378,7 +378,7 @@ export function shouldAutoRunWebSearch(text: string, hasAttachedFiles = false): 
   if (trimmed.includes("```") && trimmed.length > 250) return false;
 
   const explicitSearchRegex =
-    /(ابحث|بحث\s+عن|دور\s+لي|جيب\s+لي|عطني\s+(صور|صورة|مصادر|روابط|مواقع|معلومات|مقطع|فيديو|أداة|اداة|برنامج|تطبيق)|صورة|صور\s|مصادر|روابط|رابط\s|مواقع\s|موقع\s|يوتيوب|مقطع|فيديو|أداة|اداة|برنامج|تطبيق|شرح\s|دورة\s|كورس\s|أفضل\s|افضل\s|ما\s+هو\s|ما\s+هي\s|من\s+هو\s|أحدث\s|أخبار\s|سعر\s|مقارنة\s|تقييم\s|تحميل\s|تنزيل\s|\bsearch\b|\bfind\b|\byoutube\b|\bvideo\b|\btool\b|\bapp\b|\btutorial\b|\bcourse\b|\bdownload\b|\bimages?\b|\bphotos?\b|\bpictures?\b|\bsources?\b|\blinks?\b|\blatest\b|\bnews\b|\bwebsite\b|\bwhat is\b|\bwho is\b|\bhow to\b|\bcompare\b|\bbest\b)/i;
+    /(ابحث|بحث\s+عن|دور\s+لي|جيب\s+لي|عطني\s+(صور|صورة|مصادر|روابط|مواقع|معلومات|مقطع|فيديو|أداة|اداة|برنامج|تطبيق|تقرير|مقال|تحليل|خريطة|مقارنة)|صورة|صور\s|مصادر|روابط|رابط\s|مواقع\s|موقع\s|يوتيوب|مقطع|فيديو|أداة|اداة|برنامج|تطبيق|شرح\s|دورة\s|كورس\s|أفضل\s|افضل\s|ما\s+هو\s|ما\s+هي\s|من\s+هو\s|أحدث\s|أخبار\s|سعر\s|مقارنة|تقييم\s|تحميل\s|تنزيل\s|تقرير|مقال|مقالة|تحليل|خريطة|خارطة|مخطط|دليل\s|إثبات|اثبات|أدلة|ادلة|بيانات|إحصائيات|احصائيات|تاريخ\s|معلومات\s+عن|سولف\s+عن|حدثني\s+عن|\bsearch\b|\bfind\b|\byoutube\b|\bvideo\b|\btool\b|\bapp\b|\btutorial\b|\bcourse\b|\bdownload\b|\bimages?\b|\bphotos?\b|\bpictures?\b|\bsources?\b|\blinks?\b|\blatest\b|\bnews\b|\bwebsite\b|\bwhat is\b|\bwho is\b|\bhow to\b|\bcompare\b|\bbest\b|\breport\b|\barticle\b|\banalysis\b|\broadmap\b|\bguide\b|\bstatistics\b|\bevidence\b|\bproof\b|\bexplain\b)/i;
 
   if (hasAttachedFiles) {
     // When user uploads an exam/image/file, focus directly on solving/analyzing it unless they explicitly ask to search
@@ -879,6 +879,48 @@ async function enrichSourcesWithOgImages(sources: ResearchSource[]): Promise<voi
   );
 }
 
+async function fetchBingImages(query: string, maxImages = 12): Promise<ResearchImage[]> {
+  const url = `https://www.bing.com/images/search?q=${encodeURIComponent(query)}&form=HDRSC2&first=1`;
+  const html = await fetchTextWithTimeout(url, 4500, 450_000);
+  if (!html) return [];
+
+  const images: ResearchImage[] = [];
+  const seen = new Set<string>();
+  const mRegex = /m="([^"]*murl[^"]*)"/gi;
+  let m: RegExpExecArray | null;
+  while ((m = mRegex.exec(html)) !== null && images.length < maxImages) {
+    try {
+      const decoded = decodeHtmlEntities(m[1]);
+      const parsed = JSON.parse(decoded);
+      const imgUrl = typeof parsed?.murl === "string" ? parsed.murl.trim() : "";
+      const pageUrl = typeof parsed?.purl === "string" ? parsed.purl.trim() : "";
+      const title = typeof parsed?.t === "string" ? parsed.t.trim().slice(0, 90) : query;
+      if (
+        !imgUrl ||
+        !imgUrl.startsWith("https://") ||
+        seen.has(imgUrl) ||
+        /\.(svg|ico|gif)(\?|$)/i.test(imgUrl)
+      ) {
+        continue;
+      }
+      seen.add(imgUrl);
+      let domainLabel = "Web";
+      try {
+        domainLabel = new URL(pageUrl || imgUrl).hostname.replace(/^www\./, "");
+      } catch {}
+      images.push({
+        url: imgUrl,
+        title: title || query,
+        sourceUrl: pageUrl || imgUrl,
+        label: domainLabel,
+      });
+    } catch {
+      // ignore malformed attribute
+    }
+  }
+  return images;
+}
+
 export async function performWebSearch(
   rawQuery: string,
   language: "ar" | "en"
@@ -923,11 +965,28 @@ export async function performWebSearch(
     }
   }
 
-  const [ddgSources, wikiData, ytVideos] = await Promise.all([
+  const [ddgSources, wikiData, bingImages, primaryYtVideos] = await Promise.all([
     fetchDuckDuckGoSources(cleanedQuery),
     fetchWikimediaVisualsAndSummary(cleanedQuery, language),
-    fetchYouTubeVideos(cleanedQuery, { sortByLatest: false, maxResults: 6 }),
+    fetchBingImages(cleanedQuery, 12),
+    fetchYouTubeVideos(cleanedQuery, { sortByLatest: false, maxResults: 6, language }),
   ]);
+
+  // Guarantee explanatory/tutorial YouTube videos on EVERY search!
+  let ytVideos = [...primaryYtVideos];
+  if (ytVideos.length < 3) {
+    const explainerQuery = isEn ? `${cleanedQuery} explained tutorial` : `${cleanedQuery} شرح توضيحي`;
+    const extraVideos = await fetchYouTubeVideos(explainerQuery, {
+      sortByLatest: false,
+      maxResults: 6,
+      language,
+    });
+    for (const v of extraVideos) {
+      if (!ytVideos.some((x) => x.videoId === v.videoId) && ytVideos.length < 6) {
+        ytVideos.push(v);
+      }
+    }
+  }
 
   const combinedSources: ResearchSource[] = [];
   for (const src of [...ddgSources, ...wikiData.sources]) {
@@ -939,10 +998,10 @@ export async function performWebSearch(
   // Enrich all sources with real og:image or live screenshot preview thumbnails
   await enrichSourcesWithOgImages(combinedSources);
 
-  // Merge images from Wikimedia + source OG images + YouTube thumbnails (up to 20)
+  // Merge images from Bing + Wikimedia + source OG images + YouTube HD thumbnails (up to 20)
   const combinedImages: ResearchImage[] = [];
   const seenImg = new Set<string>();
-  for (const img of wikiData.images) {
+  for (const img of [...bingImages, ...wikiData.images]) {
     if (!seenImg.has(img.url) && combinedImages.length < 20) {
       seenImg.add(img.url);
       combinedImages.push(img);
@@ -957,6 +1016,19 @@ export async function performWebSearch(
         sourceUrl: src.url,
         label: src.domain,
       });
+    }
+  }
+  if (combinedImages.length < 4) {
+    for (const vid of ytVideos) {
+      if (vid.thumbnail && !seenImg.has(vid.thumbnail) && combinedImages.length < 12) {
+        seenImg.add(vid.thumbnail);
+        combinedImages.push({
+          url: vid.thumbnail,
+          title: vid.title,
+          sourceUrl: vid.url,
+          label: "YouTube",
+        });
+      }
     }
   }
 

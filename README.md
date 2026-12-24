@@ -1,139 +1,311 @@
-<div dir="rtl">
-<img width="1916" height="886" alt="image" src="https://github.com/user-attachments/assets/eced1697-398c-40e8-97de-ab2eeb7f106c" />
+<div align="center">
 
-# 🚀 FGOM21 AI – المنصة الذكية لهندسة البرمجيات والمطورين العرب
+<!-- Official 3D Launch Banner for FGOM21 AI v2.0 -->
+<p align="center">
+  <img src="./public/fgom21-v2-banner.jpg" alt="FGOM21 AI v2.0 3D Banner" width="100%" />
+</p>
 
-> **بيئة تطوير برمجية متكاملة (IDE & AI Studio) تجمع بين المحادثة التفاعلية، استوديو الأكواد الحي (VS Code Simulator)، الوكيل البرمجي الذاتي (Autonomous Agent Builder)، فاحص الأمان وفق معايير OWASP، ومسار إطلاق التطبيقات الشامل.**
+<br />
 
----
+<!-- Dynamic Typing Banner -->
+<a href="https://github.com/FGOM21/FGOM-21_AI">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&duration=3200&pause=900&color=10B981&center=true&vCenter=true&width=720&lines=FGOM21+AI+v2.0+%E2%80%94+Full+Technical+Documentation;Live+Voice+%E2%80%A2+Screen+Share+%E2%80%A2+Visual+Web+Search;Standalone+UI%2FUX+Studio+%E2%80%A2+VS+Code+%E2%80%A2+GitHub+3D;Zero-Database+Architecture+%E2%80%A2+Zero-Storage+Support" alt="FGOM21 AI Typing SVG" />
+</a>
 
-## 🌟 نظرة عامة
+<!-- Project Badges -->
+<p align="center">
+  <a href="https://github.com/FGOM21/FGOM-21_AI/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/Version-v2.0-06B6D4?style=for-the-badge" alt="v2.0" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Node.js-Express-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
+  <img src="https://img.shields.io/badge/Privacy-Zero--Database-10B981?style=for-the-badge" alt="Zero-Database" />
+  <img src="https://img.shields.io/badge/Support-Zero--Storage-0EA5E9?style=for-the-badge" alt="Zero-Storage" />
+</p>
 
-منصة **FGOM21 AI** هي مشروع عربي رائد في مجال الذكاء الاصطناعي وهندسة البرمجيات، صممه وتطوره المطور **محمد يوسف (Mohammed Yousef / FGOM21)** بهدف توفير بيئة ويب عربية متكاملة تتيح للمطورين والمهندسين العرب كتابة وتعديل ومعاينة واختبار البرمجيات في مكان واحد، دون الحاجة للتنقل بين الأدوات المختلفة، وبأمان ومعمارية خصوصية مطلقة (**Zero-Database Architecture**).
+<p align="center">
+  <strong><a href="#english-documentation">🌐 English Docs</a></strong> &nbsp;•&nbsp;
+  <strong><a href="#التوثيق-العربي">🌍 التوثيق العربي</a></strong> &nbsp;•&nbsp;
+  <a href="#-system-architecture">Architecture</a> &nbsp;•&nbsp;
+  <a href="#-complete-module-breakdown">Modules</a> &nbsp;•&nbsp;
+  <a href="#-project-structure">Structure</a> &nbsp;•&nbsp;
+  <a href="#-installation--deployment">Setup</a>
+</p>
 
----
-
-## 🔥 المزايا والخصائص الرئيسية
-
-- 🤖 **محرك ذكاء اصطناعي متعدد المزودات (Multi-Provider AI Engine):**
-  - دعم المحرك السحابي المدمج المجاني.
-  - دعم 8 مزودات عالمية بمفاتيحك الخاصة (`Google Gemini 3.8/3.6`, `OpenAI ChatGPT GPT-4o/o1`, `DeepSeek V3/R1`, `Groq LPU Llama 3.3`, `Anthropic Claude 3.5 Sonnet`, `OpenRouter`, `Cloudflare Workers AI`).
-- 🖥️ **استوديو الأكواد الحي (FGOM21 VS Code Studio Simulator):**
-  - محرر كود متعدد الملفات يتيح المعاينة الحية المباشرة (Live Preview Sandbox) وتطبيق تعديلات الذكاء الاصطناعي بنقرة واحدة.
-- ⚡ **الوكيل البرمجي الذاتي (FGOM21 Autonomous Agent Builder):**
-  - بناء وتوليد مشاريع ويب وتطبيقات كاملة متجاوبة (`HTML/CSS/JS`) خلال ثوانٍ معدودة.
-- 🚀 **المسار الشامل لإطلاق التطبيقات (Full App Lifecycle Engine - 5 Stages):**
-  - توليد وثيقة المتطلبات (PRD)، مخطط قواعد البيانات (SQL Schema)، نظام المصادقة (JWT Auth)، ودليل النشر الشامل لأبل ستور وقوقل بلاي.
-- 🛡️ **فاحص الأمان وجودة الأكواد (OWASP Security Audit & Arcjet Shield):**
-  - فحص أمني دقيق لثغرات SQLi و XSS وحظر البوتات وتحديد معدل الاستهلاك عبر درع **Arcjet** ومكتبة **Helmet**.
-- 🔍 **مفتش ومحلل مستودعات GitHub المباشر (GitHub Repository Inspector):**
-  - فحص وتحليل أي مستودع مفتوح المصدر على GitHub وتوليد التقرير المعماري.
-- 📁 **رفع وتحليل المرفقات والمستندات (Smart File Upload Carousel):**
-  - شريط عرض أفقياً يتسع لـ 50 ملفاً أو صورة تصميم للتحليل الفوري (UI-to-Code).
-- 🔒 **معمارية الخصوصية المطلقة (Zero-Database Architecture):**
-  - بياناتك ومفاتيحك تُحفظ محلياً في متصفحك (`LocalStorage`) ولا يتم تتبعك أو الاحتفاظ بأكوادك في قواعد بيانات سحابية.
-
----
-
-## 🛠️ التقنيات والمكتبات المستخدمة
-
-- **الواجهة الأمامية (Frontend):** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React, ESBuild.
-- **الخادم والأمان (Backend & Security):** Node.js, Express, Helmet, `@arcjet/node` (Rate Limiting, Shield, Bot Detection).
-- **التجميع والتشغيل (Bundling & Runtime):** ESBuild CommonJS Bundle (`dist/server.cjs`), Express Listener on `0.0.0.0:3001` & `0.0.0.0:5500`.
+</div>
 
 ---
 
-## 💻 المتطلبات التشغيلية
+<a id="english-documentation"></a>
 
-- **Node.js:** إصدار v18.0.0 أو أحدث.
-- **npm** أو **pnpm** أو **yarn**.
-- **مفتاح Google Gemini API** (اختياري، يضاف في الإعدادات أو في ملف `.env`).
+## 🌐 English Documentation
 
----
+### 1. Project Overview
 
-## ⚙️ التشغيل المحلي (Local Setup)
+**FGOM21 AI (v2.0)** is an open-source, bilingual (**Arabic RTL & English LTR**) AI software engineering, multimodal streaming, and visual UI/UX design platform created by **Mohammed Yousef (`FGOM21`)**.
 
-1. **استنسخ المستودع:**
-   ```bash
-   git clone https://github.com/Mn121212/FGOM-21_AI.git
-   cd FGOM-21_AI
-   ```
-
-2. **ثبّت الاعتماديات:**
-   ```bash
-   npm install
-   ```
-
-3. **أنشئ ملف `.env` المحلي (اختياري):**
-   ```env
-   PORT=3001
-   APP_URL="http://localhost:3001"
-   ARCJET_KEY="<your Arcjet key>"
-   GEMINI_API_KEY="AIzaSy..."
-   ```
-
-4. **شغّل الخادم والمنصة:**
-   ```bash
-   # تشغيل وضع التطوير
-   npm run dev
-
-   # أو بناء وتشغيل النسخة الإنتاجية
-   npm run build
-   node dist/server.cjs
-   ```
-
-5. **افتح الرابط في المتصفح:**
-   - **الموقع الرئيسي:** [http://localhost:3001/](http://localhost:3001/)
-   - **مسار بورت 5500:** [http://localhost:5500/FGOM21-AI/](http://localhost:5500/FGOM21-AI/)
+Unlike fragmented tools that force users to switch between chat apps, IDEs, design tools, and deployment dashboards, **FGOM21 AI** unifies the entire software creation lifecycle into one fast, zero-login web platform built on **Zero-Database & Zero-Storage privacy principles**.
 
 ---
 
-## 🧩 أدوات التطوير والأتمتة
+### 1.1 What's New in v2.0
 
-- **VS Code Web:** مساحة لتطوير الشيفرات وإدارة ملفات المشاريع.
-- **n8n:** أداة مرئية لبناء وإدارة مسارات الأتمتة والوكيل الذاتي.
+- **Standalone UI / UX Design Studio (`/suika-studio/`):** Embedded bilingual (Arabic & English) vector & artboard studio powered by WebAssembly (`PathKit`).
+- **Separated Hosting & Database Workspaces:** Split into two dedicated standalone full-screen pages (**Project Hosting & Deployment** + **Database Assistant**).
+- **Zero-Storage Support System:** Instant Nodemailer SMTP delivery + branded HTML customer receipt with **zero visitor data stored on disk**.
+- **Full Day & Night Mode (`Light / Dark`):** Instant theme switching across both the Landing Page and Settings.
+- **5 Standalone HTML Info Pages (`/pages/`):** Dedicated pages for `Live AI`, `Dev Studio`, `UI / UX Studio`, `Privacy & Security`, and `About`.
+- **Upgraded Workspace UX:** Collapsible desktop sidebar with illuminated tool icons, GPU-optimized 60fps 3D welcome visuals (zero typing lag), mobile UX polish, and a 4-column footer with official X, Threads & GitHub links.
 
 ---
 
-## 📁 بنية ومجلدات المشروع
+### 2. Languages & Tech Stack Used in FGOM21 AI
+
+<p align="center">
+  <img src="https://skillicons.dev/icons?i=ts,js,html,css,react,vite,tailwind,wasm,nodejs,express,threejs,md,docker,git,github,vscode&perline=8&theme=dark" alt="FGOM21 AI Tech Stack" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
+  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
+  <img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white" />
+  <img src="https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white" />
+  <img src="https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS_v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" />
+  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" />
+  <img src="https://img.shields.io/badge/WebAssembly-654FF0?style=for-the-badge&logo=webassembly&logoColor=white" />
+  <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" />
+  <img src="https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white" />
+  <img src="https://img.shields.io/badge/Three.js_%26_Canvas_3D-000000?style=for-the-badge&logo=threedotjs&logoColor=white" />
+  <img src="https://img.shields.io/badge/WebSockets-10B981?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Nodemailer_SMTP-0F9D58?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Arcjet_%26_Helmet-10B981?style=for-the-badge" />
+</p>
+
+---
+
+### 3. System Architecture
 
 ```text
-FGOM21-AI/
-├── public/                     # الأصول العامة والشعارات وحزم الأيقونات
-│   ├── assets/                 # شعارات المنصة الرسمية
-│   └── robots.txt              # قواعد مفهرسات البحث
-├── src/                        # الشفرة المصدرية للواجهة الأمامية
-│   ├── components/             # النوافذ والمودالات والمكونات الرئيسية
-│   │   ├── AutonomousAgentModal.tsx     # الوكيل البرمجي الذاتي
-│   │   ├── CodeSandboxModal.tsx         # استوديو VS Code الحي
-│   │   ├── FullAppLifecycleModal.tsx    # مسار إطلاق التطبيقات
-│   │   ├── ProjectDatabaseAssistant.tsx # مساعد قواعد البيانات
-│   │   ├── SecurityAuditModal.tsx       # فاحص الأمان OWASP
-│   │   ├── GitHubInspectorModal.tsx     # مفتش مستودعات جيت هب
-│   │   └── SettingsModal.tsx            # مفاتيح الذكاء والقصة والخصوصية
-│   ├── utils/                  # أدوات المساعدة والتشفير والتخزين المحلي
-│   ├── App.tsx                 # الحاوية الرئيسية للتطبيق
-│   └── main.tsx                # نقطة الانطلاق مع ErrorBoundary
-├── server.ts                   # خادم Node.js / Express المدمج مع درع Arcjet
-├── dist/                       # حزمة الإنتاج المجمعة (server.cjs)
-├── package.json                # التبعيات والسكربتات
-└── README.md                   # التوثيق الرسمي للمشروع
+┌─────────────────────────────────────────────────────────────────────────┐
+│                FRONTEND (React 19 • TypeScript • Tailwind v4)           │
+│  Landing Page (3D + Light/Dark) │ AI Chat │ Live Voice/Screen/Camera    │
+│  Standalone UI/UX Studio (WASM) │ VS Code │ GitHub 3D │ Hosting │ DB    │
+└────────────────────────────────────┬────────────────────────────────────┘
+                                     │ HTTPS / WebSockets
+┌────────────────────────────────────▼────────────────────────────────────┐
+│               BACKEND (Node.js • Express • Helmet • Arcjet)             │
+│  • Multi-Provider AI Router (Gemini, OpenAI, Claude, DeepSeek, Groq...) │
+│  • Real-Time Live Voice & Vision Engine                                 │
+│  • Visual Web Search (High-Res Images + YouTube + Verified Citations)   │
+│  • Zero-Storage Support Mailer (Direct Encrypted SMTP • Zero Disk Save) │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🔒 الخصوصية والأمان
+### 3. Complete Module Breakdown
 
-- **حفظ المفاتيح:** جميع مفاتيح API (Gemini, ChatGPT, DeepSeek, Claude) تُحفظ في `LocalStorage` المتصفح الخاص بك فقط.
-- **سياسة CSP:** يفعّل الخادم سياسة Content Security Policy للمنصة، ويستثني مسارات VS Code وn8n التي تمرر سياساتها من خدماتها. معاينات المستخدم تعمل داخل إطارات معزولة لا تشارك أصل المنصة.
-- **حد الاستخدام المجاني:** 25 طلباً يومياً لكل متصفح و100 طلب يومياً كحد مشترك لكل عنوان IP. قد يشترك مستخدمو الشبكة أو المكتب الواحد في حد IP؛ اضبط `TRUST_PROXY_HOPS` بعدد الوكلاء العكسية الموثوقة كي يُحتسب عنوان العميل الصحيح (القيمة الافتراضية في الإنتاج: `1`).
-- **تشغيل الشيفرة بلغات الخادم:** مسار التشغيل السحابي يستخدم خدمة Piston الخارجية (`emkc.org`)؛ لا تُرسل الشيفرة أو مدخلات stdin إلا بعد موافقة صريحة من المستدعي. لا ترسل أسراراً أو بيانات اعتماد. الحدود الحالية 50 كيلوبايت للشيفرة، و10 كيلوبايت للمدخلات، وخمسة طلبات في الدقيقة لكل IP، مع مهلة وذاكرة محدودتين.
-- **الحماية السحابية:** حماية خادم Express عبر درع **Arcjet** للحد من الهجمات التكرارية والفيضانية، ورؤوس **Helmet** للحماية من Clickjacking وMIME Sniffing.
-- **التخزين:** سجل الحصة محفوظ محلياً في `.data/free-request-usage.json`؛ النشر متعدد النسخ يحتاج مخزناً مشتركاً مثل Redis حتى تتشارك النسخ عدادات الاستخدام.
+| Module | Key Technical Capabilities |
+|---|---|
+| **Multi-Provider AI Engine** | Bring-your-own API keys for `Google Gemini`, `OpenAI`, `Anthropic Claude`, `DeepSeek`, `Groq`, `Mistral`, `OpenRouter`, and `Cloudflare Workers AI`, with live key verification from Settings. |
+| **Live Multimodal Engine** | Real-time low-latency voice conversation with **4 curated studio voices**, live screen sharing, and live camera vision toggled from one clean unified bar. |
+| **Visual Web Search** | Automatically enriches answers with real high-resolution images, inline playable YouTube tutorials, and verified clickable source links. |
+| **Standalone UI / UX Studio** | Embedded bilingual (**Arabic & English**) vector and artboard studio powered by WebAssembly (`PathKit`), served cleanly at `/suika-studio/` with zero branding clutter. |
+| **VS Code & GitHub 3D Explorer** | Integrated VS Code Web environment alongside an interactive 3D repository architecture visualizer for inspecting public/private GitHub repos. |
+| **Standalone Hosting & Database Pages** | Completely separated full-screen workspaces: **Project Deployment & Hosting** (`StaticSiteDeploymentPanel`) and **Database Assistant** (`ProjectDatabaseAssistant` for `Supabase`, `Neon`, `PlanetScale`, `Turso`). |
+| **OWASP Security & Arcjet Shield** | Real-time rate limiting, bot detection, and attack protection via `@arcjet/node`, hardened HTTP headers via `helmet`, plus an interactive OWASP Top 10 code auditor. |
+| **Zero-Storage Support System** | Powered by `Nodemailer` over TLS/SSL (`465`). Delivers an instant admin notification + branded HTML confirmation receipt to the visitor with **zero visitor PII written to disk or databases**. |
+| **Day & Night Theme + Mobile UX** | Full Light/Dark theme switching across Landing Page and Settings, collapsible desktop sidebar with illuminated tool icons, GPU-optimized 60fps welcome visuals, and tuned mobile UX. |
+| **5 Standalone HTML Info Pages** | Dedicated SEO-friendly pages under `/pages/`: `live-ai.html`, `dev-studio.html`, `ui-ux-studio.html`, `privacy-security.html`, and `about.html`. |
 
 ---
 
-## 👨‍💻 المؤسس والمطور
+### 4. Security & Privacy Architecture
 
-- **تطوير وإخراج:** **محمد (Mohammed / FGOM21)**
+1. **Zero-Database User Architecture:** No central database stores accounts, chat histories, or uploaded source files; all conversations remain locally inside the user's browser (`LocalStorage`).
+2. **Zero-Storage Support Delivery:** Support tickets (`POST /api/support/ticket`) transmit directly via encrypted SMTP and never persist visitor names, emails, or messages to disk (`localPersistence: false`).
+3. **Real-Time Live Privacy:** Voice, screen-share frames, and camera streams are processed transiently in real time and never recorded or archived.
+4. **Secret Isolation:** `.env`, `.env.proxy.secret`, and custom email templates (`server/secrets/*.secret.html`) are strictly excluded via `.gitignore`.
+5. **100% Ownership:** All code, architectures, and designs generated using FGOM21 AI belong exclusively to the user.
+
+---
+
+### 5. Core API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/` | Serves the production SPA (`dist/index.html`) |
+| `GET` | `/suika-studio/` | Serves the standalone bilingual UI / UX Design Studio |
+| `GET` | `/pages/*.html` | Serves the 5 standalone informational & policy pages |
+| `POST` | `/api/chat` | Streaming multi-provider AI completion + visual web search |
+| `POST` | `/api/support/ticket` | Zero-Storage email-only support ticket & receipt dispatcher |
+| `GET` | `/api/support/status` | Returns real-time support mailer & zero-storage health status |
+| `POST` | `/api/test-key` | Live validation for user-supplied AI provider API keys |
+
+---
+
+### 6. Project Structure
+
+```text
+FGOM21-AI/
+├── public/
+│   ├── pages/                    # 5 standalone HTML info pages (live-ai, dev-studio, ui-ux, privacy, about)
+│   ├── suika-studio/             # Built bilingual Arabic/English UI/UX Vector Studio (WASM)
+│   ├── logo.png                  # Official FGOM21 AI brand mark
+│   └── freelance-logo*.png       # Saudi Freelance certification marks (light & dark)
+├── server/
+│   ├── liveEngine.ts             # Real-time Live Voice & Vision engine
+│   ├── webResearch.ts            # Visual web search (images, YouTube, sources)
+│   ├── supportMailer.ts          # Zero-Storage Nodemailer engine (Admin + Customer Receipt)
+│   └── secrets/                  # Git-ignored private HTML email templates
+├── src/
+│   ├── components/
+│   │   ├── LandingPage.tsx       # 3D Hero, Marquee, Benchmarks, Comparison & 4-Column Footer
+│   │   ├── Sidebar.tsx           # Collapsible sidebar with illuminated standalone tool links
+│   │   ├── PromptSuggestions.tsx # Memoized 60fps 3D Neural Sphere & Constellation welcome screen
+│   │   ├── SettingsModal.tsx     # AI Keys (with brand logos), Day/Night theme, Privacy Policy v2.0
+│   │   ├── UiUxStudioModal.tsx   # Standalone UI/UX Studio host
+│   │   ├── DeploymentHubModal.tsx# Separate standalone Hosting & Database Assistant pages
+│   │   ├── GitHubInspectorModal.tsx # 3D GitHub Repository Explorer
+│   │   └── SecurityAuditModal.tsx# OWASP Security Auditor
+│   ├── hooks/                    # Live engine & UI hooks
+│   ├── App.tsx                   # Main workspace orchestrator
+│   └── index.css                 # Tailwind v4 + full Light/Dark theme tokens
+├── server.ts                     # Express + Helmet + Arcjet production server
+├── .env.example                  # Environment variables template
+├── LICENSE                       # MIT License
+└── package.json                  # Scripts & dependencies
+```
+
+---
+
+### 7. Installation & Deployment
+
+#### Requirements
+- **Node.js** `v18+` (recommended `v20+`)
+- **npm** `v9+`
+
+#### Local Setup
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/FGOM21/FGOM-21_AI.git
+cd FGOM-21_AI
+
+# 2. Install dependencies
+npm install
+
+# 3. Configure environment variables
+cp .env.example .env
+
+# 4. Run in development mode
+npm run dev
+
+# 5. Build & run in production mode
+npm run build
+NODE_ENV=production node dist/server.cjs
+```
+
+#### Key Environment Variables (`.env`)
+
+```env
+PORT=3001
+GEMINI_API_KEY=your_gemini_key
+ARCJET_KEY=your_arcjet_key
+
+# Zero-Storage Support Mailer (Gmail SMTP)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=your_email@gmail.com
+SMTP_PASS=your_16_char_app_password
+SUPPORT_ADMIN_EMAIL=your_email@gmail.com
+```
+
+---
+
+<a id="التوثيق-العربي"></a>
+
+<div dir="rtl">
+
+## 🌍 التوثيق العربي — تفاصيل مشروع FGOM21 AI (الإصدار v2.0)
+
+### 1. نظرة شاملة على المشروع
+
+منصة **FGOM21 AI (الإصدار v2.0)** هي منصة مفتوحة المصدر ثنائية اللغة (**عربي RTL وإنجليزي LTR**) لهندسة البرمجيات والذكاء الاصطناعي وتصميم الواجهات، من تطوير **محمد يوسف (`FGOM21`)** والمعتمدة ضمن منظومة العمل الحر في المملكة العربية السعودية.
+
+تجمع المنصة كامل دورة بناء المشاريع الرقمية في مكان واحد بدون تسجيل دخول وبمعمارية **انعدام قواعد البيانات (`Zero-Database`)** و**انعدام التخزين للدعم الفني (`Zero-Storage`)**.
+
+---
+
+### 1.1 أبرز ما تمت إضافته جديداً في الإصدار v2.0
+
+- **استوديو تصميم `UI / UX` المستقل (`/suika-studio/`):** بيئة تصميم واجهات ولوحات عمل مدمجة بالكامل باللغتين العربية والإنجليزية عبر WebAssembly (`PathKit`).
+- **فصل النشر عن قواعد البيانات بالكامل:** صفحتان مستقلتان تماماً — صفحة لـ **نشر واستضافة المشاريع** وصفحة مستقلة لـ **مساعد قواعد البيانات**.
+- **نظام دعم فني بدون تخزين (`Zero-Storage`):** إرسال فوري بالبريد المشفّر مع إيصال تأكيد رسمي للعميل دون حفظ أي بيانات للزوار على الخادم.
+- **الوضع الصباحي والليلي الكامل:** تبديل سلس بين الوضع الفاتح والداكن في الصفحة الرئيسية وداخل الإعدادات.
+- **5 صفحات تعريفية مستقلة (`/pages/`):** صفحات مخصصة لـ البث المباشر لايف، بيئة المطورين، استوديو `UI / UX`، الخصوصية والأمان، وعن المنصة والمؤسس.
+- **تحسينات شاملة لتجربة الاستخدام:** قائمة جانبية قابلة للطي بأيقونات مضيئة، خلفية ثلاثية الأبعاد سلسة `60fps` بدون أي تعليق أثناء الكتابة، تحسينات شاملة للجوال، وفوتر منظم من 4 أقسام مع روابط التواصل (`X` و `Threads` و `GitHub`).
+
+---
+
+### 2. أبرز الأنظمة والمميزات التقنية في 
+
+- **محرك ذكاء اصطناعي متعدد المزودين:** ربط مباشر بمفاتيحك الخاصة لأشهر المزودين (`Google Gemini`، `OpenAI`، `Anthropic Claude`، `DeepSeek`، `Groq`، `Mistral`، `OpenRouter`، `Cloudflare Workers AI`) مع أداة فحص فوري للمفاتيح.
+- **البث المباشر لايف (صوت + شاشة + كاميرا):** محادثة صوتية فورية بـ **4 أصوات احترافية** مع تشغيل أو إطفاء مشاركة الشاشة والكاميرا من شريط واحد موحّد.
+- **البحث البصري الذكي:** إرفاق تلقائي لصور عالية الدقة وفيديوهات يوتيوب توضيحية تعمل داخل المحادثة مع روابط المصادر الموثّقة.
+- **استوديو تصميم `UI / UX` المستقل:** بيئة تصميم واجهات ولوحات عمل احترافية مدمجة داخل المنصة باللغتين العربية والإنجليزية عبر WebAssembly (`PathKit`).
+- **فصل النشر عن قواعد البيانات بالكامل:** صفحة مستقلة لـ **نشر واستضافة المشاريع** وصفحة مستقلة لـ **مساعد قواعد البيانات** (`Supabase`, `Neon`, `PlanetScale`, `Turso`).
+- **بيئة المطورين الشاملة:** استوديو **VS Code** مدمج + مستعرض **GitHub ثلاثي الأبعاد (`3D`)** + أتمتة **n8n** + فاحص الأمان **OWASP + درع Arcjet**.
+- **الوضع الصباحي والليلي + تجربة الجوال:** تبديل فوري بين الوضعين في الصفحة الرئيسية وداخل الإعدادات، مع قائمة جانبية قابلة للطي بأيقونات مضيئة وخلفية تفاعلية سلسة بسرعة `60fps`.
+- **دعم فني بنظام انعدام التخزين (`Zero-Storage`):** إرسال فوري عبر البريد المشفّر (`Nodemailer`) مع إيصال تأكيد رسمي للعميل دون حفظ أي بيانات للزوار على الخادم.
+
+---
+
+### 3. التشغيل المحلي السريع
+
+```bash
+git clone https://github.com/FGOM21/FGOM-21_AI.git
+cd FGOM-21_AI
+npm install
+cp .env.example .env
+npm run build
+node dist/server.cjs
+```
+
+افتح المتصفح على: `http://localhost:3001/`
+
+---
+
+</div>
+
+---
+
+<div align="center">
+
+### 🌐 التواصل والرخصة &nbsp;|&nbsp; Connect & License
+
+<p align="center">
+  <a href="https://x.com/FGOM2030" target="_blank">
+    <img src="https://img.shields.io/badge/X-@FGOM2030-000000?style=for-the-badge&logo=x&logoColor=white" alt="X" />
+  </a>
+  &nbsp;
+  <a href="https://www.threads.com/@he.lp6609" target="_blank">
+    <img src="https://img.shields.io/badge/Threads-@he.lp6609-101010?style=for-the-badge&logo=threads&logoColor=white" alt="Threads" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/FGOM21/FGOM-21_AI" target="_blank">
+    <img src="https://img.shields.io/badge/GitHub-FGOM21--AI-10B981?style=for-the-badge&logo=github&logoColor=white" alt="GitHub" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/FGOM21/FGOM-21_AI/blob/main/LICENSE" target="_blank">
+    <img src="https://img.shields.io/badge/License-MIT-06B6D4?style=for-the-badge" alt="MIT License" />
+  </a>
+</p>
+
+<br />
+
+<sub><strong>FGOM21 AI • v2.0</strong> — Crafted by Mohammed Yousef (FGOM21) • Open-Source under MIT License</sub>
+
 </div>

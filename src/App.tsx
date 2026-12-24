@@ -24,6 +24,7 @@ import {
   ChevronDown,
   Check,
   X,
+  PanelRight,
 } from "lucide-react";
 import { useLiveChatEngine, LIVE_STUDIO_VOICES } from "./hooks/useLiveChatEngine";
 import {
@@ -35,6 +36,7 @@ import {
   ChatFontSize,
   LivePermissionRequest,
   LivePermissionTarget,
+  WebResearchPayload,
 } from "./types";
 import {
   loadSessions,
@@ -52,6 +54,7 @@ import { FileUploadArea } from "./components/FileUploadArea";
 import { PromptSuggestions } from "./components/PromptSuggestions";
 import { SplashScreen } from "./components/SplashScreen";
 import { AI_PROVIDERS } from "./data/providers";
+import { LandingPage } from "./components/LandingPage";
 
 const CODE_SERVER_URL = import.meta.env.VITE_CODE_SERVER_URL?.trim() || "";
 const N8N_SERVICE_URL = import.meta.env.VITE_N8N_URL?.trim() || "";
@@ -59,14 +62,15 @@ const N8N_SERVICE_URL = import.meta.env.VITE_N8N_URL?.trim() || "";
 // Lazy-loaded heavy modals for fast initial load & better SEO / Core Web Vitals
 const FileViewerModal = lazy(() => import("./components/FileViewerModal").then((m) => ({ default: m.FileViewerModal })));
 const SettingsModal = lazy(() => import("./components/SettingsModal").then((m) => ({ default: m.SettingsModal })));
-const CodeSandboxModal = lazy(() => import("./components/CodeSandboxModal").then((m) => ({ default: m.CodeSandboxModal })));
 const VsCodeModal = lazy(() => import("./components/VsCodeModal").then((m) => ({ default: m.VsCodeModal })));
 const AutonomousAgentModal = lazy(() => import("./components/AutonomousAgentModal").then((m) => ({ default: m.AutonomousAgentModal })));
 const SecurityAuditModal = lazy(() => import("./components/SecurityAuditModal").then((m) => ({ default: m.SecurityAuditModal })));
 const GitHubInspectorModal = lazy(() => import("./components/GitHubInspectorModal").then((m) => ({ default: m.GitHubInspectorModal })));
 const InteractiveFlowMapModal = lazy(() => import("./components/InteractiveFlowMapModal").then((m) => ({ default: m.InteractiveFlowMapModal })));
 const DeploymentHubModal = lazy(() => import("./components/DeploymentHubModal").then((m) => ({ default: m.DeploymentHubModal })));
+const UiUxStudioModal = lazy(() => import("./components/UiUxStudioModal").then((m) => ({ default: m.UiUxStudioModal })));
 const OnboardingGuideModal = lazy(() => import("./components/OnboardingGuideModal").then((m) => ({ default: m.OnboardingGuideModal })));
+const EcosystemLinksModal = lazy(() => import("./components/EcosystemLinksModal").then((m) => ({ default: m.EcosystemLinksModal })));
 
 const DEFAULT_MODELS: ModelInfo[] = [
   {
@@ -107,6 +111,13 @@ const DEFAULT_MODELS: ModelInfo[] = [
 ];
 
 export default function App() {
+  const [showLandingPage, setShowLandingPage] = useState<boolean>(() => {
+    try {
+      return window.location.hash !== "#app";
+    } catch {
+      return true;
+    }
+  });
   const [sessions, setSessions] = useState<ChatSession[]>(() => loadSessions());
   const [currentSessionId, setCurrentSessionIdState] = useState<string | null>(() =>
     getCurrentSessionId()
@@ -142,6 +153,7 @@ export default function App() {
   const [previewModalFile, setPreviewModalFile] = useState<CodeFile | null>(null);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
@@ -153,6 +165,7 @@ export default function App() {
   const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [githubModalOpen, setGithubModalOpen] = useState(false);
   const [deploymentHubOpen, setDeploymentHubOpen] = useState(false);
+  const [uiUxModalOpen, setUiUxModalOpen] = useState(false);
   const [deploymentHubPath, setDeploymentHubPath] = useState<"hosting" | "database" | "accounts">("hosting");
   const [flowMapOpen, setFlowMapOpen] = useState(false);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
@@ -160,6 +173,7 @@ export default function App() {
   const plusMenuRef = useRef<HTMLDivElement | null>(null);
   const voicePickerRef = useRef<HTMLDivElement | null>(null);
   const [guideModalOpen, setGuideModalOpen] = useState(false);
+  const [ecosystemModalOpen, setEcosystemModalOpen] = useState(false);
   const [showSplash, setShowSplash] = useState(() => {
     try {
       return !sessionStorage.getItem("fgom21_splash_viewed");
@@ -176,8 +190,12 @@ export default function App() {
   }, [settings.language]);
 
   useEffect(() => {
-    document.documentElement.classList.remove("theme-light");
-  }, []);
+    if (showLandingPage) {
+      document.documentElement.classList.remove("theme-light");
+    } else {
+      document.documentElement.classList.toggle("theme-light", settings.theme === "light");
+    }
+  }, [settings.theme, showLandingPage]);
 
   // OAuth providers return the customer to the workspace after consent. Reopen
   // the relevant panel so the successful connection is immediately visible.
@@ -444,9 +462,10 @@ export default function App() {
     role: "user" | "assistant",
     content: string,
     appendDelta: boolean = false,
-    permissionRequest?: LivePermissionRequest
+    permissionRequest?: LivePermissionRequest,
+    research?: WebResearchPayload
   ) => {
-    if (!content && !permissionRequest) return;
+    if (!content && !permissionRequest && !research) return;
     setSessions((prev) => {
       let targetId = liveSessionIdRef.current;
       const exists = targetId && prev.some((s) => s.id === targetId);
@@ -459,8 +478,9 @@ export default function App() {
             const prevMsg = updatedMessages[existingIdx];
             updatedMessages[existingIdx] = {
               ...prevMsg,
-              content: appendDelta ? `${prevMsg.content}${content}` : content,
+              content: appendDelta ? `${prevMsg.content}${content}` : content || prevMsg.content,
               permissionRequest: permissionRequest || prevMsg.permissionRequest,
+              research: research || prevMsg.research,
             };
             return { ...s, messages: updatedMessages, updatedAt: Date.now() };
           }
@@ -471,6 +491,7 @@ export default function App() {
             timestamp: Date.now(),
             model: role === "assistant" ? "FGOM21 Live Engine" : undefined,
             permissionRequest,
+            research,
           };
           return { ...s, messages: [...s.messages, newMsg], updatedAt: Date.now() };
         });
@@ -485,6 +506,7 @@ export default function App() {
         timestamp: Date.now(),
         model: role === "assistant" ? "FGOM21 Live Engine" : undefined,
         permissionRequest,
+        research,
       };
       const newSession: ChatSession = {
         id: newSessionId,
@@ -505,7 +527,7 @@ export default function App() {
     onUpsertLiveTurn: upsertLiveChatTurn,
     onOpenCodeSnippet: (snippet) => {
       setSandboxInitialCode(snippet);
-      setSandboxOpen(true);
+      setVscodeModalOpen(true);
     },
   });
 
@@ -1095,6 +1117,33 @@ export default function App() {
   const isEn = uiLang === "en";
   const uiDir = isEn ? "ltr" : "rtl";
 
+  if (showLandingPage) {
+    return (
+      <LandingPage
+        uiLanguage={uiLang}
+        onToggleLanguage={() => {
+          const nextLang = uiLang === "en" ? "ar" : "en";
+          const next = { ...settings, language: nextLang as any };
+          setAppSettings(next);
+          saveSettings(next);
+        }}
+        onEnterPlatform={() => {
+          setShowLandingPage(false);
+          try {
+            window.location.hash = "app";
+          } catch {}
+        }}
+        onOpenSupport={() => {
+          setShowLandingPage(false);
+          setSettingsModalOpen(true);
+          try {
+            window.location.hash = "app";
+          } catch {}
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-neutral-950 text-neutral-100 font-sans relative" dir={uiDir}>
       {/* Sidebar with Chat Sessions */}
@@ -1114,13 +1163,37 @@ export default function App() {
         onOpenAgent={() => setAgentModalOpen(true)}
         onOpenSecurity={() => setSecurityModalOpen(true)}
         onOpenGitHub={() => setGithubModalOpen(true)}
-        onOpenDeployments={() => setDeploymentHubOpen(true)}
+        onOpenDeployments={() => {
+          setDeploymentHubPath("hosting");
+          setDeploymentHubOpen(true);
+        }}
+        onOpenDatabases={() => {
+          setDeploymentHubPath("database");
+          setDeploymentHubOpen(true);
+        }}
+        onOpenUiUx={() => setUiUxModalOpen(true)}
         onOpenGuide={() => setGuideModalOpen(true)}
+        desktopCollapsed={desktopSidebarCollapsed}
+        onToggleDesktopCollapse={() => setDesktopSidebarCollapsed((v) => !v)}
         language={uiLang}
       />
 
       {/* Main Chat Workspace */}
-      <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-neutral-950">
+      <main className="flex-1 flex flex-col min-w-0 h-full overflow-hidden bg-neutral-950 relative transition-all duration-300">
+        {/* Floating Desktop Sidebar Re-Open Toggle when Collapsed */}
+        {desktopSidebarCollapsed && (
+          <button
+            type="button"
+            onClick={() => setDesktopSidebarCollapsed(false)}
+            title={isEn ? "Open sidebar" : "إظهار القائمة الجانبية"}
+            aria-label={isEn ? "Open sidebar" : "إظهار القائمة الجانبية"}
+            className={`hidden lg:flex items-center justify-center w-9 h-9 rounded-xl bg-neutral-900/90 hover:bg-neutral-800 border border-neutral-800 text-neutral-300 hover:text-white shadow-md backdrop-blur-md fixed top-3.5 z-30 transition-all duration-200 cursor-pointer active:scale-95 animate-in fade-in zoom-in-95 ${
+              isEn ? "left-3.5" : "right-3.5"
+            }`}
+          >
+            <PanelRight className="w-[18px] h-[18px]" />
+          </button>
+        )}
         {/* Top Header */}
         <Header
           onToggleSidebar={() => setSidebarOpen(true)}
@@ -1137,6 +1210,7 @@ export default function App() {
           onChangeFontSize={handleFontSizeChange}
           onOpenSettings={() => setSettingsModalOpen(true)}
           onOpenGuide={() => setGuideModalOpen(true)}
+          onOpenEcosystem={() => setEcosystemModalOpen(true)}
           language={uiLang}
           onToggleLanguage={(nextLang) => handleSaveSettings({ ...settings, language: nextLang })}
           activeProviderName={
@@ -1174,7 +1248,7 @@ export default function App() {
         {/* Chat Messages or Prompt Suggestions */}
         <div ref={chatContainerRef} className="flex-1 overflow-y-auto">
           {messages.length === 0 ? (
-            <div className="min-h-full flex flex-col justify-center py-8">
+            <div className="min-h-full flex flex-col justify-center">
               <PromptSuggestions
                 onSelectPrompt={(prompt) => {
                   setInputPrompt(prompt);
@@ -1185,11 +1259,12 @@ export default function App() {
                   setDeploymentHubOpen(true);
                 }}
                 onOpenFlowMap={() => setFlowMapOpen(true)}
+                onOpenUiUx={() => setUiUxModalOpen(true)}
                 language={uiLang}
               />
             </div>
           ) : (
-            <div className="divide-y divide-neutral-900 pb-8">
+            <div className="space-y-1 pb-8">
               {messages.map((message, idx) => {
                 const isLast = idx === messages.length - 1;
                 return (
@@ -1210,7 +1285,7 @@ export default function App() {
                       } else {
                         setSandboxInitialCode({ html: code, css: "", js: "" });
                       }
-                      setSandboxOpen(true);
+                      setVscodeModalOpen(true);
                     }}
                     onAuditSecurity={() => {
                       setSecurityModalOpen(true);
@@ -1364,6 +1439,46 @@ export default function App() {
 
                     <button
                       type="button"
+                      onClick={() => liveEngine.toggleVision("screen")}
+                      title={
+                        liveEngine.screenActive
+                          ? isEn ? "Turn off live screen share" : "إيقاف مشاركة الشاشة"
+                          : isEn ? "Share screen live (AI watches with you)" : "مشاركة الشاشة لايف (يشوف معك)"
+                      }
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors border ${
+                        liveEngine.screenActive
+                          ? "bg-cyan-500/20 hover:bg-cyan-500/30 border-cyan-400/50 text-cyan-200 shadow-sm shadow-cyan-950/40"
+                          : "bg-neutral-800 hover:bg-neutral-700 border-neutral-700/80 text-neutral-300"
+                      }`}
+                    >
+                      <Monitor className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isEn ? "Screen" : "شاشة"}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => liveEngine.toggleVision("camera")}
+                      title={
+                        liveEngine.cameraActive
+                          ? isEn ? "Turn off live camera" : "إيقاف الكاميرا"
+                          : isEn ? "Share camera live" : "تشغيل الكاميرا لايف"
+                      }
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors border ${
+                        liveEngine.cameraActive
+                          ? "bg-violet-500/20 hover:bg-violet-500/30 border-violet-400/50 text-violet-200 shadow-sm shadow-violet-950/40"
+                          : "bg-neutral-800 hover:bg-neutral-700 border-neutral-700/80 text-neutral-300"
+                      }`}
+                    >
+                      {liveEngine.cameraActive ? (
+                        <Camera className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <CameraOff className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{isEn ? "Camera" : "كاميرا"}</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => {
                         setVoicePickerOpen(false);
                         liveEngine.stopLiveSession();
@@ -1470,7 +1585,7 @@ export default function App() {
                   onClick={() => setPlusMenuOpen((prev) => !prev)}
                   disabled={isLoading}
                   aria-label={isEn ? "Open tools & attachments menu" : "فتح قائمة الأدوات والمرفقات"}
-                  title={isEn ? "Files, Live Voice, Screen Vision & UI-TARS" : "ملفات، صوت لايف، مشاركة شاشة، ووكيل UI-TARS"}
+                  title={isEn ? "Files & Live Mode (Voice, Screen, Camera)" : "إرفاق ملفات والوضع المباشر لايف"}
                   className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:opacity-40 disabled:cursor-not-allowed ${
                     plusMenuOpen
                       ? "bg-emerald-600 text-white rotate-45 shadow-md shadow-emerald-950/50"
@@ -1515,16 +1630,25 @@ export default function App() {
                       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-neutral-800/90 text-neutral-200 text-xs font-medium transition-colors cursor-pointer"
                     >
                       <Radio className={`w-4 h-4 shrink-0 ${liveEngine.isLiveActive ? "text-red-400 animate-pulse" : "text-emerald-400"}`} />
-                      <div className="text-start min-w-0">
-                        <div className="font-bold text-neutral-100">
-                          {liveEngine.isLiveActive
-                            ? isEn ? "End Live Conversation" : "إنهاء المحادثة المباشرة"
-                            : isEn ? "Talk Live with AI" : "محادثة صوتية لايف مباشرة"}
+                      <div className="text-start min-w-0 flex-1">
+                        <div className="font-bold text-neutral-100 flex items-center justify-between gap-2">
+                          <span className="truncate">
+                            {liveEngine.isLiveActive
+                              ? isEn ? "Stop Live Mode" : "إيقاف البث المباشر"
+                              : isEn ? "Live Mode" : "البث المباشر لايف"}
+                          </span>
+                          <span
+                            className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold shrink-0 whitespace-nowrap ${
+                              liveEngine.isLiveActive
+                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                                : "bg-neutral-800 text-neutral-400 border border-neutral-700"
+                            }`}
+                          >
+                            {liveEngine.isLiveActive ? (isEn ? "ON" : "شغّال") : isEn ? "OFF" : "مطفّي"}
+                          </span>
                         </div>
-                        <div className="text-[10px] text-neutral-400">
-                          {isEn
-                            ? "4 voices • AI auto-triggers tools as needed"
-                            : "4 أصوات • الذكاء يفهم طلبك ويفعّل الأدوات تلقائياً"}
+                        <div className="text-[10px] text-neutral-400 truncate">
+                          {isEn ? "Live Voice • Screen • Camera" : "صوت مباشر • شاشة • كاميرا"}
                         </div>
                       </div>
                     </button>
@@ -1575,7 +1699,11 @@ export default function App() {
                 id="chat-input-textarea"
                 rows={1}
                 placeholder={
-                  liveEngine.micActive
+                  liveEngine.screenActive
+                    ? isEn
+                      ? "Live Screen Share active — speak or type your question..."
+                      : "مشاركة الشاشة لايف نشطة — تكلّم أو اكتب سؤالك..."
+                    : liveEngine.micActive
                     ? isEn
                       ? "Live Voice active — speak or type to talk live..."
                       : "محادثة لايف نشطة — تكلّم بصوتك أو اكتب رسالتك..."
@@ -1585,11 +1713,11 @@ export default function App() {
                       : "جاري الاستماع..."
                     : isEn
                     ? developerMode
-                      ? "Ask your question (Dev Mode)..."
-                      : "Ask in English or Arabic..."
+                      ? "Ask in Dev Mode..."
+                      : "Ask FGOM21 AI..."
                     : developerMode
-                    ? "اكتب سؤالك (وضع المطور)..."
-                    : "اكتب سؤالك بالعربية أو الإنجليزية..."
+                    ? "اسأل في وضع المطور..."
+                    : "اسأل FGOM21 AI..."
                 }
                 value={inputPrompt}
                 onChange={(e) => setInputPrompt(e.target.value)}
@@ -1767,31 +1895,23 @@ export default function App() {
                 setCurrentSessionId(nextSessions[0].id);
               }
             }}
+            onExitToHome={() => {
+              setSettingsModalOpen(false);
+              setShowLandingPage(true);
+              try {
+                window.location.hash = "";
+              } catch {}
+            }}
           />
         )}
 
-        {/* 1. ⚡ Live Code Sandbox & VS Code Runner Studio (Option 1) */}
+        {/* 1. ⚡ Official VS Code Studio */}
         {vscodeModalOpen && (
           <VsCodeModal
             isOpen={vscodeModalOpen}
             onClose={() => setVscodeModalOpen(false)}
             vscodePath={CODE_SERVER_URL || undefined}
             language={uiLang}
-          />
-        )}
-
-        {sandboxOpen && (
-          <CodeSandboxModal
-            isOpen={sandboxOpen}
-            onClose={() => setSandboxOpen(false)}
-            initialHtml={sandboxInitialCode.html}
-            initialCss={sandboxInitialCode.css}
-            initialJs={sandboxInitialCode.js}
-            settings={settings}
-            activeModel={activeModel}
-            onSendToChat={(prompt) => {
-              handleSendMessage(prompt);
-            }}
           />
         )}
 
@@ -1803,7 +1923,7 @@ export default function App() {
             language={uiLang}
             onOpenInSandbox={(html, css, js) => {
               setSandboxInitialCode({ html, css, js });
-              setSandboxOpen(true);
+              setVscodeModalOpen(true);
             }}
             onSendToChat={(prompt) => {
               handleSendMessage(prompt);
@@ -1821,7 +1941,7 @@ export default function App() {
             }}
             onOpenSandboxWithCode={(code) => {
               setSandboxInitialCode({ html: code });
-              setSandboxOpen(true);
+              setVscodeModalOpen(true);
             }}
           />
         )}
@@ -1851,6 +1971,18 @@ export default function App() {
           />
         )}
 
+        {uiUxModalOpen && (
+          <UiUxStudioModal
+            isOpen={uiUxModalOpen}
+            onClose={() => setUiUxModalOpen(false)}
+            language={uiLang}
+            onSendToChat={(codePrompt) => {
+              setInputPrompt(codePrompt);
+              setTimeout(() => textareaRef.current?.focus(), 80);
+            }}
+          />
+        )}
+
         {flowMapOpen && (
           <InteractiveFlowMapModal
             isOpen={flowMapOpen}
@@ -1869,14 +2001,36 @@ export default function App() {
           <OnboardingGuideModal
             isOpen={guideModalOpen}
             onClose={() => setGuideModalOpen(false)}
-            onOpenSandbox={() => setSandboxOpen(true)}
+            onOpenSandbox={() => setVscodeModalOpen(true)}
             onOpenAgent={() => setAgentModalOpen(true)}
             onOpenSecurity={() => setSecurityModalOpen(true)}
             onOpenGitHub={() => setGithubModalOpen(true)}
-            onOpenDeployments={() => setDeploymentHubOpen(true)}
+            onOpenDeployments={() => {
+              setDeploymentHubPath("hosting");
+              setDeploymentHubOpen(true);
+            }}
             onOpenSettings={() => setSettingsModalOpen(true)}
           />
         )}
+
+        {/* 6. 🌐 Ecosystem Links & Transparency Modal */}
+        {ecosystemModalOpen && (
+          <EcosystemLinksModal
+            isOpen={ecosystemModalOpen}
+            onClose={() => setEcosystemModalOpen(false)}
+            language={uiLang}
+            onOpenSandbox={() => setVscodeModalOpen(true)}
+            onOpenAgent={() => setAgentModalOpen(true)}
+            onOpenSecurity={() => setSecurityModalOpen(true)}
+            onOpenGitHub={() => setGithubModalOpen(true)}
+            onOpenFlowMap={() => setFlowMapOpen(true)}
+            onOpenDatabase={() => {
+              setDeploymentHubPath("database");
+              setDeploymentHubOpen(true);
+            }}
+          />
+        )}
+
       </Suspense>
 
       {/* 6. 🚀 Cyber Splash Screen Loader */}
