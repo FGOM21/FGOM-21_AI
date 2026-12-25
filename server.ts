@@ -49,6 +49,33 @@ if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) {
   throw new Error("TRUST_PROXY_HOPS must be a non-negative integer.");
 }
 app.set("trust proxy", trustProxyHops);
+
+// Permanent 301 redirect from www.* to canonical non-www host for clean SEO
+app.use((req, res, next) => {
+  const host = String(req.headers.host || "").toLowerCase();
+  if (host.startsWith("www.")) {
+    const targetHost = host.slice(4);
+    const proto = req.headers["x-forwarded-proto"] || req.protocol || "https";
+    return res.redirect(301, `${proto}://${targetHost}${req.originalUrl}`);
+  }
+  return next();
+});
+
+// Serve Agentic Resource Discovery (ARD) manifest with strict application/json
+app.get("/.well-known/ard.json", (_req, res) => {
+  const candidates = [
+    path.join(process.cwd(), "dist", ".well-known", "ard.json"),
+    path.join(process.cwd(), "public", ".well-known", "ard.json"),
+  ];
+  for (const filePath of candidates) {
+    if (fs.existsSync(filePath)) {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      return res.sendFile(filePath);
+    }
+  }
+  return res.status(404).json({ error: "ARD manifest not found" });
+});
 const PLATFORM_PROVIDERS = new Set([
   "github",
   "railway",

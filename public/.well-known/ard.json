@@ -1,0 +1,46 @@
+{
+  "version": "1.0",
+  "name": "FGOM21 AI",
+  "description": "Free, zero-login, bilingual (Arabic & English) AI software engineering, live multimodal voice/screen streaming, and visual UI/UX design platform built on Zero-Database and Zero-Storage privacy principles.",
+  "url": "https://fgom21-ai-7jgc.onrender.com/",
+  "llms_txt": "https://fgom21-ai-7jgc.onrender.com/llms.txt",
+  "sitemap": "https://fgom21-ai-7jgc.onrender.com/sitemap.xml",
+  "resources": [
+    {
+      "name": "FGOM21 AI Platform",
+      "type": "web_application",
+      "url": "https://fgom21-ai-7jgc.onrender.com/",
+      "description": "Main bilingual landing page and zero-login AI workspace."
+    },
+    {
+      "name": "Live Voice & Visual Search Guide",
+      "type": "documentation",
+      "url": "https://fgom21-ai-7jgc.onrender.com/pages/live-ai.html",
+      "description": "Real-time 4-voice conversational AI, screen sharing, camera vision, and automatic visual web search."
+    },
+    {
+      "name": "Developer Studio Guide",
+      "type": "documentation",
+      "url": "https://fgom21-ai-7jgc.onrender.com/pages/dev-studio.html",
+      "description": "Integrated VS Code Studio, 3D GitHub Repository Explorer, n8n Automation, and OWASP Security Auditing."
+    },
+    {
+      "name": "UI / UX Design Studio Guide",
+      "type": "documentation",
+      "url": "https://fgom21-ai-7jgc.onrender.com/pages/ui-ux-studio.html",
+      "description": "Standalone bilingual Arabic & English vector and artboard studio powered by WebAssembly."
+    },
+    {
+      "name": "Privacy & Zero-Storage Security Policy",
+      "type": "policy",
+      "url": "https://fgom21-ai-7jgc.onrender.com/pages/privacy-security.html",
+      "description": "Zero-Database architecture, LocalStorage-only chats, and Zero-Storage email-only support tickets."
+    },
+    {
+      "name": "About FGOM21 AI & Founder",
+      "type": "about",
+      "url": "https://fgom21-ai-7jgc.onrender.com/pages/about.html",
+      "description": "Information about founder Mohammed Yousef (FGOM21), Saudi Freelance certification, and community channels."
+    }
+  ]
+}
