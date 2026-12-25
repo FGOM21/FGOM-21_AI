@@ -61,6 +61,22 @@ app.use((req, res, next) => {
   return next();
 });
 
+// Always serve robots.txt directly with 200 OK before any bot/rate-limit middleware
+app.get("/robots.txt", (_req, res) => {
+  const candidates = [
+    path.join(process.cwd(), "dist", "robots.txt"),
+    path.join(process.cwd(), "public", "robots.txt"),
+  ];
+  for (const filePath of candidates) {
+    if (fs.existsSync(filePath)) {
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      return res.sendFile(filePath);
+    }
+  }
+  return res.type("text/plain").send("User-agent: *\nAllow: /\nSitemap: https://fgom21-ai-7jgc.onrender.com/sitemap.xml\n");
+});
+
 // Serve Agentic Resource Discovery (ARD) manifest with strict application/json
 app.get("/.well-known/ard.json", (_req, res) => {
   const candidates = [
