@@ -240,6 +240,7 @@ const platformContentSecurityPolicy = {
       "'wasm-unsafe-eval'",
       "blob:",
       "https://static.cloudflareinsights.com",
+      "https://analytics.ahrefs.com",
       "https://unpkg.com",
       "https://esm.sh",
       "https://cdn.jsdelivr.net",
