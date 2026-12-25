@@ -491,6 +491,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       </header>
 
+      <main>
+
       {/* 2. 3D INTERACTIVE HERO SECTION */}
       <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-16 lg:pt-20 lg:pb-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
@@ -637,7 +639,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               {isEn ? "12+ Integrated AI & Dev Engines" : "+12 محرك ونموذج مدمج"}
             </span>
-            <h3 className={`text-lg sm:text-2xl font-black tracking-tight ${isDark ? "text-white" : "text-[#1D1D1F]"}`}>
+            <h2 className={`text-lg sm:text-2xl font-black tracking-tight ${isDark ? "text-white" : "text-[#1D1D1F]"}`}>
               {isEn ? (
                 "Seamless Integration with Leading AI Models & Developer Engines"
               ) : (
@@ -647,7 +649,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {" "}مع أبرز النماذج ومحركات التطوير
                 </>
               )}
-            </h3>
+            </h2>
             <p className={`text-xs sm:text-sm font-medium ${isDark ? "text-neutral-400" : "text-[#4B5563]"}`}>
               {isEn
                 ? "Powered by world-class AI providers and modern engineering tools in one unified workspace"
@@ -1003,6 +1005,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <img
                   src="/ai-analytics-benchmark.jpg"
                   alt="FGOM21 AI 3D Analytics"
+                  width={1200}
+                  height={675}
+                  loading="lazy"
+                  decoding="async"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).src = "/logo.png";
                   }}
@@ -1140,6 +1146,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           ))}
         </div>
       </section>
+      </main>
 
       {/* 7. CLEAN ENTERPRISE MULTI-COLUMN FOOTER */}
       <footer className={`relative z-10 border-t mt-10 ${isDark ? "border-neutral-800/80 bg-[#0A0C10]" : "border-slate-200 bg-slate-50/70"}`}>
@@ -1168,6 +1175,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <img
                     src={isDark ? "/freelance-logo-dark.png" : "/freelance-logo.png"}
                     alt={isEn ? "Saudi Freelance License" : "وثيقة العمل الحر"}
+                    width={160}
+                    height={48}
+                    loading="lazy"
+                    decoding="async"
                     className="h-11 sm:h-12 w-auto object-contain select-none"
                   />
                 </a>

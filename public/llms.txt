@@ -1,19 +1,21 @@
-# FGOM21 AI - Smart Software Engineering & Code Studio Platform
+# FGOM21 AI
 
-> FGOM21 AI is a zero-database, privacy-first Arabic developer suite providing real-time VS Code editing, autonomous coding agents, OWASP security auditing, and one-click app deployment.
+> FGOM21 AI (v2.0) is a free, zero-login, bilingual (Arabic RTL & English LTR) AI engineering, live multimodal voice/screen streaming, and visual UI/UX design platform built on Zero-Database and Zero-Storage privacy principles.
 
-## Key Features & Endpoints
-- Live Code Sandbox & Preview: Interactive multi-file code execution environment.
-- Autonomous Coding Agent: Fast AI application builder generating clean HTML/CSS/JS.
-- OWASP Security Auditor: Code vulnerability detection and fix recommendations.
-- GitHub Repository Inspector: Instant architectural inspection for open-source repositories.
-- Full App Lifecycle Engine: PRD generation, SQL schema builder, JWT auth, and deployment guide.
+FGOM21 AI unifies multi-provider AI chat, real-time Live Voice & Screen/Camera analysis, visual web search (images, YouTube tutorials, verified citations), a standalone WebAssembly UI/UX design studio, VS Code Web, 3D GitHub repository inspection, separate Hosting and Database Assistant workspaces, and OWASP security auditing in one fast web application.
 
-## System Architecture
-- Zero-Database Architecture: 100% client-side privacy with LocalStorage encryption.
-- Multi-Provider AI Engine: Gemini 3.8/3.6, OpenAI GPT-4o/o1, DeepSeek V3/R1, Groq LPU, Anthropic Claude 3.5 Sonnet.
+## Platform Guides
 
-## Canonical Resources
-- Website: https://fgom21-ai-7jgc.onrender.com/
-- Repository: https://github.com/FGOM21/FGOM-21_AI
-- Founder: Mohammed Yousef (FGOM21)
+- [FGOM21 AI Platform Home](https://fgom21-ai-7jgc.onrender.com/): Main bilingual landing page and zero-login AI workspace.
+- [Live Voice & Visual Web Search](https://fgom21-ai-7jgc.onrender.com/pages/live-ai.html): Real-time 4-voice conversational AI, screen sharing, camera vision, and automatic image/YouTube web search.
+- [Developer Studio (VS Code, GitHub 3D & n8n)](https://fgom21-ai-7jgc.onrender.com/pages/dev-studio.html): Integrated code studio, 3D GitHub repository explorer, n8n automation, and OWASP security auditing.
+- [Standalone UI / UX Design Studio](https://fgom21-ai-7jgc.onrender.com/pages/ui-ux-studio.html): Bilingual Arabic & English vector and artboard studio powered by WebAssembly.
+- [Privacy, Security & Zero-Storage Policy](https://fgom21-ai-7jgc.onrender.com/pages/privacy-security.html): Zero-Database architecture, LocalStorage-only chat history, and Zero-Storage email-only support tickets.
+- [About FGOM21 AI & Founder](https://fgom21-ai-7jgc.onrender.com/pages/about.html): Background on founder Mohammed Yousef (FGOM21), Saudi Freelance certification, and official community channels.
+
+## Source & Community
+
+- [GitHub Repository (MIT License)](https://github.com/FGOM21/FGOM-21_AI): Full open-source codebase, v2.0 documentation, and release history.
+- [Sitemap](https://fgom21-ai-7jgc.onrender.com/sitemap.xml): XML sitemap indexing all platform pages.
+- [X (@FGOM2030)](https://x.com/FGOM2030): Official founder updates and release announcements.
+- [Threads (@he.lp6609)](https://www.threads.com/@he.lp6609): Community discussions and previews.
