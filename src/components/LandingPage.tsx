@@ -435,16 +435,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <nav className={`hidden md:flex items-center gap-7 text-xs font-bold ${isDark ? "text-neutral-300" : "text-[#374151]"}`}>
-            <a href="#features" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-600"}`}>
+            <a href="#features" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
               {isEn ? "Features" : "المميزات"}
             </a>
-            <a href="#achievements" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-600"}`}>
+            <a href="#achievements" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
               {isEn ? "Achievements" : "الإنجازات"}
             </a>
-            <a href="#analytics" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-600"}`}>
+            <a href="#analytics" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
               {isEn ? "Analytics & Benchmarks" : "التحليل والإحصائيات"}
             </a>
-            <a href="#compare" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-600"}`}>
+            <a href="#compare" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
               {isEn ? "Compare" : "لماذا FGOM21 AI؟"}
             </a>
           </nav>
@@ -484,7 +484,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   : "bg-white/80 hover:bg-slate-100 border-slate-200/80 text-[#374151]"
               }`}
             >
-              <Globe className={`w-3.5 h-3.5 ${isDark ? "text-emerald-400" : "text-emerald-600"}`} />
+              <Globe className={`w-3.5 h-3.5 ${isDark ? "text-emerald-400" : "text-emerald-700"}`} />
               <span>{isEn ? "العربية" : "EN"}</span>
             </button>
           </div>
@@ -543,14 +543,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     : "bg-white hover:bg-slate-50 border-slate-200 text-[#1D1D1F]"
                 }`}
               >
-                <BarChart3 className={`w-4 h-4 ${isDark ? "text-emerald-400" : "text-emerald-600"}`} />
+                <BarChart3 className={`w-4 h-4 ${isDark ? "text-emerald-400" : "text-emerald-700"}`} />
                 <span>{isEn ? "Explore Benchmarks" : "شاهد التحليل والإحصائيات"}</span>
               </a>
             </div>
 
             <div className={`flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 pt-3 text-xs font-semibold ${isDark ? "text-neutral-400" : "text-[#4B5563]"}`}>
               <span className="flex items-center gap-1.5">
-                <Lock className={`w-3.5 h-3.5 ${isDark ? "text-emerald-400" : "text-emerald-600"}`} />
+                <Lock className={`w-3.5 h-3.5 ${isDark ? "text-emerald-400" : "text-emerald-700"}`} />
                 {isEn ? "100% Local Privacy" : "خصوصية كاملة بدون تتبع"}
               </span>
               <span className="flex items-center gap-1.5">
@@ -558,7 +558,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {isEn ? "24/7 High-Availability Engine" : "استقرار وتشغيل مستمر 24/7"}
               </span>
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className={`w-3.5 h-3.5 ${isDark ? "text-emerald-400" : "text-emerald-600"}`} />
+                <ShieldCheck className={`w-3.5 h-3.5 ${isDark ? "text-emerald-400" : "text-emerald-700"}`} />
                 {isEn ? "Enterprise Security Audit" : "حماية وفحص أمان متقدم"}
               </span>
             </div>
@@ -614,7 +614,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 {stat.value}
               </div>
               <div className={`mt-1.5 text-xs sm:text-sm font-bold ${isDark ? "text-neutral-100" : "text-[#1D1D1F]"}`}>{stat.label}</div>
-              <div className={`mt-1 text-[11px] font-medium ${isDark ? "text-neutral-400" : "text-[#64748B]"}`}>{stat.sub}</div>
+              <div className={`mt-1 text-[11px] font-medium ${isDark ? "text-neutral-400" : "text-[#475569]"}`}>{stat.sub}</div>
             </TiltCard>
           ))}
         </div>
@@ -814,7 +814,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* 4. 3D BENTO GRID FEATURES */}
       <section id="features" className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-16">
         <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className={`text-xs font-extrabold uppercase tracking-widest ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
+          <span className={`text-xs font-extrabold uppercase tracking-widest ${isDark ? "text-emerald-400" : "text-emerald-700"}`}>
             {isEn ? "CORE CAPABILITIES" : "قدرات المنصة الشاملة"}
           </span>
           <h2 className={`mt-2 text-2xl sm:text-4xl font-black ${isDark ? "text-white" : "text-[#1D1D1F]"}`}>
@@ -915,7 +915,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {/* Left: Interactive Brand-Colored Benchmark Bars with Logos */}
             <div className="lg:col-span-6 space-y-5">
               <div>
-                <span className={`text-xs font-extrabold uppercase tracking-wider ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>
+                <span className={`text-xs font-extrabold uppercase tracking-wider ${isDark ? "text-emerald-400" : "text-emerald-700"}`}>
                   {isEn ? "FAIR PLATFORM BENCHMARK" : "مقارنة المنصات والأداء"}
                 </span>
                 <h2 className={`mt-1.5 text-2xl sm:text-3xl font-black leading-[1.4] ${isDark ? "text-white" : "text-[#1D1D1F]"}`}>
@@ -991,7 +991,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </div>
                   </div>
                 ))}
-                <p className={`pt-2 text-[11px] font-medium ${isDark ? "text-neutral-500" : "text-[#64748B]"}`}>
+                <p className={`pt-2 text-[11px] font-medium ${isDark ? "text-neutral-500" : "text-[#475569]"}`}>
                   {isEn
                     ? "* Internal evaluation reflecting integrated workspace tools, free access, and Arabic RTL experience."
                     : "* تقييم داخلي مبني على شمولية الأدوات المدمجة، القيمة المجانية، وتجربة الاستخدام العربية."}
@@ -1032,7 +1032,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         isDark ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200/90"
                       }`}
                     >
-                      <div className={`text-[10px] font-mono font-bold ${isDark ? "text-emerald-400" : "text-emerald-600"}`}>{node.step}</div>
+                      <div className={`text-[10px] font-mono font-bold ${isDark ? "text-emerald-400" : "text-emerald-700"}`}>{node.step}</div>
                       <NIcon className={`w-4 h-4 mx-auto my-1.5 ${isDark ? "text-neutral-200" : "text-[#1D1D1F]"}`} />
                       <div className={`text-[11px] font-bold ${isDark ? "text-neutral-200" : "text-[#1D1D1F]"}`}>{node.title}</div>
                     </div>
@@ -1068,7 +1068,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           }`}>
             <div className={isDark ? "text-neutral-300" : "text-[#374151]"}>{isEn ? "Feature" : "الميزة"}</div>
             <div className={`text-center ${isDark ? "text-emerald-400" : "text-emerald-700"}`}>FGOM21 AI</div>
-            <div className={`text-center ${isDark ? "text-neutral-400" : "text-[#64748B]"}`}>{isEn ? "Traditional Platforms" : "المنصات التقليدية"}</div>
+            <div className={`text-center ${isDark ? "text-neutral-400" : "text-[#475569]"}`}>{isEn ? "Traditional Platforms" : "المنصات التقليدية"}</div>
           </div>
           {[
             {
@@ -1192,17 +1192,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
               <ul className={`space-y-2.5 text-xs font-semibold ${isDark ? "text-neutral-400" : "text-[#4B5563]"}`}>
                 <li>
-                  <a href="/pages/live-ai.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-600"}`}>
+                  <a href="/pages/live-ai.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
                     {isEn ? "Live Voice & Visual Search" : "الدردشة والبث المباشر لايف"}
                   </a>
                 </li>
                 <li>
-                  <a href="/pages/dev-studio.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-600"}`}>
+                  <a href="/pages/dev-studio.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
                     {isEn ? "VS Code, GitHub 3D & n8n" : "بيئة المطورين (VS Code • GitHub 3D)"}
                   </a>
                 </li>
                 <li>
-                  <a href="/pages/ui-ux-studio.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-600"}`}>
+                  <a href="/pages/ui-ux-studio.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
                     {isEn ? "Interactive UI / UX Studio" : "استوديو تصميم UI / UX"}
                   </a>
                 </li>
@@ -1216,12 +1216,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
               <ul className={`space-y-2.5 text-xs font-semibold ${isDark ? "text-neutral-400" : "text-[#4B5563]"}`}>
                 <li>
-                  <a href="/pages/privacy-security.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-600"}`}>
+                  <a href="/pages/privacy-security.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
                     {isEn ? "Privacy & Security" : "سياسة الخصوصية والأمان"}
                   </a>
                 </li>
                 <li>
-                  <a href="/pages/about.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-600"}`}>
+                  <a href="/pages/about.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
                     {isEn ? "About & Founder" : "عن المنصة والمؤسس"}
                   </a>
                 </li>
@@ -1287,7 +1287,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          <div className={`pt-6 flex items-center justify-center sm:justify-between flex-wrap gap-3 text-[11px] font-semibold ${isDark ? "text-neutral-500" : "text-[#64748B]"}`}>
+          <div className={`pt-6 flex items-center justify-center sm:justify-between flex-wrap gap-3 text-[11px] font-semibold ${isDark ? "text-neutral-500" : "text-[#475569]"}`}>
             <div>© 2026 FGOM21 AI — {isEn ? "All rights reserved." : "جميع الحقوق محفوظة."}</div>
             <div dir="ltr" className="font-mono text-[11px] opacity-80">FGOM21 AI • v2.0</div>
           </div>
