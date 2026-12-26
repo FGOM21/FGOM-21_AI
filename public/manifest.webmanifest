@@ -6,7 +6,7 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone"],
+  "display_override": ["window-controls-overlay", "tabbed", "standalone"],
   "orientation": "any",
   "dir": "auto",
   "lang": "ar",
@@ -33,6 +33,28 @@
       "url": "/?prompt=%s"
     }
   ],
+  "file_handlers": [
+    {
+      "action": "/",
+      "accept": {
+        "text/plain": [".txt", ".md", ".log"],
+        "application/json": [".json"],
+        "text/html": [".html", ".css", ".js", ".ts", ".py"]
+      }
+    }
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "note_taking": {
+    "new_note_url": "/?new=1"
+  },
   "icons": [
     {
       "src": "/icons/icon-192.png",
