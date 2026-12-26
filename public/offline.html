@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FGOM21 AI – غير متصل بالإنترنت</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.14), transparent 45%), #070B12;
+        color: #f8fafc;
+        font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
+        padding: 24px;
+        text-align: center;
+      }
+      .box {
+        max-width: 440px;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid rgba(16, 185, 129, 0.28);
+        border-radius: 20px;
+        padding: 36px 28px;
+      }
+      img {
+        width: 84px;
+        height: 84px;
+        border-radius: 18px;
+        margin-bottom: 18px;
+      }
+      h1 { font-size: 22px; margin-bottom: 10px; }
+      p { font-size: 14.5px; color: #94a3b8; line-height: 1.7; margin-bottom: 22px; }
+      button {
+        background: linear-gradient(135deg, #10b981, #06b6d4);
+        color: #041016;
+        border: none;
+        padding: 11px 26px;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <img src="/icons/icon-192.png" alt="FGOM21 AI" />
+      <h1>أنت غير متصل بالإنترنت حالياً</h1>
+      <p>تحقق من اتصالك بالإنترنت ثم أعد المحاولة لتشغيل منصة <strong>FGOM21 AI</strong>.<br />You are currently offline. Please check your connection and retry.</p>
+      <button onclick="window.location.reload()">إعادة المحاولة • Retry</button>
+    </div>
+  </body>
+</html>

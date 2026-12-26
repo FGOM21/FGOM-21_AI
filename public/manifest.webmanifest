@@ -1,0 +1,71 @@
+{
+  "id": "/?source=pwa",
+  "name": "FGOM21 AI – AI Engineering & UI/UX Platform",
+  "short_name": "FGOM21 AI",
+  "description": "Open-source bilingual AI software engineering, live multimodal voice & vision, UI/UX WebAssembly studio, and OWASP security platform built with Zero-Database privacy.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "dir": "auto",
+  "lang": "ar",
+  "background_color": "#070B12",
+  "theme_color": "#070B12",
+  "categories": ["productivity", "developer", "utilities"],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/fgom21-v2-banner.jpg",
+      "sizes": "1344x756",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "FGOM21 AI v2.0 – Unified AI, Live Multimodal & UI/UX Studio"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "UI / UX Design Studio",
+      "short_name": "UI/UX Studio",
+      "description": "Open the standalone bilingual WebAssembly UI/UX vector studio",
+      "url": "/suika-studio/index.html",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Live AI Guide",
+      "short_name": "Live AI",
+      "description": "Explore Live Voice, Screen Share, and Camera Vision",
+      "url": "/pages/live-ai.html",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "About FGOM21 AI",
+      "short_name": "About",
+      "description": "Learn about FGOM21 AI v2.0 and Zero-Database privacy",
+      "url": "/pages/about.html",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

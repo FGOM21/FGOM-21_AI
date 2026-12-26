@@ -5844,8 +5844,15 @@ async function startServer() {
     const staticOptions = {
       maxAge: "1y",
       setHeaders: (res: express.Response, filePath: string) => {
-        if (filePath.endsWith(".html")) {
+        if (filePath.endsWith(".html") || filePath.endsWith("sw.js")) {
           res.setHeader("Cache-Control", "no-cache, must-revalidate");
+          if (filePath.endsWith("sw.js")) {
+            res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+            res.setHeader("Service-Worker-Allowed", "/");
+          }
+        } else if (filePath.endsWith("manifest.webmanifest")) {
+          res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
+          res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
         } else if (filePath.match(/(sitemap\.xml|robots\.txt|llms(-full)?\.txt)$/)) {
           res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
           res.setHeader("X-Robots-Tag", "all");

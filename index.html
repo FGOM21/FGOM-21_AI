@@ -26,13 +26,14 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
-    <!-- Canonical URL & Agentic Resource Discovery -->
+    <!-- Canonical URL, PWA Manifest & Agentic Resource Discovery -->
     <link rel="canonical" href="https://fgom21-ai-7jgc.onrender.com/" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="ard" href="/.well-known/ard.json" type="application/json" />
 
     <!-- Favicon & Touch Icons -->
-    <link rel="icon" type="image/png" href="/logo.png" />
-    <link rel="apple-touch-icon" href="/logo.png" />
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="preload" href="/logo.png" as="image" fetchpriority="high" />
 
     <!-- Open Graph (Facebook, WhatsApp, LinkedIn, Discord) -->
@@ -193,6 +194,13 @@
       </main>
     </div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+        });
+      }
+    </script>
     <!-- Cloudflare Web Analytics -->
     <script
       defer
