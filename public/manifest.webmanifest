@@ -13,9 +13,26 @@
   "background_color": "#070B12",
   "theme_color": "#070B12",
   "categories": ["productivity", "developer", "utilities"],
+  "prefer_related_applications": false,
+  "related_applications": [],
   "launch_handler": {
     "client_mode": "focus-existing"
   },
+  "handle_links": "preferred",
+  "edge_side_panel": {
+    "preferred_width": 480
+  },
+  "scope_extensions": [
+    {
+      "origin": "https://fgom21-ai-7jgc.onrender.com"
+    }
+  ],
+  "protocol_handlers": [
+    {
+      "protocol": "web+fgom21",
+      "url": "/?prompt=%s"
+    }
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -42,7 +59,14 @@
       "sizes": "1344x756",
       "type": "image/jpeg",
       "form_factor": "wide",
-      "label": "FGOM21 AI v2.0 – Unified AI, Live Multimodal & UI/UX Studio"
+      "label": "FGOM21 AI v2.0 – Desktop AI, Live Multimodal & UI/UX Studio"
+    },
+    {
+      "src": "/icons/screenshot-narrow.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "FGOM21 AI v2.0 – Mobile AI & Live Workspace"
     }
   ],
   "shortcuts": [
