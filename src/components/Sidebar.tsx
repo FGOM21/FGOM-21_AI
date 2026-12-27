@@ -234,7 +234,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </button>
               )}
 
-              {onOpenAgent && (
+              {/* Temporarily hidden while n8n migrates to dedicated 2GB+ RAM server */}
+              {false && onOpenAgent && (
                 <button
                   type="button"
                   onClick={() => {

@@ -10,7 +10,7 @@ interface AutonomousAgentModalProps {
   language?: "ar" | "en";
 }
 
-export const DEFAULT_N8N_URL = "https://fgom21-n8n-engine-3hjm.onrender.com/setup";
+export const DEFAULT_N8N_URL = "https://fgom-21-n8n.onrender.com/";
 
 export const AutonomousAgentModal: React.FC<AutonomousAgentModalProps> = ({
   isOpen,
