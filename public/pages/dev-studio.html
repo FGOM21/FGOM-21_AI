@@ -20,7 +20,22 @@
   <style>
     :root { --bg:#07090D; --surface:#10141D; --border:rgba(255,255,255,0.08); --text:#F8FAFC; --muted:#94A3B8; --accent:#10B981; }
     * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:'IBM Plex Sans Arabic','Cairo',system-ui,sans-serif; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; background:var(--bg); color:var(--text); line-height:1.8; min-height:100vh; }
+    body {
+      font-family:'IBM Plex Sans Arabic','Cairo',system-ui,sans-serif;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      background-color:#05070C;
+      background-image:
+        radial-gradient(ellipse 75% 45% at 50% -10%, rgba(16,185,129,0.22), transparent 65%),
+        radial-gradient(ellipse 55% 45% at 90% 25%, rgba(6,182,212,0.14), transparent 65%),
+        radial-gradient(ellipse 55% 45% at 10% 85%, rgba(99,102,241,0.16), transparent 65%),
+        linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+      color:var(--text);
+      line-height:1.8;
+      min-height:100vh;
+    }
     .container { max-width:980px; margin:0 auto; padding:32px 20px 80px; }
     header { display:flex; align-items:center; justify-content:space-between; padding-bottom:24px; border-bottom:1px solid var(--border); margin-bottom:44px; flex-wrap:wrap; gap:12px; }
     .brand { font-size:20px; font-weight:700; color:#fff; letter-spacing:-0.01em; text-decoration:none; }
@@ -29,13 +44,17 @@
     .btn-ghost { background:var(--surface); border:1px solid var(--border); color:var(--text); }
     .btn-ghost:hover { border-color:var(--accent); }
     .btn-primary { background:var(--accent); color:#04120D; font-weight:700; }
-    .badge { display:table; margin:0 auto 14px;  padding:5px 14px; border-radius:999px; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.3); color:#67E8F9; font-size:12px; font-weight:700; margin-bottom:16px; }
     h1 { font-size:clamp(22px,2.5vw,30px); font-weight:700; line-height:1.45; margin-bottom:12px; text-align:center; }
     .lead { font-size:15px; color:var(--muted); max-width:660px; margin:0 auto 40px; text-align:center; line-height:1.85; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:18px; }
-    .card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:24px; }
-    .card h3 { font-size:17px; font-weight:700; margin-bottom:8px; color:#fff; }
-    .card p { font-size:14px; color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(275px,1fr)); gap:18px; }
+    .card { background:rgba(16,20,29,0.78); backdrop-filter:blur(12px); border:1px solid var(--border); border-radius:20px; padding:24px; transition:border-color 0.2s, transform 0.2s; }
+    .card:hover { border-color:rgba(16,185,129,0.38); transform:translateY(-2px); }
+    .card.paused { border-color:rgba(245,158,11,0.28); }
+    .card-top { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+    .pill-paused { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); color:#FBBF24; }
+    .card h3 { font-size:16px; font-weight:700; color:#fff; margin-bottom:8px; }
+    .card-top h3 { margin-bottom:0; }
+    .card p { font-size:14px; color:var(--muted); line-height:1.75; }
     footer { margin-top:56px; padding-top:24px; border-top:1px solid var(--border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; font-size:12px; color:var(--muted); }
     footer a { color:var(--muted); text-decoration:none; margin-inline-start:16px; }
     footer a:hover { color:#34D399; }
@@ -50,34 +69,48 @@
         </div>
     </header>
 
-    <span class="badge">أدوات المطورين والهندسة البرمجية</span>
     <h1>بيئة المطورين المتكاملة داخل المتصفح</h1>
-    <p class="lead">وفّر وقت التنقّل بين عشرات البرامج — كل أدوات المطور الأساسية من محرر الأكواد واستعراض المستودعات إلى فحص الأمان والأتمتة موجودة في مساحة عمل واحدة.</p>
+    <p class="lead">وفّر وقت التنقّل بين عشرات البرامج — استوديو باني التطبيقات، محرر VS Code، مستعرض GitHub ثلاثي الأبعاد، فاحص الأمان، والترجمة الفورية لـ 12 لغة في مساحة عمل واحدة. (ملاحظة: قسم أتمتة n8n متوقف مؤقتاً للتطوير).</p>
 
     <div class="grid">
       <div class="card">
+        <h3>استوديو باني التطبيقات التفاعلي</h3>
+        <p>صمّم وابنِ مواقع وتطبيقات متكاملة بالذكاء الاصطناعي مع معاينة فورية للكمبيوتر والتابلت والجوال، أنظمة تصميم (DESIGN.md)، فتح فوري بدون انتظار، وتصدير كود متجاوب لكل الأجهزة.</p>
+      </div>
+      <div class="card">
+        <h3>ربط مزودي الذكاء الاصطناعي والمفاتيح</h3>
+        <p>دعم +9 مزودي ذكاء اصطناعي (Gemini و OpenAI و Anthropic و DeepSeek و OpenRouter و Mistral و Groq) مع مزامنة فورية وتلقائية لمفتاحك بين المنصة الرئيسية واستوديو باني التطبيقات.</p>
+      </div>
+      <div class="card">
+        <h3>محرك الترجمة الفورية (12 لغة)</h3>
+        <p>تبديل فوري بين 12 لغة عالمية بمحرك ترجمة متوازي فائق السرعة وتخزين ذكي فوري مع دعم كامل للواجهة العربية RTL وسلاسة عالية في التنقل.</p>
+      </div>
+      <div class="card">
+        <h3>فاحص الأمان البرمجي (OWASP)</h3>
+        <p>تحليل أمني معمّق للشيفرة البرمجية لاكتشاف الثغرات الشائعة مثل SQL Injection و XSS وتسرب المفاتيح والأسرار مع اقتراح الحلول الآمنة فوراً قبل النشر.</p>
+      </div>
+      <div class="card">
         <h3>استوديو الأكواد VS Code</h3>
-        <p>بيئة VS Code سحابية مدمجة مباشرة داخل المنصة لتعديل ملفاتك وتشغيل أوامر الطرفية بسهولة تامة.</p>
+        <p>بيئة VS Code سحابية مدمجة مباشرة داخل المنصة لتعديل ملفاتك وفحص البنية البرمجية وتشغيل أوامر الطرفية بسهولة تامة.</p>
       </div>
       <div class="card">
         <h3>مستعرض GitHub ثلاثي الأبعاد (3D)</h3>
         <p>أدخل رابط أي مستودع GitHub لتصفّحه كخريطة ثلاثية الأبعاد تفاعلية تتيح لك استعراض الملفات وفهم معمارية المشروع خلال ثوانٍ.</p>
       </div>
       <div class="card">
-        <h3>أتمتة n8n والوكيل الذاتي</h3>
-        <p>ربط مباشر مع مسارات أتمتة n8n السحابية لتشغيل مهام تلقائية وتكاملات برمجية متقدمة من داخل المنصة.</p>
-      </div>
-      <div class="card">
-        <h3>فاحص الأمان البرمجي (OWASP)</h3>
-        <p>تحليل أمني معمّق للشيفرة البرمجية لاكتشاف الثغرات الشائعة مثل SQL Injection و XSS واقتراح الحلول الآمنة فوراً.</p>
+        <h3>استوديو تصميم UI / UX التفاعلي</h3>
+        <p>تصميم واجهات بالسحب والإفلات مع إطار جوال وآيباد حقيقي، تحكم فوري بالألوان ورموز التصميم، وتصدير كود نظيف جاهز للاستخدام.</p>
       </div>
       <div class="card">
         <h3>مركز النشر وقواعد البيانات</h3>
         <p>تجهيز مسارات ربط مشاريعك بخدمات الاستضافة وقواعد البيانات الحديثة مثل Supabase و Neon و Vercel من لوحة واحدة.</p>
       </div>
-      <div class="card">
-        <h3>دعم +9 مزودي ذكاء اصطناعي</h3>
-        <p>استخدم المحرك السحابي المدمج مجاناً أو أضف مفتاحك الخاص لـ Gemini أو OpenAI أو Claude أو DeepSeek أو Groq في أي وقت.</p>
+      <div class="card paused">
+        <div class="card-top">
+          <h3>أتمتة n8n والوكيل الذاتي</h3>
+          <span class="pill-paused">متوقف مؤقتاً</span>
+        </div>
+        <p>خدمة أتمتة n8n السحابية متوقفة مؤقتاً حالياً لأعمال الصيانة وإعادة التطوير، وستعود قريباً بنسخة أسرع وأكثر استقراراً.</p>
       </div>
     </div>
 

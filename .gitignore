@@ -16,3 +16,9 @@ __pycache__/
 # Private secret email templates (never push to public GitHub)
 server/secrets/
 *.secret.html
+
+# Hidden Image Studio assets & external engine folders
+public/studio/
+FGOM21-Studio-Engines/
+FGOM21-AppBuilder-Engines/
+FGOM21-Security-Engines/

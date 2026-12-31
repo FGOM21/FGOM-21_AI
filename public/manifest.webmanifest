@@ -81,14 +81,14 @@
       "sizes": "1344x756",
       "type": "image/jpeg",
       "form_factor": "wide",
-      "label": "FGOM21 AI v2.0 – Desktop AI, Live Multimodal & UI/UX Studio"
+      "label": "FGOM21 AI v2.1 – Desktop AI, Live Multimodal & UI/UX Studio"
     },
     {
       "src": "/icons/screenshot-narrow.png",
       "sizes": "540x960",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "FGOM21 AI v2.0 – Mobile AI & Live Workspace"
+      "label": "FGOM21 AI v2.1 – Mobile AI & Live Workspace"
     }
   ],
   "shortcuts": [
@@ -109,7 +109,7 @@
     {
       "name": "About FGOM21 AI",
       "short_name": "About",
-      "description": "Learn about FGOM21 AI v2.0 and Zero-Database privacy",
+      "description": "Learn about FGOM21 AI v2.1 and Zero-Database privacy",
       "url": "/pages/about.html",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }

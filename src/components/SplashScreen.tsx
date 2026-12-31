@@ -1,6 +1,4 @@
 import React, { useEffect, useState, useRef } from "react";
-import { Terminal, Cpu, Sparkles, ShieldCheck, Code2 } from "lucide-react";
-import { BrandLogo } from "./BrandLogo";
 
 interface SplashScreenProps {
   onFinish: () => void;
@@ -9,8 +7,8 @@ interface SplashScreenProps {
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, language = "ar" }) => {
   const isEn = language === "en";
-  const [progress, setProgress] = useState(15);
-  const [currentStep, setCurrentStep] = useState(0);
+  const [progress, setProgress] = useState(4);
+  const [stepIdx, setStepIdx] = useState(0);
   const [isFadingOut, setIsFadingOut] = useState(false);
 
   const onFinishRef = useRef(onFinish);
@@ -18,134 +16,102 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, language =
     onFinishRef.current = onFinish;
   }, [onFinish]);
 
-  const steps = isEn
+  const statusLines = isEn
     ? [
-        "Initializing intelligent coding & architecture workspace...",
-        "Connecting AI engines and engineering models...",
-        "Loading Code Studio, live preview, and developer tools...",
-        "Workspace ready! Welcome to FGOM21 AI",
+        "Initializing FGOM21 AI workspace...",
+        "Syncing AI coding & vision engines...",
+        "Activating zero-database security shield...",
+        "Workspace ready",
       ]
     : [
-        "تهيئة بيئة البرمجة الذكية وتطوير الواجهات...",
-        "فحص محركات الذكاء الاصطناعي وربط الموديلات البرمجية...",
-        "تحميل استوديو VS Code والمحرر الذكي والأدوات المتقدمة...",
-        "اكتمل تجهيز المنصة بنجاح! مرحباً بك في FGOM21 AI",
+        "جاري تهيئة منظومة FGOM21 AI...",
+        "تجهيز محركات الذكاء الاصطناعي والاستوديو...",
+        "تفعيل درع الأمان والخصوصية المحلية...",
+        "المنصة جاهزة للانطلاق",
       ];
 
   useEffect(() => {
-    const timer1 = setTimeout(() => {
-      setProgress(45);
-      setCurrentStep(1);
-    }, 200);
+    const start = performance.now();
+    const duration = 2750; // Smooth ~2.75s fill + fade out (~3.2s total)
+    let rafId = 0;
 
-    const timer2 = setTimeout(() => {
-      setProgress(80);
-      setCurrentStep(2);
-    }, 450);
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      const ratio = Math.min(1, elapsed / duration);
+      // Smooth easeOutCubic curve
+      const eased = 1 - Math.pow(1 - ratio, 2.4);
+      const pct = Math.max(4, Math.round(eased * 100));
+      setProgress(pct);
 
-    const timer3 = setTimeout(() => {
-      setProgress(100);
-      setCurrentStep(3);
-    }, 700);
+      if (pct < 32) setStepIdx(0);
+      else if (pct < 68) setStepIdx(1);
+      else if (pct < 96) setStepIdx(2);
+      else setStepIdx(3);
 
-    const timer4 = setTimeout(() => {
-      setIsFadingOut(true);
-    }, 900);
+      if (ratio < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
 
-    const timer5 = setTimeout(() => {
-      onFinishRef.current();
-    }, 1100);
+    rafId = requestAnimationFrame(tick);
+    const fadeTimer = setTimeout(() => setIsFadingOut(true), 2950);
+    const doneTimer = setTimeout(() => onFinishRef.current(), 3300);
 
     return () => {
-      clearTimeout(timer1);
-      clearTimeout(timer2);
-      clearTimeout(timer3);
-      clearTimeout(timer4);
-      clearTimeout(timer5);
+      cancelAnimationFrame(rafId);
+      clearTimeout(fadeTimer);
+      clearTimeout(doneTimer);
     };
   }, []);
-
-  const handleSkip = () => {
-    setIsFadingOut(true);
-    setTimeout(() => {
-      onFinishRef.current();
-    }, 150);
-  };
 
   return (
     <div
       dir={isEn ? "ltr" : "rtl"}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-neutral-950 text-neutral-100 transition-opacity duration-200 ${
+      className={`fgom-splash-screen fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#060608] text-neutral-100 transition-opacity duration-350 ${
         isFadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      {/* Background Glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      {/* Subtle Linear Architectural Grid */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-25"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
 
-      <div className={`relative z-10 flex flex-col items-center max-w-md w-full px-6 ${isEn ? "text-left" : "text-right"}`}>
-        {/* Brand Icon */}
-        <div className="relative mb-6">
-          <BrandLogo size="xl" />
-          <div className="hidden">
-            <div className="w-full h-full bg-neutral-950 rounded-[22px] flex items-center justify-center text-emerald-400">
-              <Terminal className="w-10 h-10" />
-            </div>
+      {/* Soft Emerald Ambient Horizon Glow */}
+      <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[260px] rounded-full bg-[#00d992]/[0.09] blur-[130px]" />
+
+      <div className="relative z-10 flex flex-col items-center w-full max-w-sm px-6 gap-7">
+        {/* Luxury Typographic Wordmark */}
+        <div className="text-center space-y-2.5">
+          <h1 className="fgom-splash-title text-3xl sm:text-4xl font-black font-mono tracking-[0.12em] text-white">
+            FGOM21 AI
+          </h1>
+          <p className="fgom-splash-sub text-xs sm:text-sm font-medium text-neutral-400 transition-all duration-300 min-h-[20px]">
+            {statusLines[stepIdx]}
+          </p>
+        </div>
+
+        {/* Sleek High-Precision Progress Bar (Zero Spinner) */}
+        <div className="w-full space-y-2.5">
+          <div className="fgom-splash-track relative w-full h-2 rounded-full bg-[#141516] border border-[#23252a] overflow-hidden">
+            <div
+              className="fgom-splash-fill relative h-full rounded-full transition-[width] duration-75 ease-linear"
+              style={{
+                width: `${progress}%`,
+                background: "linear-gradient(90deg, #059669 0%, #10b981 55%, #00d992 100%)",
+                boxShadow: "0 0 14px rgba(16, 185, 129, 0.5)",
+              }}
+            />
           </div>
-          <div className="absolute -bottom-1 -left-1 p-1 rounded-full bg-emerald-500 text-neutral-950">
-            <Sparkles className="w-3.5 h-3.5" />
+          <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500" dir="ltr">
+            <span>FGOM21 OS</span>
+            <span className="fgom-splash-pct text-[#00d992] font-bold">{progress}%</span>
           </div>
         </div>
-
-        {/* Title */}
-        <h1 className="text-2xl font-bold font-mono tracking-wider text-neutral-100 mb-1">
-          FGOM21 AI
-        </h1>
-        <p className="text-xs text-neutral-400 mb-8 font-sans text-center">
-          {isEn
-            ? "Enterprise AI Platform for Software Engineering & Code Architecture"
-            : "المنصة الذكية المتكاملة لهندسة البرمجيات وتطوير الأكواد"}
-        </p>
-
-        {/* Loading Progress Bar */}
-        <div className="w-full bg-neutral-900 border border-neutral-800 rounded-full h-2 overflow-hidden mb-3 p-0.5 shadow-inner">
-          <div
-            className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-200 ease-out"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-
-        {/* Step Text & Percentage */}
-        <div className="w-full flex items-center justify-between text-[11px] text-neutral-400 mb-6">
-          <span className="truncate max-w-[280px] font-sans text-emerald-300">
-            {steps[currentStep]}
-          </span>
-          <span className="font-mono text-neutral-500 font-bold">{progress}%</span>
-        </div>
-
-        {/* Feature Badges */}
-        <div className="flex items-center gap-2 text-[10px] text-neutral-500">
-          <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800">
-            <Code2 className="w-3 h-3 text-emerald-400" />
-            <span>{isEn ? "Live Code Studio" : "استوديو أكواد حية"}</span>
-          </span>
-          <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800">
-            <Cpu className="w-3 h-3 text-teal-400" />
-            <span>{isEn ? "AI Agent" : "وكيل ذاتي"}</span>
-          </span>
-          <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-800">
-            <ShieldCheck className="w-3 h-3 text-blue-400" />
-            <span>{isEn ? "Security Audit" : "فحص أمني"}</span>
-          </span>
-        </div>
-
-        {/* Skip button */}
-        <button
-          type="button"
-          onClick={handleSkip}
-          className="mt-8 text-xs text-neutral-500 hover:text-neutral-300 underline cursor-pointer"
-        >
-          {isEn ? "Skip loading screen and enter directly" : "تخطي شاشة التحميل والدخول المباشر"}
-        </button>
       </div>
     </div>
   );

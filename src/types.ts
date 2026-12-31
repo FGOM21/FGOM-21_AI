@@ -88,6 +88,107 @@ export interface ChatMessage {
   error?: boolean;
 }
 
+export interface StudioChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  text?: string;
+  referenceImage?: string;
+  pendingPrompt?: string;
+  selectedAspect?: "1:1" | "16:9" | "9:16" | "4:3" | "3:4";
+  selectedStyle?: "auto" | "photorealistic" | "cinematic" | "anime" | "3d" | "logo" | "illustration" | "arabic";
+  selectedCount?: number;
+  status?: "picking" | "generating" | "done" | "error" | "blocked";
+  images?: string[];
+  error?: string;
+  timestamp: number;
+}
+
+export interface ResearcherSavedSignal {
+  source:
+    | "reddit"
+    | "hackernews"
+    | "github"
+    | "github_issues"
+    | "polymarket"
+    | "devto"
+    | "arxiv"
+    | "news"
+    | "stackoverflow"
+    | "wikipedia"
+    | "lobsters";
+  title: string;
+  url: string;
+  score: number;
+  scoreLabel: string;
+  comments?: number;
+  date?: string;
+  snippet?: string;
+  meta?: string;
+}
+
+export interface ResearcherSavedSession {
+  query: string;
+  searchQuery: string;
+  days: number;
+  totalSignals: number;
+  activeSourcesCount?: number;
+  momentumScore?: number;
+  sourceCounts: Record<string, number>;
+  summary: string;
+  signals: ResearcherSavedSignal[];
+}
+
+export interface AppBuilderFile {
+  path: string;
+  language: string;
+  content: string;
+}
+
+export interface AppBuilderTable {
+  name: string;
+  columns: string[];
+  rows: Array<Record<string, string | number | boolean | null>>;
+}
+
+export interface AppBuilderChatEntry {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  timestamp: number;
+  versionId?: string;
+  imagePreview?: string;
+}
+
+export interface AppBuilderVersion {
+  id: string;
+  label: string;
+  timestamp: number;
+  previewHtml: string;
+  files: AppBuilderFile[];
+  database: {
+    sql: string;
+    tables: AppBuilderTable[];
+  };
+}
+
+export interface AppBuilderSavedProject {
+  title: string;
+  projectType?: "website" | "saas" | "store" | "3d" | "database";
+  previewHtml: string;
+  files: AppBuilderFile[];
+  database: {
+    sql: string;
+    tables: AppBuilderTable[];
+  };
+  chatHistory: AppBuilderChatEntry[];
+  versions?: AppBuilderVersion[];
+  publishedUrl?: string;
+  publishedProvider?: "puter" | "netlify" | "cloudflare" | "fgom21";
+  publishedSiteId?: string;
+  publishedSubdomain?: string;
+  publishedAt?: number;
+}
+
 export interface ChatSession {
   id: string;
   title: string;
@@ -96,6 +197,10 @@ export interface ChatSession {
   model: string;
   developerMode: boolean;
   messages: ChatMessage[];
+  kind?: "chat" | "image" | "research" | "app";
+  studioMessages?: StudioChatMessage[];
+  researchData?: ResearcherSavedSession;
+  appBuilderData?: AppBuilderSavedProject;
 }
 
 export interface ModelInfo {

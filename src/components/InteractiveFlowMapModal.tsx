@@ -665,8 +665,8 @@ export const InteractiveFlowMapModal: React.FC<InteractiveFlowMapModalProps> = (
   };
 
   return (
-    <div className={`fixed inset-0 z-[110] flex items-center justify-center bg-black/85 backdrop-blur-sm ${isExpanded ? "p-0" : "p-2 sm:p-5"}`} dir="rtl">
-      <section className={`flex flex-col overflow-hidden border border-neutral-800 bg-neutral-950 shadow-2xl transition-all ${isExpanded ? "h-screen w-screen max-w-none rounded-none border-0" : "h-[96vh] w-full max-w-[1500px] rounded-3xl"}`}>
+    <div className="fixed inset-0 z-[110] flex flex-col bg-neutral-950 w-screen h-[100dvh] overflow-hidden" dir="rtl">
+      <section className="flex flex-1 flex-col overflow-hidden bg-neutral-950 w-full h-full">
         <header className="flex shrink-0 items-center justify-between border-b border-neutral-800 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/10 text-indigo-300">

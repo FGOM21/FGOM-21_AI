@@ -1,5 +1,88 @@
 @import "tailwindcss";
 
+/* =============================================================
+   FGOM21 AI — Official DESIGN.md Tokens (VoltAgent + Linear Craft)
+   ============================================================= */
+:root {
+  --fgom-canvas: #060608;
+  --fgom-surface-1: #0f1011;
+  --fgom-surface-2: #141516;
+  --fgom-surface-3: #18191a;
+  --fgom-hairline: #23252a;
+  --fgom-hairline-strong: #34343a;
+  --fgom-primary: #00d992;
+  --fgom-primary-deep: #10b981;
+  --fgom-ink: #f7f8f8;
+  --fgom-ink-muted: #d0d6e0;
+  --fgom-ink-subtle: #8a8f98;
+}
+
+html.theme-light {
+  --fgom-canvas: #f8fafc;
+  --fgom-surface-1: #ffffff;
+  --fgom-surface-2: #f1f5f9;
+  --fgom-surface-3: #e2e8f0;
+  --fgom-hairline: #e2e8f0;
+  --fgom-hairline-strong: #cbd5e1;
+  --fgom-primary: #059669;
+  --fgom-primary-deep: #047857;
+  --fgom-ink: #0f172a;
+  --fgom-ink-muted: #334155;
+  --fgom-ink-subtle: #64748b;
+}
+
+/* Global Linear + VoltAgent Hairline Precision in Dark Mode */
+html:not(.theme-light) body {
+  background-color: var(--fgom-canvas);
+  color: var(--fgom-ink);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html:not(.theme-light) .bg-neutral-950 {
+  background-color: var(--fgom-canvas) !important;
+}
+
+html:not(.theme-light) .bg-neutral-900 {
+  background-color: var(--fgom-surface-1) !important;
+}
+
+html:not(.theme-light) .border-neutral-800,
+html:not(.theme-light) .border-neutral-800\/80 {
+  border-color: var(--fgom-hairline) !important;
+}
+
+html:not(.theme-light) .border-neutral-700,
+html:not(.theme-light) .border-neutral-700\/80 {
+  border-color: var(--fgom-hairline-strong) !important;
+}
+
+html:not(.theme-light) textarea:focus,
+html:not(.theme-light) input:focus {
+  outline: none;
+}
+
+/* Sleek Inset Scrollbar for Dropdown Menus (e.g. 12-Language Picker) */
+.fgom-lang-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(16, 185, 129, 0.35) transparent;
+}
+.fgom-lang-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.fgom-lang-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 6px;
+}
+.fgom-lang-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+.fgom-lang-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.55);
+}
+
 @theme {
   --font-sans: 'Cairo', 'Tajawal', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cairo', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -557,13 +640,31 @@ html.theme-light textarea {
 }
 
 html.theme-light #app-sidebar input[type="text"],
-html.theme-light #settings-modal input[type="text"],
+html.theme-light #settings-modal input[type="text"]:not(.settings-search-input),
 html.theme-light #settings-modal input[type="email"],
 html.theme-light #settings-modal input[type="password"],
 html.theme-light #settings-modal textarea {
   background-color: #ffffff !important;
   border-color: #cbd5e1 !important;
   color: #1d1d1f !important;
+}
+
+/* Settings Sidebar Search Pill & Active Nav Box in Light Mode */
+html.theme-light #settings-modal .settings-search-pill {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+html.theme-light #settings-modal .settings-search-input {
+  background-color: transparent !important;
+  border: none !important;
+  color: #0f172a !important;
+}
+html.theme-light #settings-modal .settings-nav-active {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06) !important;
 }
 
 /* Preserve clean dark code blocks inside chat messages for developer readability */
@@ -582,6 +683,342 @@ html.theme-light select {
 html.theme-light select option {
   background-color: #ffffff !important;
   color: #1d1d1f !important;
+}
+
+/* Crisp Light Mode Fixes for Modals, Security Cards, FlowMap & Image Studio */
+html.theme-light .bg-neutral-900\/30,
+html.theme-light .bg-neutral-900\/35,
+html.theme-light .bg-neutral-900\/40,
+html.theme-light .bg-neutral-900\/60,
+html.theme-light .bg-neutral-900\/70,
+html.theme-light .bg-neutral-900\/80,
+html.theme-light .bg-neutral-950\/70,
+html.theme-light .bg-neutral-950\/90 {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+html.theme-light .bg-neutral-800\/70,
+html.theme-light .bg-neutral-800\/80,
+html.theme-light .bg-neutral-800\/90 {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+/* =============================================================
+   WCAG AA Light Mode Overhaul (Strictly scoped to html.theme-light — Dark Mode 100% Untouched)
+   ============================================================= */
+
+/* 1) Crisp High-Contrast Text Selection in Light Mode */
+html.theme-light ::selection {
+  background-color: #0f766e !important;
+  color: #ffffff !important;
+}
+html.theme-light ::-moz-selection {
+  background-color: #0f766e !important;
+  color: #ffffff !important;
+}
+
+/* 2) Dual-Theme Image Studio & Deep Researcher — Clean Daytime Canvas (#F8FAFC) in Light Mode */
+html.theme-light .fgom-dark-only-bg {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html.theme-light .fgom-image-studio {
+  background: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(139, 92, 246, 0.08), transparent 65%), #f8fafc !important;
+  color: #0f172a !important;
+}
+html.theme-light .fgom-researcher-studio {
+  background: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(16, 185, 129, 0.09), transparent 65%), #f8fafc !important;
+  color: #0f172a !important;
+}
+
+html.theme-light .fgom-image-studio .fgom-studio-title,
+html.theme-light .fgom-researcher-studio .fgom-researcher-title {
+  color: #0f172a !important;
+  background-image: none !important;
+  -webkit-text-fill-color: #0f172a !important;
+  filter: none !important;
+  text-shadow: none !important;
+}
+
+html.theme-light .fgom-image-studio .fgom-studio-subtitle,
+html.theme-light .fgom-researcher-studio .fgom-researcher-subtitle {
+  color: #334155 !important;
+  text-shadow: none !important;
+}
+
+/* Unified crisp Prompt Chips in Image Studio (Light Mode — ZERO dark unreadable chips!) */
+html.theme-light .fgom-image-studio .fgom-studio-pill {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #1e293b !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+html.theme-light .fgom-image-studio .fgom-studio-pill:hover {
+  background-color: #f5f3ff !important;
+  border-color: #a78bfa !important;
+  color: #5b21b6 !important;
+}
+
+/* Clean Light Mode Composer, Picker Cards, KPI Cards & Signal Cards in Studio & Researcher */
+html.theme-light .fgom-image-studio .bg-\[\#110F1B\]\/85,
+html.theme-light .fgom-image-studio .bg-\[\#12101C\]\/90,
+html.theme-light .fgom-image-studio .bg-\[\#0E0C18\],
+html.theme-light .fgom-image-studio .bg-\[\#161324\]\/95,
+html.theme-light .fgom-researcher-studio .fgom-researcher-surface,
+html.theme-light .fgom-researcher-studio .bg-black\/45,
+html.theme-light .fgom-researcher-studio .bg-black\/50,
+html.theme-light .fgom-researcher-studio .bg-black\/55,
+html.theme-light .fgom-researcher-studio .bg-black\/60 {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+}
+
+html.theme-light .fgom-image-studio textarea,
+html.theme-light .fgom-image-studio input,
+html.theme-light .fgom-researcher-studio input {
+  color: #0f172a !important;
+  background-color: transparent !important;
+}
+html.theme-light .fgom-image-studio textarea::placeholder,
+html.theme-light .fgom-image-studio input::placeholder,
+html.theme-light .fgom-researcher-studio input::placeholder {
+  color: #64748b !important;
+}
+
+html.theme-light .fgom-image-studio button.bg-white {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+html.theme-light .fgom-image-studio button.bg-white * {
+  color: #ffffff !important;
+}
+
+html.theme-light .fgom-researcher-studio .fgom-days-active {
+  background-color: #059669 !important;
+  color: #ffffff !important;
+}
+html.theme-light .fgom-researcher-studio .fgom-days-idle {
+  background-color: transparent !important;
+  color: #475569 !important;
+}
+html.theme-light .fgom-researcher-studio .fgom-days-idle:hover {
+  color: #0f172a !important;
+}
+html.theme-light .fgom-researcher-studio .fgom-research-cta {
+  background-color: #059669 !important;
+  color: #ffffff !important;
+}
+html.theme-light .fgom-researcher-studio .fgom-research-cta * {
+  color: #ffffff !important;
+}
+
+@keyframes fgom-studio-kenburns {
+  0%, 100% {
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.1) translate3d(-1%, -1%, 0);
+  }
+}
+.fgom-studio-bg-img {
+  animation: fgom-studio-kenburns 28s ease-in-out infinite;
+}
+
+html.theme-light .bg-white\/\[0\.03\],
+html.theme-light .bg-white\/\[0\.04\],
+html.theme-light .bg-white\/\[0\.05\],
+html.theme-light .bg-white\/\[0\.06\] {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #1e293b !important;
+}
+
+/* 3) WCAG AA High-Contrast Badges in Light Mode (50/100 tint + 200 border + 700/800 dark text) */
+html.theme-light .bg-emerald-500\/10,
+html.theme-light .bg-emerald-500\/15 {
+  background-color: #ecfdf5 !important;
+  border-color: #a7f3d0 !important;
+  color: #047857 !important;
+}
+html.theme-light .bg-cyan-500\/10,
+html.theme-light .bg-cyan-500\/15 {
+  background-color: #ecfeff !important;
+  border-color: #a5f3fc !important;
+  color: #0e7490 !important;
+}
+html.theme-light .bg-teal-500\/10,
+html.theme-light .bg-teal-500\/15 {
+  background-color: #f0fdfa !important;
+  border-color: #99f6e4 !important;
+  color: #0f766e !important;
+}
+html.theme-light .bg-blue-500\/10,
+html.theme-light .bg-blue-500\/15 {
+  background-color: #eff6ff !important;
+  border-color: #bfdbfe !important;
+  color: #1d4ed8 !important;
+}
+html.theme-light .bg-violet-500\/10,
+html.theme-light .bg-violet-500\/15,
+html.theme-light .bg-purple-500\/10,
+html.theme-light .bg-purple-500\/15 {
+  background-color: #f5f3ff !important;
+  border-color: #ddd6fe !important;
+  color: #6d28d9 !important;
+}
+html.theme-light .bg-amber-500\/10,
+html.theme-light .bg-amber-500\/15,
+html.theme-light .bg-yellow-500\/10,
+html.theme-light .bg-amber-950\/30 {
+  background-color: #fffbeb !important;
+  border-color: #fde68a !important;
+  color: #92400e !important;
+}
+
+html.theme-light .text-teal-200,
+html.theme-light .text-teal-300,
+html.theme-light .text-teal-400 {
+  color: #0f766e !important;
+}
+html.theme-light .text-yellow-200,
+html.theme-light .text-yellow-300,
+html.theme-light .text-yellow-400,
+html.theme-light .text-amber-100 {
+  color: #92400e !important;
+}
+
+/* 4) WCAG AA Primary CTA Buttons & Crisp Disabled States in Light Mode (Zero Pale White-on-Pastel!) */
+html.theme-light button.bg-emerald-500,
+html.theme-light button.bg-emerald-600 {
+  background-color: #059669 !important;
+  color: #ffffff !important;
+}
+html.theme-light button.bg-emerald-500 *,
+html.theme-light button.bg-emerald-600 * {
+  color: #ffffff !important;
+}
+html.theme-light button.bg-emerald-500:hover,
+html.theme-light button.bg-emerald-600:hover {
+  background-color: #047857 !important;
+}
+html.theme-light button.bg-cyan-600 {
+  background-color: #0891b2 !important;
+  color: #ffffff !important;
+}
+html.theme-light button.bg-cyan-600 * {
+  color: #ffffff !important;
+}
+html.theme-light button.bg-violet-600,
+html.theme-light button.bg-purple-600 {
+  background-color: #7c3aed !important;
+  color: #ffffff !important;
+}
+html.theme-light button.bg-violet-600 *,
+html.theme-light button.bg-purple-600 * {
+  color: #ffffff !important;
+}
+html.theme-light button[class*="from-emerald-"],
+html.theme-light button[class*="from-emerald-"] *,
+html.theme-light button[class*="from-purple-"],
+html.theme-light button[class*="from-purple-"] *,
+html.theme-light button[class*="from-violet-"],
+html.theme-light button[class*="from-violet-"] *,
+html.theme-light button[class*="from-cyan-"],
+html.theme-light button[class*="from-cyan-"] * {
+  color: #ffffff !important;
+}
+
+/* Crisp readable Disabled Buttons in Light Mode (never washed-out pastel!) */
+html.theme-light button:disabled:not(.fgom-keep-disabled) {
+  background-color: #e2e8f0 !important;
+  background-image: none !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+  opacity: 1 !important;
+  box-shadow: none !important;
+}
+html.theme-light button:disabled:not(.fgom-keep-disabled) * {
+  color: #475569 !important;
+}
+
+/* Soft modern shadow on primary emerald CTAs in Light Mode */
+html.theme-light [class*="shadow-emerald-"] {
+  --tw-shadow-color: rgba(5, 150, 105, 0.16) !important;
+}
+
+/* 5) Settings Active Language Card & 3-Layer Surface Cards in Light Mode */
+html.theme-light #settings-modal .settings-lang-active {
+  background-color: #ecfdf5 !important;
+  border-color: #10b981 !important;
+  color: #064e3b !important;
+}
+html.theme-light #settings-modal .settings-lang-active * {
+  color: #064e3b !important;
+}
+html.theme-light #settings-modal .settings-lang-active span.font-mono {
+  background-color: #d1fae5 !important;
+  color: #064e3b !important;
+}
+
+html.theme-light #settings-modal {
+  background-color: #f8fafc !important;
+}
+html.theme-light #settings-modal .rounded-2xl,
+html.theme-light #settings-modal .rounded-3xl {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+/* 6) Clean Light Mode Dashed Empty States (Security URL Scanner, Code Audit, GitHub, DB) */
+html.theme-light .fgom-light-dashed-empty {
+  background-color: #f8fafc !important;
+  border: 1px dashed #cbd5e1 !important;
+  color: #475569 !important;
+}
+
+html.theme-light .bg-\[\#0E0C18\],
+html.theme-light .bg-\[\#161324\]\/95 {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+/* Crisp Light Mode Startup Splash Screen */
+html.theme-light .fgom-splash-screen {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+html.theme-light .fgom-splash-title {
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+}
+html.theme-light .fgom-splash-sub {
+  color: #475569 !important;
+}
+html.theme-light .fgom-splash-track {
+  background-color: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+html.theme-light .fgom-splash-pct {
+  color: #059669 !important;
+}
+
+/* Crisp Light Mode Delete Confirmation Pill inside Sidebar */
+html.theme-light .bg-red-950\/80,
+html.theme-light .bg-red-950\/90,
+html.theme-light .bg-red-900\/80 {
+  background-color: #fef2f2 !important;
+  border-color: #fecaca !important;
+  color: #b91c1c !important;
+}
+html.theme-light .bg-red-950\/80 svg,
+html.theme-light .bg-red-950\/90 svg,
+html.theme-light .bg-red-900\/80 svg {
+  color: #b91c1c !important;
 }
 
 /* Subtle shadows on light mode cards & inputs */
@@ -612,4 +1049,192 @@ html.theme-light .shadow-2xl {
 
 .marquee-wrapper:hover .animate-marquee {
   animation-play-state: paused;
+}
+
+/* =============================================================
+   10. FGOM21 AI Vision — Studio Image Generation Loading Animations
+   ============================================================= */
+@keyframes fgom-vision-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes fgom-vision-scanline {
+  0% {
+    top: 4%;
+    opacity: 0.25;
+  }
+  50% {
+    top: 92%;
+    opacity: 0.95;
+  }
+  100% {
+    top: 4%;
+    opacity: 0.25;
+  }
+}
+
+@keyframes fgom-vision-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(40%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes fgom-vision-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.fgom-vision-shimmer {
+  animation: fgom-vision-shimmer 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.fgom-vision-scanline {
+  animation: fgom-vision-scanline 2.8s ease-in-out infinite;
+}
+
+.fgom-vision-progress {
+  animation: fgom-vision-progress 1.8s ease-in-out infinite;
+}
+
+.fgom-vision-reveal {
+  animation: fgom-vision-reveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Studio Animated Background (Ken Burns + Floating Orbs + Floating Art Frames) */
+@keyframes fgom-studio-kenburns {
+  0% {
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.13) translate3d(-1.5%, -1%, 0);
+  }
+  100% {
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fgom-studio-float-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-4deg);
+  }
+  50% {
+    transform: translate3d(14px, -22px, 0) rotate(3deg);
+  }
+}
+
+@keyframes fgom-studio-float-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(5deg);
+  }
+  50% {
+    transform: translate3d(-18px, 18px, 0) rotate(-3deg);
+  }
+}
+
+@keyframes fgom-studio-orb {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(30px, -20px, 0) scale(1.18);
+    opacity: 0.75;
+  }
+}
+
+.fgom-studio-kenburns {
+  animation: fgom-studio-kenburns 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fgom-studio-float-a {
+  animation: fgom-studio-float-a 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fgom-studio-float-b {
+  animation: fgom-studio-float-b 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.fgom-studio-orb {
+  animation: fgom-studio-orb 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+
+/* VS Code / Monaco Security Audit Vulnerable Line Highlight */
+.fgom-sec-error-line {
+  background: rgba(239, 68, 68, 0.14) !important;
+  border-left: 3px solid #ef4444 !important;
+}
+.fgom-sec-error-glyph {
+  background: #ef4444;
+  border-radius: 50%;
+  width: 8px !important;
+  height: 8px !important;
+  margin-left: 6px;
+  margin-top: 6px;
+}
+
+/* Light-Only Luxury Wallpapers & Daytime Polish (Dark Mode 100% Untouched) */
+.fgom-light-only-bg {
+  display: none;
+}
+html.theme-light .fgom-light-only-bg {
+  display: block;
+}
+html.theme-light .fgom-dark-only-bg {
+  display: none !important;
+}
+html.theme-light .fgom-appbuilder-hero {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+html.theme-light .fgom-appbuilder-title,
+html.theme-light .fgom-researcher-title {
+  color: #0f172a !important;
+  filter: none !important;
+  text-shadow: none !important;
+}
+html.theme-light .fgom-appbuilder-subtitle,
+html.theme-light .fgom-researcher-subtitle {
+  color: #334155 !important;
+  filter: none !important;
+  text-shadow: none !important;
+  font-weight: 500;
+}
+html.theme-light .fgom-appbuilder-card {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04) !important;
+}
+html.theme-light .fgom-appbuilder-card button[type="submit"] {
+  background-color: #059669 !important;
+  color: #ffffff !important;
+  opacity: 1 !important;
+}
+html.theme-light .fgom-appbuilder-card button[type="submit"]:disabled {
+  background-color: #10b981 !important;
+  color: #ffffff !important;
+  opacity: 0.72 !important;
 }

@@ -517,11 +517,11 @@ export const GitHubInspectorModal: React.FC<GitHubInspectorModalProps> = ({
               <Search className="w-4 h-4 absolute right-3.5 top-3 text-neutral-500" />
               <input
                 type="text"
-                dir="ltr"
-                placeholder="أدخل رابط المستودع على GitHub (مثال: https://github.com/owner/repo)"
+                dir={repoInput ? "ltr" : "rtl"}
+                placeholder="أدخل رابط مستودع GitHub أو owner/repo..."
                 value={repoInput}
                 onChange={(e) => setRepoInput(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-800 rounded-xl pr-10 pl-4 py-2 text-xs sm:text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-blue-500/60 font-mono"
+                className="w-full bg-neutral-900 border border-neutral-800 rounded-xl pr-10 pl-4 py-2 text-xs sm:text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-blue-500/60 font-mono placeholder:font-sans"
               />
             </div>
             <button

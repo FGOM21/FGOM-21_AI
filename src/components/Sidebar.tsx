@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Plus,
   MessageSquare,
@@ -22,10 +22,14 @@ import {
   ChevronDown,
   Palette,
   PanelRight,
+  Image as ImageIcon,
+  Radar,
+  Blocks,
 } from "lucide-react";
 import { ChatSession } from "../types";
 import { exportSessionMarkdown } from "../utils/storage";
 import { BrandLogo } from "./BrandLogo";
+import { getSavedWorldLanguage, getUiStrings } from "../data/languages";
 
 interface SidebarProps {
   sessions: ChatSession[];
@@ -46,6 +50,12 @@ interface SidebarProps {
   onOpenDeployments?: () => void;
   onOpenDatabases?: () => void;
   onOpenUiUx?: () => void;
+  onOpenImageStudio?: () => void;
+  isImageStudioActive?: boolean;
+  onOpenResearcher?: () => void;
+  isResearcherActive?: boolean;
+  onOpenAppBuilder?: () => void;
+  isAppBuilderActive?: boolean;
   onOpenGuide?: () => void;
   desktopCollapsed?: boolean;
   onToggleDesktopCollapse?: () => void;
@@ -71,12 +81,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenDeployments,
   onOpenDatabases,
   onOpenUiUx,
+  onOpenImageStudio,
+  isImageStudioActive = false,
+  onOpenResearcher,
+  isResearcherActive = false,
+  onOpenAppBuilder,
+  isAppBuilderActive = false,
   onOpenGuide,
   desktopCollapsed = false,
   onToggleDesktopCollapse,
   language = "ar",
 }) => {
   const isEn = language === "en";
+  const [worldLang, setWorldLang] = useState<string>(() => getSavedWorldLanguage() || language);
+  useEffect(() => {
+    const sync = () => setWorldLang(getSavedWorldLanguage() || language);
+    sync();
+    window.addEventListener("fgom21:lang-changed", sync);
+    return () => window.removeEventListener("fgom21:lang-changed", sync);
+  }, [language]);
+  const ui = getUiStrings(worldLang);
   const [searchTerm, setSearchTerm] = useState("");
   const [toolsExpanded, setToolsExpanded] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -186,11 +210,55 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onNewChat();
               if (window.innerWidth < 1024) onClose();
             }}
-            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition-all shadow-md shadow-emerald-950/40 cursor-pointer"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-bold text-xs sm:text-sm transition-all duration-200 shadow-sm shadow-emerald-950/50 active:scale-[0.98] cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5] shrink-0" />
-            <span className="whitespace-nowrap truncate">{isEn ? "New Coding Chat" : "محادثة برمجية جديدة"}</span>
+            <span className="whitespace-nowrap truncate">{ui.newChat}</span>
           </button>
+
+          {(onOpenResearcher || onOpenAppBuilder) && (
+            <div className="pt-4 pb-2 space-y-1.5">
+              <div className="px-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                {ui.creativeStudio}
+              </div>
+
+              {onOpenResearcher && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenResearcher();
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer bg-transparent ${
+                    isResearcherActive
+                      ? "text-white"
+                      : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  <Radar className={`w-[18px] h-[18px] shrink-0 ${isResearcherActive ? "text-emerald-400" : "text-neutral-400"}`} />
+                  <span className="truncate">{ui.researcher}</span>
+                </button>
+              )}
+
+              {onOpenAppBuilder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenAppBuilder();
+                    if (window.innerWidth < 1024) onClose();
+                  }}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer bg-transparent ${
+                    isAppBuilderActive
+                      ? "text-white"
+                      : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  <Blocks className={`w-[18px] h-[18px] shrink-0 ${isAppBuilderActive ? "text-cyan-400" : "text-neutral-400"}`} />
+                  <span className="truncate">{ui.appBuilder}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Clean shadcn-style Collapsible Platform & Tools Tree */}
@@ -200,7 +268,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setToolsExpanded((v) => !v)}
             className="w-full flex items-center justify-between px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 hover:text-neutral-300 transition-colors cursor-pointer"
           >
-            <span>{isEn ? "Platform Tools" : "أدوات المنصة"}</span>
+            <span>{ui.platformTools}</span>
             <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${toolsExpanded ? "rotate-0" : "-rotate-90"}`} />
           </button>
 
@@ -342,11 +410,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {sessions.length === 0 ? (
                 <div className="space-y-2">
                   <MessageSquare className="w-8 h-8 mx-auto opacity-30 text-neutral-400" />
-                  <p>{isEn ? "No conversations yet." : "لا توجد محادثات سابقة بعد."}</p>
+                  <p>{ui.noChats}</p>
                   <p className="text-[11px] text-neutral-600">
-                    {isEn
-                      ? "Your chats are saved automatically in your browser."
-                      : "تبدأ محادثتك وتُحفظ تلقائياً في ذاكرة المتصفح."}
+                    {ui.noChatsHint}
                   </p>
                 </div>
               ) : (
@@ -374,11 +440,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   }`}
                 >
                   <div className="flex items-start gap-2 min-w-0 flex-1">
-                    <MessageSquare
-                      className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
-                        isActive ? "text-emerald-400" : "text-neutral-500"
-                      }`}
-                    />
+                    {session.kind === "image" ? (
+                      <ImageIcon
+                        className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                          isActive ? "text-violet-400" : "text-violet-400/75"
+                        }`}
+                      />
+                    ) : session.kind === "research" ? (
+                      <Radar
+                        className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                          isActive ? "text-emerald-400" : "text-emerald-400/75"
+                        }`}
+                      />
+                    ) : session.kind === "app" ? (
+                      <Blocks
+                        className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                          isActive ? "text-cyan-400" : "text-cyan-400/75"
+                        }`}
+                      />
+                    ) : (
+                      <MessageSquare
+                        className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                          isActive ? "text-emerald-400" : "text-neutral-500"
+                        }`}
+                      />
+                    )}
 
                     {isEditing ? (
                       <input
@@ -502,7 +588,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="whitespace-nowrap truncate">{isEn ? "AI & Platform Settings" : "إعدادات الذكاء الاصطناعي"}</span>
             </div>
             <span dir="ltr" className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-white/[0.06] border border-neutral-800 text-neutral-300 shrink-0">
-              v2.0
+              v2.1
             </span>
           </button>
 

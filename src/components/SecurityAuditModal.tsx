@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import React, { useState, useMemo, useRef, useEffect, Suspense, lazy } from "react";
 import { loadSettings } from "../utils/storage";
 import {
   runStaticSecurityScan,
@@ -31,7 +31,27 @@ import {
   ExternalLink,
   ShieldCheck,
   XCircle,
+  GitCompare,
+  Loader2,
 } from "lucide-react";
+
+const MonacoEditor = lazy(() => import("@monaco-editor/react"));
+const MonacoDiffEditor = lazy(() =>
+  import("@monaco-editor/react").then((m) => ({ default: m.DiffEditor }))
+);
+
+function mapToMonacoLanguage(label: string): string {
+  const l = label.toLowerCase();
+  if (l.includes("html")) return "html";
+  if (l.includes("typescript") || l.includes("tsx")) return "typescript";
+  if (l.includes("javascript") || l.includes("jsx") || l.includes("node")) return "javascript";
+  if (l.includes("python")) return "python";
+  if (l.includes("php")) return "php";
+  if (l.includes("sql")) return "sql";
+  if (l.includes("json")) return "json";
+  if (l.includes("css")) return "css";
+  return "javascript";
+}
 
 interface ObservatoryCheck {
   id: string;
@@ -191,26 +211,32 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
   const [errorMessage, setErrorMessage] = useState("");
   const [copiedFixed, setCopiedFixed] = useState(false);
   const [copiedReport, setCopiedReport] = useState(false);
-  const [activeTab, setActiveTab] = useState<"findings" | "fixed">("findings");
+  const [activeTab, setActiveTab] = useState<"findings" | "fixed" | "diff">("findings");
   const [history, setHistory] = useState<AuditHistoryEntry[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [highlightedLine, setHighlightedLine] = useState<number | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const monacoEditorRef = useRef<any>(null);
+  const monacoApiRef = useRef<any>(null);
+  const monacoDecorationsRef = useRef<string[]>([]);
 
   // HTTP Observatory (Live URL Security Scanner) state
   const [scannerMode, setScannerMode] = useState<"code" | "url">("url");
+  const [vtLoading, setVtLoading] = useState(false);
+  const [vtError, setVtError] = useState("");
+  const [vtResult, setVtResult] = useState<any>(null);
   const [targetUrl, setTargetUrl] = useState("");
   const [isScanningUrl, setIsScanningUrl] = useState(false);
   const [urlScanResult, setUrlScanResult] = useState<ObservatoryScanResult | null>(null);
   const [urlScanError, setUrlScanError] = useState("");
   const [copiedUrlReport, setCopiedUrlReport] = useState(false);
-  const [urlResultTab, setUrlResultTab] = useState<"checks" | "positives" | "negatives" | "tls" | "webcheck">("checks");
+  const [urlResultTab, setUrlResultTab] = useState<"checks" | "positives" | "negatives" | "tls" | "webcheck" | "virustotal">("checks");
 
   const isPlatformOrLocalUrl = (rawUrl: string): boolean => {
     try {
       const normalized = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
       const parsed = new URL(normalized);
       const host = parsed.hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+      const path = parsed.pathname.trim().toLowerCase();
       const currentHost = typeof window !== "undefined" ? window.location.hostname.trim().toLowerCase() : "";
       if (!host) return true;
       if (
@@ -222,7 +248,14 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
         host.endsWith(".local") ||
         host.endsWith(".internal") ||
         (currentHost && host === currentHost) ||
-        host.includes("fgom21")
+        host.includes("fgom21") ||
+        host.includes("fgom-21")
+      ) {
+        return true;
+      }
+      if (
+        (host === "github.com" || host === "www.github.com" || host === "gist.github.com" || host === "raw.githubusercontent.com") &&
+        /^\/fgom[-_]?21(?:\/|$)/i.test(path)
       ) {
         return true;
       }
@@ -239,13 +272,31 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
       return;
     }
     if (isPlatformOrLocalUrl(urlToScan)) {
-      setUrlScanError("غير مسموح بفحص موقع المنصة نفسه أو الخوادم المحلية.");
+      setUrlScanError("🛡️ عذراً، هذا النطاق محمي بسياسة الأمان الداخلية لـ FGOM21 AI ولا يُسمح بفحص المنصة أو مستودعات GitHub الرسمية الخاصة بها.");
       setUrlScanResult(null);
       return;
     }
     if (overrideUrl) setTargetUrl(overrideUrl);
     setIsScanningUrl(true);
     setUrlScanError("");
+    setVtLoading(true);
+    setVtError("");
+    setVtResult(null);
+
+    // Run VirusTotal 93-engine scan in parallel with HTTP Observatory + TLS + DNS scan
+    fetch("/api/security/virustotal", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "url", url: urlToScan }),
+    })
+      .then(async (r) => {
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d?.error || "تعذّر الفحص عبر VirusTotal");
+        setVtResult(d);
+      })
+      .catch((e: any) => setVtError(e?.message || "تعذّر الاتصال بـ VirusTotal"))
+      .finally(() => setVtLoading(false));
+
     try {
       const res = await fetch("/api/security/scan-url", {
         method: "POST",
@@ -311,22 +362,90 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
     }
   }, [isOpen]);
 
+  // Apply accurate VS Code Monaco error squiggles & red/amber line markers ONLY on actual vulnerable lines
+  useEffect(() => {
+    const editor = monacoEditorRef.current;
+    const monaco = monacoApiRef.current;
+    if (!editor || !monaco) return;
+    const model = editor.getModel();
+    if (!model) return;
+
+    // If the code in the editor is already the secured/patched code, clear all red error markers!
+    const isAlreadyPatched =
+      Boolean(auditResult?.fixedCode) && code.trim() === auditResult!.fixedCode.trim();
+    if (isAlreadyPatched || !code.trim()) {
+      monaco.editor.setModelMarkers(model, "fgom21-security-engines", []);
+      monacoDecorationsRef.current = editor.deltaDecorations(monacoDecorationsRef.current, []);
+      return;
+    }
+
+    // Re-verify live against current editor text so markers NEVER land on empty lines or </html>
+    const liveStaticVulns = runStaticSecurityScan(code);
+    const sourceVulns = liveStaticVulns.length > 0 ? liveStaticVulns : auditResult?.vulnerabilities || [];
+    const lines = code.split("\n");
+    const lineCount = model.getLineCount();
+
+    const verifiedVulns: Array<{ ln: number; v: StaticVulnerability }> = [];
+    for (const v of sourceVulns) {
+      let targetLn = v.lineNumber;
+      const snippet = String((v as any).codeSnippet || (v as any).snippet || "").replace(/^L\d+:\s*/, "").trim();
+      if (
+        !targetLn ||
+        targetLn < 1 ||
+        targetLn > lineCount ||
+        !(lines[targetLn - 1] || "").trim()
+      ) {
+        if (snippet.length >= 6) {
+          const foundIdx = lines.findIndex((l) => l.includes(snippet));
+          if (foundIdx >= 0) targetLn = foundIdx + 1;
+          else continue;
+        } else {
+          continue;
+        }
+      }
+      const lineText = (lines[targetLn - 1] || "").trim();
+      if (!lineText || /^<\/?(html|body|head)>$/i.test(lineText)) continue;
+      verifiedVulns.push({ ln: targetLn, v });
+    }
+
+    const markers = verifiedVulns.map(({ ln, v }) => {
+      const maxCol = model.getLineMaxColumn(ln);
+      const sev = String(v.severity || "").toLowerCase();
+      return {
+        startLineNumber: ln,
+        endLineNumber: ln,
+        startColumn: 1,
+        endColumn: maxCol,
+        message: `[${v.cwe || "OWASP"}] ${v.title}: ${v.fixRecommendation || (v as any).description || ""}`,
+        severity: sev === "critical" || sev === "high" ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
+      };
+    });
+    monaco.editor.setModelMarkers(model, "fgom21-security-engines", markers);
+
+    const decorations = verifiedVulns.map(({ ln }) => ({
+      range: new monaco.Range(ln, 1, ln, 1),
+      options: {
+        isWholeLine: true,
+        className: "fgom-sec-error-line",
+        glyphMarginClassName: "fgom-sec-error-glyph",
+      },
+    }));
+    monacoDecorationsRef.current = editor.deltaDecorations(monacoDecorationsRef.current, decorations);
+  }, [auditResult, code]);
+
   if (!isOpen) return null;
 
   const jumpToLine = (lineNumber: number) => {
-    const el = textareaRef.current;
-    if (!el || lineNumber < 1) return;
-    const lines = code.split("\n");
-    const targetIdx = Math.min(lineNumber - 1, lines.length - 1);
-    let start = 0;
-    for (let i = 0; i < targetIdx; i++) {
-      start += lines[i].length + 1;
+    if (lineNumber < 1) return;
+    const editor = monacoEditorRef.current;
+    if (editor) {
+      const model = editor.getModel();
+      const maxLine = model ? model.getLineCount() : lineNumber;
+      const safeLine = Math.min(lineNumber, maxLine);
+      editor.revealLineInCenter(safeLine);
+      editor.setPosition({ lineNumber: safeLine, column: 1 });
+      editor.focus();
     }
-    const end = start + (lines[targetIdx]?.length || 0);
-    el.focus();
-    el.setSelectionRange(start, end);
-    const approxLineHeight = 20;
-    el.scrollTop = Math.max(0, targetIdx * approxLineHeight - 60);
     setHighlightedLine(lineNumber);
     setTimeout(() => setHighlightedLine(null), 2500);
   };
@@ -691,7 +810,7 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
           </div>
         )}
 
-        {/* Live Website Observatory Mode (Full-Screen Sectioned Dashboard) */}
+        {/* Live Website Observatory Mode (Unified Report: Observatory + TLS + DNS + VirusTotal 93 Engines) */}
         {scannerMode === "url" ? (
           <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 bg-neutral-950" dir="rtl">
             <div className="max-w-[1600px] mx-auto w-full space-y-6">
@@ -750,8 +869,8 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
 
             {/* Empty State */}
             {!urlScanResult && !isScanningUrl && !urlScanError && (
-              <div className="rounded-2xl border border-dashed border-neutral-800 bg-neutral-900/20 p-6 sm:p-10 text-center space-y-2">
-                <Globe className="w-9 h-9 text-neutral-600 mx-auto" />
+              <div className="fgom-light-dashed-empty rounded-2xl border border-dashed border-neutral-800 bg-neutral-900/20 p-6 sm:p-10 text-center space-y-2">
+                <Globe className="w-9 h-9 text-neutral-500 mx-auto" />
                 <p className="text-sm font-bold text-neutral-200">
                   أدخل رابط الموقع لبدء الفحص الأمني
                 </p>
@@ -967,7 +1086,146 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                   >
                     DNS والتقنيات
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setUrlResultTab("virustotal")}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                      urlResultTab === "virustotal"
+                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                        : "bg-neutral-900/60 border-neutral-800 text-neutral-400 hover:text-emerald-300"
+                    }`}
+                  >
+                    فحص الفيروسات VirusTotal {vtResult ? `(${vtResult.malicious}/${vtResult.totalEngines})` : vtLoading ? "(جاري...)" : ""}
+                  </button>
                 </div>
+
+                {/* Sub-Tab: VirusTotal Detailed 93-Engine Report + In-Memory File Scanner */}
+                {urlResultTab === "virustotal" && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-800 bg-neutral-950/70 p-4">
+                      <div className="flex items-center gap-2.5">
+                        <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                        <div>
+                          <div className="text-sm font-black text-white">
+                            {vtLoading
+                              ? "جاري فحص الموقع عبر +90 محرك VirusTotal..."
+                              : vtResult
+                              ? vtResult.verdict === "clean"
+                                ? `نظيف وآمن (${vtResult.malicious} / ${vtResult.totalEngines} محرك)`
+                                : vtResult.verdict === "suspicious"
+                                ? `تحذير: ${vtResult.suspicious} محرك مشبوه`
+                                : `خطير: ${vtResult.malicious} محرك اكتشف تهديداً!`
+                              : "فحص الفيروسات والملفات عبر VirusTotal"}
+                          </div>
+                          {vtResult?.target && (
+                            <div className="text-xs text-neutral-400 font-mono truncate max-w-md" dir="ltr">{vtResult.target}</div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-bold text-emerald-200 cursor-pointer transition-colors">
+                          <input
+                            type="file"
+                            className="hidden"
+                            disabled={vtLoading}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!file) return;
+                              if (file.size > 8 * 1024 * 1024) {
+                                setVtError("حجم الملف أكبر من 8 ميجابايت.");
+                                return;
+                              }
+                              setVtLoading(true);
+                              setVtError("");
+                              try {
+                                const fileBase64 = await new Promise<string>((resolve, reject) => {
+                                  const reader = new FileReader();
+                                  reader.onload = () => resolve(String(reader.result || ""));
+                                  reader.onerror = reject;
+                                  reader.readAsDataURL(file);
+                                });
+                                const r = await fetch("/api/security/virustotal", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ mode: "file", fileName: file.name, fileBase64 }),
+                                });
+                                const d = await r.json().catch(() => ({}));
+                                if (!r.ok) throw new Error(d?.error || "تعذّر فحص الملف");
+                                setVtResult(d);
+                              } catch (err: any) {
+                                setVtError(err?.message || "حدث خطأ أثناء فحص الملف");
+                              } finally {
+                                setVtLoading(false);
+                              }
+                            }}
+                          />
+                          <span>رفع ملف للفحص (حتى 8MB)</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {vtError && (
+                      <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200">{vtError}</div>
+                    )}
+
+                    {vtResult && (
+                      <>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                          <div className="rounded-xl bg-red-500/10 border border-red-500/25 p-3">
+                            <div className="text-xl font-black text-red-400">{vtResult.malicious}</div>
+                            <div className="text-[11px] text-neutral-400">ضار (Malicious)</div>
+                          </div>
+                          <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3">
+                            <div className="text-xl font-black text-amber-300">{vtResult.suspicious}</div>
+                            <div className="text-[11px] text-neutral-400">مشبوه (Suspicious)</div>
+                          </div>
+                          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3">
+                            <div className="text-xl font-black text-emerald-400">{vtResult.harmless}</div>
+                            <div className="text-[11px] text-neutral-400">نظيف (Clean)</div>
+                          </div>
+                          <div className="rounded-xl bg-neutral-800/70 border border-neutral-700 p-3">
+                            <div className="text-xl font-black text-neutral-200">{vtResult.totalEngines}</div>
+                            <div className="text-[11px] text-neutral-400">إجمالي المحركات</div>
+                          </div>
+                        </div>
+
+                        {Array.isArray(vtResult.engines) && vtResult.engines.length > 0 && (
+                          <div className="rounded-2xl border border-neutral-800 bg-neutral-950/70 overflow-hidden">
+                            <div className="px-4 py-2.5 border-b border-neutral-800 text-xs font-bold text-neutral-300 flex items-center justify-between">
+                              <span>تفاصيل نتائج المحركات الأمنية ({vtResult.engines.length})</span>
+                              <span className="text-[11px] text-neutral-500">مرتّبة حسب الأهمية</span>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 p-3" dir="ltr">
+                              {vtResult.engines.map((eng: any) => (
+                                <div
+                                  key={eng.name}
+                                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-neutral-900/80 border border-neutral-800/90 text-xs"
+                                >
+                                  <span className="font-semibold text-neutral-200 truncate">{eng.name}</span>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold shrink-0 ${
+                                      eng.category === "malicious"
+                                        ? "bg-red-500/20 text-red-300 border border-red-500/40"
+                                        : eng.category === "suspicious"
+                                        ? "bg-amber-500/20 text-amber-200 border border-amber-500/40"
+                                        : eng.category === "harmless"
+                                        ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                                        : "bg-neutral-800 text-neutral-400"
+                                    }`}
+                                  >
+                                    {eng.result}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
 
                 {/* Tab 1 / Positives / Negatives: Filtered Checks List */}
                 {(urlResultTab === "checks" || urlResultTab === "positives" || urlResultTab === "negatives") && (() => {
@@ -1259,19 +1517,6 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                     <span>تم تأمين الكود وتعديله تلقائياً</span>
                   </span>
                 )}
-                {previousCode !== null && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCode(previousCode);
-                      setPreviousCode(null);
-                      setAutoPatchedNotice(false);
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-[11px] text-neutral-300 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    استعادة الأصلي
-                  </button>
-                )}
                 {code.trim().length > 0 && (
                   <button
                     type="button"
@@ -1290,22 +1535,45 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
               </div>
             </div>
 
-            {/* Code Textarea */}
-            <div className="flex-1 p-3 min-h-0 relative">
+            {/* VS Code / Monaco Security Code Editor */}
+            <div className="flex-1 p-2.5 min-h-0 relative" dir="ltr">
               {highlightedLine && (
-                <div className="absolute top-5 left-5 z-10 px-2.5 py-1 rounded-lg bg-red-600/90 text-white text-[10px] font-bold shadow-md">
-                  السطر المحدد: {highlightedLine}
+                <div className="absolute top-4 right-5 z-20 px-2.5 py-1 rounded-lg bg-red-600/95 text-white text-[11px] font-bold shadow-lg" dir="rtl">
+                  تم الانتقال للسطر: {highlightedLine}
                 </div>
               )}
-              <textarea
-                ref={textareaRef}
-                dir="ltr"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="// الصق كودك هنا لفحصه أمنياً وكشف الثغرات ونقاط الضعف..."
-                spellCheck={false}
-                className="w-full h-full p-3 bg-neutral-950 border border-neutral-800 rounded-xl text-neutral-200 font-mono text-xs sm:text-sm focus:outline-none focus:border-red-500/50 resize-none leading-relaxed"
-              />
+              <div className="w-full h-full rounded-xl overflow-hidden border border-neutral-800 bg-[#090b10]">
+                <Suspense
+                  fallback={
+                    <div className="w-full h-full flex items-center justify-center gap-2 text-xs text-neutral-400">
+                      <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                      <span>جاري تحميل محرر VS Code (Monaco)...</span>
+                    </div>
+                  }
+                >
+                  <MonacoEditor
+                    height="100%"
+                    theme="vs-dark"
+                    language={mapToMonacoLanguage(detectedLang.label)}
+                    value={code}
+                    onChange={(val) => setCode(val ?? "")}
+                    onMount={(editor, monaco) => {
+                      monacoEditorRef.current = editor;
+                      monacoApiRef.current = monaco;
+                    }}
+                    options={{
+                      minimap: { enabled: false },
+                      fontSize: 13,
+                      lineNumbers: "on",
+                      glyphMargin: true,
+                      scrollBeyondLastLine: false,
+                      automaticLayout: true,
+                      wordWrap: "on",
+                      padding: { top: 10, bottom: 10 },
+                    }}
+                  />
+                </Suspense>
+              </div>
             </div>
 
             {/* Run Button */}
@@ -1360,6 +1628,18 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                   }`}
                 >
                   الكود المصحح والآمن 🛡️
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("diff")}
+                  className={`inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    activeTab === "diff"
+                      ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
+                      : "text-neutral-400 hover:text-neutral-200"
+                  }`}
+                >
+                  <GitCompare className="w-3.5 h-3.5" />
+                  <span>مقارنة الإصلاح (Diff)</span>
                 </button>
               </div>
 
@@ -1607,6 +1887,36 @@ export const SecurityAuditModal: React.FC<SecurityAuditModalProps> = ({
                         </div>
                       ))}
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {auditResult && activeTab === "diff" && (
+                <div className="h-full flex flex-col">
+                  <div className="flex-1 min-h-[380px] rounded-xl overflow-hidden border border-neutral-800 bg-[#06070a]" dir="ltr">
+                    <Suspense
+                      fallback={
+                        <div className="w-full h-full flex items-center justify-center gap-2 text-xs text-neutral-400">
+                          <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+                          <span>Loading Diff Viewer...</span>
+                        </div>
+                      }
+                    >
+                      <MonacoDiffEditor
+                        height="100%"
+                        theme="vs-dark"
+                        language={mapToMonacoLanguage(detectedLang.label)}
+                        original={previousCode || code}
+                        modified={auditResult.fixedCode}
+                        options={{
+                          readOnly: true,
+                          minimap: { enabled: false },
+                          fontSize: 13,
+                          renderSideBySide: true,
+                          automaticLayout: true,
+                        }}
+                      />
+                    </Suspense>
                   </div>
                 </div>
               )}

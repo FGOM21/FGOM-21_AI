@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -23,7 +24,12 @@ import {
   Sun,
   Moon,
   Palette,
+  ChevronDown,
+  KeyRound,
+  PauseCircle,
+  LayoutGrid,
 } from "lucide-react";
+import { WORLD_LANGUAGES, getSavedWorldLanguage, saveWorldLanguage } from "../data/languages";
 
 interface LandingPageProps {
   onEnterPlatform: () => void;
@@ -328,11 +334,125 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const dir = isEn ? "ltr" : "rtl";
   const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
   const [selectedMetric, setSelectedMetric] = useState<"overall" | "speed" | "arabic" | "dev">("overall");
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [activeNavSection, setActiveNavSection] = useState<string>("");
+  const scrollAnimRef = useRef<number | null>(null);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Smooth JavaScript Animated Scroll (requestAnimationFrame + easeInOutQuint)
+  const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, sectionId: string) => {
+    e.preventDefault();
+    const target = document.getElementById(sectionId);
+    if (!target) return;
+
+    if (scrollAnimRef.current !== null) {
+      cancelAnimationFrame(scrollAnimRef.current);
+      scrollAnimRef.current = null;
+    }
+
+    const headerOffset = 76;
+    const startY = window.scrollY;
+    const targetY = Math.max(0, target.getBoundingClientRect().top + window.scrollY - headerOffset);
+    const distance = targetY - startY;
+    const duration = Math.min(950, Math.max(480, Math.abs(distance) * 0.45));
+    let startTime: number | null = null;
+
+    const easeInOutQuint = (t: number) =>
+      t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2;
+
+    const cancelOnUserInput = () => {
+      if (scrollAnimRef.current !== null) {
+        cancelAnimationFrame(scrollAnimRef.current);
+        scrollAnimRef.current = null;
+      }
+      window.removeEventListener("wheel", cancelOnUserInput);
+      window.removeEventListener("touchstart", cancelOnUserInput);
+    };
+
+    window.addEventListener("wheel", cancelOnUserInput, { passive: true });
+    window.addEventListener("touchstart", cancelOnUserInput, { passive: true });
+
+    setActiveNavSection(sectionId);
+
+    const step = (timestamp: number) => {
+      if (startTime === null) startTime = timestamp;
+      const elapsed = timestamp - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      const eased = easeInOutQuint(progress);
+      window.scrollTo(0, startY + distance * eased);
+
+      if (progress < 1) {
+        scrollAnimRef.current = requestAnimationFrame(step);
+      } else {
+        scrollAnimRef.current = null;
+        window.removeEventListener("wheel", cancelOnUserInput);
+        window.removeEventListener("touchstart", cancelOnUserInput);
+        try {
+          window.history.replaceState(null, "", `#${sectionId}`);
+        } catch {}
+      }
+    };
+
+    scrollAnimRef.current = requestAnimationFrame(step);
+  };
+
+  useEffect(() => {
+    const ids = ["features", "achievements", "analytics", "compare"];
+    const handleScrollSpy = () => {
+      const scrollPos = window.scrollY + 140;
+      let current = "";
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.offsetTop <= scrollPos) {
+          current = id;
+        }
+      }
+      setActiveNavSection(current);
+    };
+    window.addEventListener("scroll", handleScrollSpy, { passive: true });
+    handleScrollSpy();
+    return () => {
+      window.removeEventListener("scroll", handleScrollSpy);
+      if (scrollAnimRef.current !== null) cancelAnimationFrame(scrollAnimRef.current);
+    };
+  }, []);
+  const [worldLang, setWorldLang] = useState<string>(() => getSavedWorldLanguage() || uiLanguage);
+  const currentLangDef = WORLD_LANGUAGES.find((l) => l.code === worldLang) || WORLD_LANGUAGES[0];
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(event.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setLangMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [langMenuOpen]);
+
+  const handlePickWorldLang = (code: string) => {
+    const picked = WORLD_LANGUAGES.find((l) => l.code === code) || WORLD_LANGUAGES[0];
+    setWorldLang(picked.code);
+    saveWorldLanguage(picked.code);
+    setLangMenuOpen(false);
+    if ((picked.uiMode === "en" && !isEn) || (picked.uiMode === "ar" && isEn)) {
+      onToggleLanguage();
+    }
+  };
   const [landingTheme, setLandingTheme] = useState<"light" | "dark">(() => {
     try {
-      return localStorage.getItem("fgom21_landing_theme") === "dark" ? "dark" : "light";
+      return localStorage.getItem("fgom21_landing_theme") === "light" ? "light" : "dark";
     } catch {
-      return "light";
+      return "dark";
     }
   });
   const isDark = landingTheme === "dark";
@@ -408,25 +528,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       dir={dir}
       className={`min-h-screen antialiased overflow-x-hidden relative transition-colors duration-300 ${
         isDark
-          ? "bg-[#07090D] text-neutral-100 selection:bg-emerald-500/30 selection:text-emerald-200"
-          : "bg-white text-[#1D1D1F] selection:bg-emerald-100 selection:text-emerald-900"
+          ? "bg-[#060608] text-[#f7f8f8] selection:bg-[#00d992]/25 selection:text-[#00d992]"
+          : "bg-[#f8fafc] text-[#0f172a] selection:bg-emerald-100 selection:text-emerald-900"
       }`}
     >
-      {/* Ultra-Clean Subtle Architectural Grid & Soft Ambient Glow */}
+      {/* Multi-Layered Aurora Mesh + Architectural Luminous Grid Backdrop */}
       <div
-        className="pointer-events-none fixed inset-0 opacity-[0.35]"
+        className="pointer-events-none fixed inset-0"
         style={{
           backgroundImage: isDark
-            ? "linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)"
-            : "linear-gradient(to right, rgba(29,29,31,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(29,29,31,0.035) 1px, transparent 1px)",
+            ? "radial-gradient(ellipse 80% 50% at 50% -15%, rgba(0,217,146,0.22), transparent 65%), radial-gradient(ellipse 55% 45% at 88% 28%, rgba(6,182,212,0.16), transparent 65%), radial-gradient(ellipse 55% 48% at 12% 72%, rgba(99,102,241,0.17), transparent 68%), radial-gradient(ellipse 45% 40% at 75% 92%, rgba(16,185,129,0.14), transparent 65%)"
+            : "radial-gradient(ellipse 80% 50% at 50% -15%, rgba(16,185,129,0.18), transparent 65%), radial-gradient(ellipse 55% 45% at 88% 28%, rgba(14,165,233,0.14), transparent 65%), radial-gradient(ellipse 55% 48% at 12% 75%, rgba(99,102,241,0.13), transparent 68%)",
+        }}
+      />
+      <div
+        className="pointer-events-none fixed inset-0 opacity-[0.4]"
+        style={{
+          backgroundImage: isDark
+            ? "linear-gradient(to right, rgba(255,255,255,0.032) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.032) 1px, transparent 1px)"
+            : "linear-gradient(to right, rgba(15,23,42,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,23,42,0.04) 1px, transparent 1px)",
           backgroundSize: "52px 52px",
         }}
       />
-      <div className={`pointer-events-none fixed -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[420px] rounded-full blur-[130px] ${isDark ? "bg-emerald-500/12" : "bg-emerald-300/12"}`} />
-      <div className={`pointer-events-none fixed bottom-0 right-0 w-[520px] h-[360px] rounded-full blur-[130px] ${isDark ? "bg-cyan-500/10" : "bg-cyan-300/10"}`} />
+      <div className={`pointer-events-none fixed -top-36 left-1/2 -translate-x-1/2 w-[960px] h-[440px] rounded-full blur-[150px] ${isDark ? "bg-[#00d992]/14" : "bg-emerald-300/18"}`} />
+      <div className={`pointer-events-none fixed top-[38%] -left-24 w-[460px] h-[460px] rounded-full blur-[150px] ${isDark ? "bg-indigo-500/12" : "bg-indigo-300/15"}`} />
+      <div className={`pointer-events-none fixed bottom-0 right-0 w-[560px] h-[380px] rounded-full blur-[150px] ${isDark ? "bg-cyan-500/12" : "bg-cyan-300/15"}`} />
 
-      {/* 1. SEAMLESS BORDERLESS HEADER MATCHING BACKGROUND */}
-      <header className="sticky top-0 z-50 bg-transparent backdrop-blur-md">
+      {/* 1. SEAMLESS TRANSPARENT HEADER (ZERO BORDER LINE) */}
+      <header className="sticky top-0 z-50 bg-transparent border-0 shadow-none">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center">
             <span className={`font-black text-lg sm:text-xl tracking-tight ${isDark ? "text-white" : "text-[#1D1D1F]"}`}>
@@ -435,18 +564,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <nav className={`hidden md:flex items-center gap-7 text-xs font-bold ${isDark ? "text-neutral-300" : "text-[#374151]"}`}>
-            <a href="#features" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
-              {isEn ? "Features" : "المميزات"}
-            </a>
-            <a href="#achievements" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
-              {isEn ? "Achievements" : "الإنجازات"}
-            </a>
-            <a href="#analytics" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
-              {isEn ? "Analytics & Benchmarks" : "التحليل والإحصائيات"}
-            </a>
-            <a href="#compare" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
-              {isEn ? "Compare" : "لماذا FGOM21 AI؟"}
-            </a>
+            {[
+              { id: "features", label: isEn ? "Features" : "المميزات" },
+              { id: "achievements", label: isEn ? "Achievements" : "الإنجازات" },
+              { id: "analytics", label: isEn ? "Analytics & Benchmarks" : "التحليل والإحصائيات" },
+              { id: "compare", label: isEn ? "Why FGOM21 AI?" : "لماذا FGOM21 AI؟" },
+            ].map((item) => {
+              const isActive = activeNavSection === item.id;
+              return (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={(e) => scrollToSection(e, item.id)}
+                  className={`relative py-1 transition-colors duration-200 ${
+                    isActive
+                      ? isDark
+                        ? "text-emerald-400"
+                        : "text-emerald-700"
+                      : isDark
+                      ? "hover:text-emerald-400"
+                      : "hover:text-emerald-700"
+                  }`}
+                >
+                  {item.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="fgom-header-nav-indicator"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className={`absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full ${
+                        isDark ? "bg-emerald-400" : "bg-emerald-600"
+                      }`}
+                    />
+                  )}
+                </a>
+              );
+            })}
           </nav>
 
           <div className="flex items-center gap-2">
@@ -475,18 +627,101 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={onToggleLanguage}
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                isDark
-                  ? "bg-neutral-900/90 hover:bg-neutral-800 border-neutral-800 text-neutral-200"
-                  : "bg-white/80 hover:bg-slate-100 border-slate-200/80 text-[#374151]"
-              }`}
-            >
-              <Globe className={`w-3.5 h-3.5 ${isDark ? "text-emerald-400" : "text-emerald-700"}`} />
-              <span>{isEn ? "العربية" : "EN"}</span>
-            </button>
+            {/* 12-Language World Selector Dropdown */}
+            <div className="relative" ref={langMenuRef}>
+              <button
+                type="button"
+                aria-expanded={langMenuOpen}
+                aria-haspopup="listbox"
+                onClick={() => setLangMenuOpen((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all duration-200 active:scale-[0.97] ${
+                  langMenuOpen
+                    ? isDark
+                      ? "bg-neutral-800 border-emerald-500/50 text-white ring-2 ring-emerald-500/15"
+                      : "bg-white border-emerald-500/60 text-[#111827] ring-2 ring-emerald-500/15 shadow-sm"
+                    : isDark
+                    ? "bg-neutral-900/90 hover:bg-neutral-800 border-neutral-800 text-neutral-200"
+                    : "bg-white/80 hover:bg-slate-100 border-slate-200/80 text-[#374151]"
+                }`}
+              >
+                <motion.span
+                  className="inline-flex items-center justify-center"
+                  animate={{ rotate: langMenuOpen ? 24 : 0, scale: langMenuOpen ? 1.08 : 1 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 24 }}
+                >
+                  <Globe className={`w-3.5 h-3.5 ${isDark ? "text-emerald-400" : "text-emerald-700"}`} />
+                </motion.span>
+                <span>{currentLangDef.short}</span>
+                <motion.span
+                  className="inline-flex items-center justify-center"
+                  animate={{ rotate: langMenuOpen ? 180 : 0 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 26 }}
+                >
+                  <ChevronDown className={`w-3 h-3 transition-opacity duration-200 ${langMenuOpen ? "opacity-100 text-emerald-500" : "opacity-60"}`} />
+                </motion.span>
+              </button>
+
+              <AnimatePresence>
+                {langMenuOpen && (
+                  <motion.div
+                    role="listbox"
+                    initial={{ opacity: 0, y: -8, scale: 0.94, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+                    exit={{ opacity: 0, y: -6, scale: 0.95, filter: "blur(4px)" }}
+                    transition={{ type: "spring", stiffness: 480, damping: 30, mass: 0.72 }}
+                    style={{ transformOrigin: isEn ? "top right" : "top left" }}
+                    className={`absolute ${isEn ? "right-0" : "left-0"} top-full mt-2 w-56 overflow-hidden rounded-2xl border shadow-2xl z-50 backdrop-blur-xl ${
+                      isDark
+                        ? "bg-[#0f1011]/95 border-[#23252a] text-neutral-100"
+                        : "bg-white/95 border-slate-200 text-slate-900"
+                    }`}
+                  >
+                    <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5 fgom-lang-scroll">
+                      {WORLD_LANGUAGES.map((lang, idx) => {
+                        const active = lang.code === currentLangDef.code;
+                        return (
+                          <motion.button
+                            key={lang.code}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            data-no-translate="true"
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.16, delay: Math.min(idx * 0.015, 0.14), ease: "easeOut" }}
+                            whileTap={{ scale: 0.98 }}
+                            onClick={() => handlePickWorldLang(lang.code)}
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                              active
+                                ? isDark
+                                  ? "bg-emerald-500/15 text-emerald-300"
+                                  : "bg-emerald-50 text-emerald-700"
+                                : isDark
+                                ? "text-neutral-300 hover:bg-neutral-800/80 hover:text-white"
+                                : "text-slate-700 hover:bg-slate-100"
+                            }`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <span className="font-mono text-[10px] opacity-60 w-5 text-center">{lang.short}</span>
+                              <span>{lang.nativeName}</span>
+                            </span>
+                            {active && (
+                              <motion.span
+                                initial={{ scale: 0.5, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{ type: "spring", stiffness: 500, damping: 24 }}
+                              >
+                                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              </motion.span>
+                            )}
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
       </header>
@@ -517,8 +752,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <p className={`text-sm sm:text-base lg:text-lg max-w-2xl mx-auto lg:mx-0 leading-relaxed font-medium ${isDark ? "text-neutral-400" : "text-[#4B5563]"}`}>
               {isEn
-                ? "Uniting real-time Live Voice & Screen Vision, Interactive UI/UX Design Studio, Executive Data Analysis, Visual Search with images & YouTube tutorials, 3D GitHub Explorer, VS Code Studio, and n8n automation — instantly in your browser."
-                : "منصة ذكاء اصطناعي شاملة تجمع البث المباشر بالصوت والشاشة، استوديو تصميم UI / UX التفاعلي بالسحب والإفلات، العقل التحليلي للبيانات والتقارير والخرائط، البحث البصري بالصور والفيديوهات، مستعرض GitHub ثلاثي الأبعاد، استوديو VS Code وأتمتة n8n — كلها في مكان واحد وبضغطة زر."}
+                ? "A complete AI workspace uniting FGOM21 App Builder Studio, Interactive UI/UX Studio, Researcher Studio, instant 12-language translation, Live Voice & Screen Vision, multi-provider BYOK API sync, 3D GitHub Explorer, VS Code & Security Audit (note: n8n automation is temporarily paused) — all in one place."
+                : "منصة ذكاء اصطناعي شاملة تجمع استوديو باني التطبيقات التفاعلي، استوديو تصميم UI / UX، الباحث الذكي بالصور والفيديو، الترجمة الفورية لـ 12 لغة عالمية، البث المباشر بالصوت والشاشة، ربط مزودي ومفاتيح API الخاصة بك، مستعرض GitHub ثلاثي الأبعاد، استوديو VS Code وفحص الأمان المتقدم (أتمتة n8n متوقفة مؤقتاً) — كلها في مكان واحد وبضغطة زر."}
             </p>
 
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-2">
@@ -537,6 +772,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               <a
                 href="#analytics"
+                onClick={(e) => scrollToSection(e, "analytics")}
                 className={`px-6 py-3.5 rounded-2xl border font-bold text-sm sm:text-base flex items-center gap-2 shadow-sm transition-colors ${
                   isDark
                     ? "bg-neutral-900/90 hover:bg-neutral-800 border-neutral-800 text-white"
@@ -596,9 +832,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               color: isDark ? "text-white" : "text-[#1D1D1F]",
             },
             {
-              value: isEn ? "Instant" : "بحث شامل",
-              label: isEn ? "Smart Visual Research" : "نتائج بالصور والفيديو",
-              sub: isEn ? "Verified sources, images & tutorials" : "صور عالية الدقة ومصادر موثّقة",
+              value: isEn ? "12 Langs" : "12 لغة",
+              label: isEn ? "Instant Global Translation" : "ترجمة فورية عالمية",
+              sub: isEn ? "Parallel engine with 0ms cache" : "تبديل فوري وذكي لكل الواجهات",
               color: isDark ? "text-white" : "text-[#1D1D1F]",
             },
           ].map((stat, idx) => (
@@ -659,7 +895,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           <div
             dir="ltr"
-            className="marquee-wrapper relative overflow-hidden w-full"
+            className="marquee-wrapper relative z-10 overflow-hidden w-full"
             style={{
               WebkitMaskImage:
                 "linear-gradient(to right, transparent, black 12%, black 88%, transparent)",
@@ -767,7 +1003,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       ),
                     },
                     {
-                      name: "n8n",
+                      name: isEn ? "n8n (Paused)" : "n8n (متوقف مؤقتاً)",
                       color: "#EA4B71",
                       svg: (
                         <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
@@ -827,6 +1063,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {[
             {
+              icon: LayoutGrid,
+              accent: isDark ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/25" : "text-emerald-700 bg-emerald-50 border-emerald-200",
+              title: isEn ? "FGOM21 App Builder Studio" : "استوديو باني التطبيقات التفاعلي",
+              desc: isEn
+                ? "Build full responsive websites and apps with AI in seconds — live Desktop, Tablet & Mobile previews, DESIGN.md systems, interactive templates, plugins, and clean code export."
+                : "صمّم وابنِ مواقع وتطبيقات متكاملة بالذكاء الاصطناعي في ثوانٍ مع معاينة فورية للكمبيوتر والتابلت والجوال، أنظمة تصميم (DESIGN.md)، قوالب وإضافات جاهزة، وتصدير كود متجاوب لكل الأجهزة.",
+            },
+            {
               icon: Palette,
               accent: isDark ? "text-pink-400 bg-pink-500/10 border-pink-500/25" : "text-pink-700 bg-pink-50 border-pink-200",
               title: isEn ? "Interactive UI / UX Design Studio" : "استوديو تصميم UI / UX التفاعلي",
@@ -835,52 +1079,62 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 : "بيئة تصميم واجهات احترافية بالسحب والإفلات مع إطار جوال وآيباد حقيقي، تحكم فوري بالألوان ورموز التصميم، توليد واجهات بالذكاء الاصطناعي وتصدير كود نظيف.",
             },
             {
+              icon: Globe,
+              accent: isDark ? "text-cyan-400 bg-cyan-500/10 border-cyan-500/25" : "text-cyan-700 bg-cyan-50 border-cyan-200",
+              title: isEn ? "Ultra-Fast 12-Language Engine" : "الترجمة العالمية الفورية (12 لغة)",
+              desc: isEn
+                ? "Switch seamlessly across 12 world languages (Arabic, English, Japanese, German, French, Spanish, Chinese, Hindi & more) with parallel translation and 0ms instant cache."
+                : "بدّل لغة المنصة بالكامل بين 12 لغة عالمية (العربية، الإنجليزية، اليابانية، الألمانية، الفرنسية، الإسبانية، الصينية وغيرها) بمحرك ترجمة متوازي فائق السرعة وتخزين ذكي فوري.",
+            },
+            {
+              icon: KeyRound,
+              accent: isDark ? "text-indigo-400 bg-indigo-500/10 border-indigo-500/25" : "text-indigo-700 bg-indigo-50 border-indigo-200",
+              title: isEn ? "Multi-Provider AI & Custom API Keys" : "ربط مزودي الذكاء الاصطناعي والمفاتيح",
+              desc: isEn
+                ? "Connect Gemini, OpenAI, Anthropic, DeepSeek, OpenRouter, Mistral, or Groq — your configured key syncs automatically with both Chat and App Builder Studio."
+                : "اربط مفتاحك الخاص من Gemini أو OpenAI أو Anthropic أو DeepSeek أو OpenRouter أو Mistral أو Groq مع مزامنة فورية وتلقائية بين المنصة الرئيسية واستوديو باني التطبيقات.",
+            },
+            {
               icon: Radio,
               accent: isDark ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/25" : "text-emerald-700 bg-emerald-50 border-emerald-200",
               title: isEn ? "Live Mode (Voice + Screen + Camera)" : "البث المباشر لايف (صوت + شاشة + كاميرا)",
               desc: isEn
-                ? "Speak naturally with 4 curated studio voices while sharing your screen or camera live — all toggled from one clean bar."
+                ? "Speak naturally with 4 curated studio voices while sharing your screen or camera live — all toggled from one clean bar inside chat."
                 : "تحدّث بصوتك بطلاقة مع 4 أصوات احترافية مع تشغيل أو إطفاء مشاركة الشاشة والكاميرا من شريط واحد موحّد داخل الدردشة.",
-            },
-            {
-              icon: BarChart3,
-              accent: isDark ? "text-cyan-400 bg-cyan-500/10 border-cyan-500/25" : "text-cyan-700 bg-cyan-50 border-cyan-200",
-              title: isEn ? "Executive Analytics, Reports & Roadmaps" : "العقل التحليلي والتقارير والخرائط",
-              desc: isEn
-                ? "Deep data analysis, structured comparison tables, executive articles, and visual Mermaid roadmaps generated cleanly on demand."
-                : "تحليل بيانات عميق، جداول مقارنات احترافية، تقارير ومقالات كاملة، وخرائط طريق ومخططات بصرية تفاعلية بدون اختصار مخل.",
             },
             {
               icon: Search,
               accent: isDark ? "text-teal-400 bg-teal-500/10 border-teal-500/25" : "text-teal-700 bg-teal-50 border-teal-200",
-              title: isEn ? "Visual Web Search (Images + YouTube)" : "البحث البصري بالصور والفيديوهات",
+              title: isEn ? "Researcher Studio & Visual Search" : "استوديو الباحث الذكي والبحث البصري",
               desc: isEn
-                ? "Every search automatically surfaces high-res images, explanatory YouTube videos playable inline, and verified source links."
-                : "كل بحث يظهر تلقائياً صوراً حقيقية عالية الدقة، فيديوهات يوتيوب توضيحية تعمل داخل الدردشة، ومصادر وأدلة موثّقة.",
+                ? "Deep analytical reports, comparison tables, visual Mermaid roadmaps, high-res images, playable YouTube videos, and verified references."
+                : "تقارير تحليلية عميقة، جداول مقارنات، خرائط طريق بصرية، صور عالية الدقة، وفيديوهات يوتيوب توضيحية تعمل داخل الدردشة مع مصادر موثّقة.",
             },
             {
               icon: Box,
               accent: isDark ? "text-violet-400 bg-violet-500/10 border-violet-500/25" : "text-violet-700 bg-violet-50 border-violet-200",
-              title: isEn ? "Interactive 3D GitHub Explorer" : "مستعرض GitHub ثلاثي الأبعاد (3D)",
+              title: isEn ? "3D GitHub Explorer & VS Code Studio" : "مستعرض GitHub ثلاثي الأبعاد و VS Code",
               desc: isEn
-                ? "Explore any GitHub repository as an interactive 3D architecture graph — click any file to inspect its code and details."
-                : "استعرض أي مستودع GitHub كخريطة ثلاثية الأبعاد تفاعلية واضغط على أي ملف لعرض الكود وتفاصيله المعمارية فوراً.",
+                ? "Inspect any GitHub repository as an interactive 3D architecture graph and open the built-in VS Code workspace to explore and edit code instantly."
+                : "استعرض أي مستودع GitHub كخريطة ثلاثية الأبعاد تفاعلية واضغط على أي ملف لعرض الكود، مع محرر VS Code مدمج ومهيأ للتطوير الفوري.",
             },
             {
-              icon: Code2,
+              icon: ShieldCheck,
+              accent: isDark ? "text-sky-400 bg-sky-500/10 border-sky-500/25" : "text-sky-700 bg-sky-50 border-sky-200",
+              title: isEn ? "Advanced Security Audit & Code Scanner" : "مختبر فحص الأمان والشفرة البرمجية",
+              desc: isEn
+                ? "Real-time vulnerability scanning, secret leak detection, and security best-practice reports before you deploy your web or app project."
+                : "فحص أمني متقدم لاكتشاف الثغرات البرمجية وتسرب المفاتيح قبل النشر مع توصيات وحلول جاهزة لحماية مشاريعك.",
+            },
+            {
+              icon: PauseCircle,
               accent: isDark ? "text-amber-400 bg-amber-500/10 border-amber-500/25" : "text-amber-700 bg-amber-50 border-amber-200",
-              title: isEn ? "VS Code + n8n + Security Observatory" : "بيئة المطورين (VS Code + n8n + الأمان)",
+              badge: isEn ? "n8n Temporarily Paused" : "n8n متوقف مؤقتاً",
+              badgeType: "paused" as const,
+              title: isEn ? "n8n Automation & Instant Support" : "أتمتة n8n والدعم الفني الفوري",
               desc: isEn
-                ? "Integrated VS Code workspace, n8n workflow automation bridge, and real-time code security & vulnerability auditing."
-                : "استوديو VS Code مدمج، ربط مباشر مع أتمتة n8n السحابية، وفاحص أمان برمجي لاكتشاف الثغرات قبل النشر.",
-            },
-            {
-              icon: Headphones,
-              accent: isDark ? "text-rose-400 bg-rose-500/10 border-rose-500/25" : "text-rose-700 bg-rose-50 border-rose-200",
-              title: isEn ? "Instant Support & Email Receipts" : "دعم فني فوري وتذاكر بالبريد",
-              desc: isEn
-                ? "Built-in Nodemailer ticketing system delivering instant confirmation emails and fast technical responses."
-                : "نظام تذاكر دعم فني احترافي يرسل لك إيصال تأكيد فوري بتصميم فاخر على بريدك الإلكتروني ويحفظ طلبك بأمان.",
+                ? "The n8n cloud workflow automation module is temporarily paused for upgrades and maintenance. Meanwhile, our instant email ticketing & technical support remains active 24/7."
+                : "خدمة أتمتة n8n السحابية متوقفة مؤقتاً حالياً لأعمال التطوير والصيانة، بينما يظل نظام تذاكر الدعم الفني الفوري وإيصالات البريد يعمل على مدار الساعة.",
             },
           ].map((feat, idx) => {
             const Icon = feat.icon;
@@ -894,8 +1148,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 }`}
               >
                 <div>
-                  <div className={`w-11 h-11 rounded-xl border flex items-center justify-center mb-4 ${feat.accent}`}>
-                    <Icon className="w-5 h-5" />
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div className={`w-11 h-11 rounded-xl border flex items-center justify-center ${feat.accent}`}>
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    {feat.badge && (
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                          feat.badgeType === "paused"
+                            ? isDark
+                              ? "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
+                            : isDark
+                            ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        }`}
+                      >
+                        {feat.badge}
+                      </span>
+                    )}
                   </div>
                   <h3 className={`text-base sm:text-lg font-bold mb-2 ${isDark ? "text-white" : "text-[#1D1D1F]"}`}>{feat.title}</h3>
                   <p className={`text-xs sm:text-sm leading-relaxed font-medium ${isDark ? "text-neutral-400" : "text-[#4B5563]"}`}>{feat.desc}</p>
@@ -1087,22 +1358,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               them: "no" as const,
             },
             {
-              label: isEn ? "Interactive UI/UX Design Studio with Mobile Frame & AI Generation" : "استوديو تصميم UI / UX تفاعلي مع إطار جوال حقيقي وتوليد بالذكاء",
+              label: isEn ? "Interactive App Builder Studio (Mobile, Tablet & Desktop Preview)" : "استوديو باني التطبيقات التفاعلي (معاينة جوال وتابلت وكمبيوتر)",
               us: true,
               them: "no" as const,
             },
             {
-              label: isEn ? "Built-in VS Code, 3D GitHub & n8n in One Place" : "بيئة VS Code ومستعرض GitHub 3D وأتمتة n8n مدمجة",
+              label: isEn ? "Built-in VS Code, 3D GitHub & Security Audit (n8n Paused)" : "بيئة VS Code ومستعرض GitHub 3D وفحص الأمان (n8n متوقف مؤقتاً)",
               us: true,
               them: "no" as const,
             },
             {
-              label: isEn ? "Zero-Database Local Privacy (Chats Stay on Your Device)" : "خصوصية محلية كاملة (لا تُخزَّن محادثاتك في قواعد بيانات)",
+              label: isEn ? "Zero-Database Local Privacy & BYOK API Keys" : "خصوصية محلية كاملة وربط آمن لمفاتيح API الخاصة بك",
               us: true,
               them: "no" as const,
             },
             {
-              label: isEn ? "Native Arabic RTL & Full English Interface" : "واجهة عربية أصيلة 100% + دعم إنجليزي كامل",
+              label: isEn ? "Instant 12-Language World Interface (Native Arabic RTL)" : "واجهة عربية أصيلة 100% + ترجمة فورية لـ 12 لغة عالمية",
               us: true,
               them: "partial" as const,
             },
@@ -1198,7 +1469,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </li>
                 <li>
                   <a href="/pages/dev-studio.html" className={`transition-colors ${isDark ? "hover:text-emerald-400" : "hover:text-emerald-700"}`}>
-                    {isEn ? "VS Code, GitHub 3D & n8n" : "بيئة المطورين (VS Code • GitHub 3D)"}
+                    {isEn ? "VS Code, GitHub 3D & n8n (Paused)" : "بيئة المطورين (VS Code • GitHub 3D • n8n متوقف مؤقتاً)"}
                   </a>
                 </li>
                 <li>
@@ -1289,7 +1560,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           <div className={`pt-6 flex items-center justify-center sm:justify-between flex-wrap gap-3 text-[11px] font-semibold ${isDark ? "text-neutral-500" : "text-[#475569]"}`}>
             <div>© 2026 FGOM21 AI — {isEn ? "All rights reserved." : "جميع الحقوق محفوظة."}</div>
-            <div dir="ltr" className="font-mono text-[11px] opacity-80">FGOM21 AI • v2.0</div>
+            <div dir="ltr" className="font-mono text-[11px] opacity-80">FGOM21 AI • v2.1</div>
           </div>
         </div>
       </footer>

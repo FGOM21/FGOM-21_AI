@@ -14,6 +14,13 @@ interface StorySectionProps {
   language?: "ar" | "en";
 }
 
+const SaudiFlagSvg: React.FC = () => (
+  <svg viewBox="0 0 24 16" className="w-4 h-3 rounded-[2px] inline-block shrink-0 shadow-xs" aria-label="Saudi Arabia">
+    <rect width="24" height="16" fill="#006C35" rx="2" />
+    <path d="M5.5 6.2h13M7 8.4h10M6 11.4h11.5l1.2-1.1" stroke="#FFFFFF" strokeWidth="1.25" strokeLinecap="round" fill="none" />
+  </svg>
+);
+
 export const StorySection: React.FC<StorySectionProps> = ({ language = "ar" }) => {
   const isEn = language === "en";
 
@@ -45,8 +52,9 @@ export const StorySection: React.FC<StorySectionProps> = ({ language = "ar" }) =
               </div>
               <p className="text-xs sm:text-sm text-emerald-300/90 font-semibold">
                 {isEn
-                  ? "Software & Web Developer • Cybersecurity Enthusiast 🇸🇦"
-                  : "مبرمج ومطوّر ويب • هاوي الأمن السيبراني 🇸🇦"}
+                  ? "Web Developer & Programmer • Cybersecurity Enthusiast"
+                  : "مبرمج ومطوّر ويب • هاوي الأمن السيبراني"}
+                <SaudiFlagSvg />
               </p>
             </div>
           </div>
@@ -194,8 +202,9 @@ export const StorySection: React.FC<StorySectionProps> = ({ language = "ar" }) =
           </div>
           <div className="pt-3 border-t border-neutral-800/80 text-[11px] text-amber-300 font-semibold flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>
-              {isEn ? "Arab Tech Craftsmanship with Global Ambition 🇸🇦" : "صناعة تقنية عربية بطموح عالمي 🇸🇦"}
+            <span className="inline-flex items-center gap-1.5">
+              <span>{isEn ? "Arab Tech Craftsmanship with Global Ambition" : "صناعة تقنية عربية بطموح عالمي"}</span>
+              <SaudiFlagSvg />
             </span>
           </div>
         </div>
@@ -219,7 +228,10 @@ export const StorySection: React.FC<StorySectionProps> = ({ language = "ar" }) =
         </div>
         <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
           <Globe2 className="w-4 h-4" />
-          <span>{isEn ? "Saudi Arabia 🇸🇦" : "المملكة العربية السعودية 🇸🇦"}</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span>{isEn ? "Saudi Arabia" : "المملكة العربية السعودية"}</span>
+            <SaudiFlagSvg />
+          </span>
         </div>
       </div>
     </div>

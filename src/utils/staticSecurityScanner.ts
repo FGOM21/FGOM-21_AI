@@ -120,6 +120,76 @@ const OWASP_RULES: ScannerRule[] = [
     fixRecommendation:
       "أبقِ التحقق من شهادات SSL مفعّلاً دائماً، وحدد النطاقات الموثوقة فقط في إعدادات CORS.",
   },
+  // Gitleaks - Cloud & Private Key Leaks
+  {
+    id: "gitleaks-cloud-keys",
+    title: "تسريب مفتاح سحابي أو مفتاح خاص (Gitleaks Secret Leak)",
+    severity: "critical",
+    owasp: "OWASP A02:2021",
+    cwe: "CWE-798",
+    pattern:
+      /(AKIA[0-9A-Z]{16}|sk_live_[0-9a-zA-Z]{16,}|xox[baprs]-[0-9a-zA-Z-]{10,}|github_pat_[0-9a-zA-Z_]{20,}|-----BEGIN\s+(?:RSA|EC|DSA|OPENSSH|PGP)?\s*PRIVATE KEY-----)/,
+    explanation:
+      "اكتشف محرك Gitleaks مفتاحاً سحابياً حقيقياً (AWS / Stripe / Slack / GitHub PAT / Private Key) مضمّناً داخل الكود.",
+    fixRecommendation:
+      "أزل المفتاح فوراً، قم بتدويره (Revoke & Rotate) من لوحة المزوّد، وخزّنه حصراً في متغيرات البيئة الآمنة.",
+  },
+  // Mozilla no-unsanitized - DOM XSS (insertAdjacentHTML / javascript: URI)
+  {
+    id: "mozilla-no-unsanitized",
+    title: "حقن DOM غير معقّم أو رابط javascript: (Mozilla No-Unsanitized)",
+    severity: "high",
+    owasp: "OWASP A03:2021",
+    cwe: "CWE-79",
+    pattern:
+      /(\.insertAdjacentHTML\s*\(|javascript\s*:\s*|href\s*=\s*["']?\s*\+\s*\w+)/i,
+    explanation:
+      "استخدام insertAdjacentHTML أو تمرير رابط غير مفحوص (قد يبدأ بـ javascript:) يسمح بتنفيذ سكربتات خبيثة مباشرة في المتصفح.",
+    fixRecommendation:
+      "استخدم DOMPurify.sanitize() لتعقيم أي HTML ديناميكي، وتحقق من أن الروابط تبدأ حصراً بـ https:// أو http://.",
+  },
+  // Ruff / Bandit - Python Command Injection & Unsafe Deserialization
+  {
+    id: "ruff-bandit-python",
+    title: "ثغرة تنفيذ أوامر أو فك تسلسل غير آمن في بايثون (Ruff / Bandit)",
+    severity: "critical",
+    owasp: "OWASP A03:2021",
+    cwe: "CWE-78",
+    pattern:
+      /(subprocess\.\w+\s*\([^)]*shell\s*=\s*True|\bos\.system\s*\(|\bpickle\.loads?\s*\(|\byaml\.load\s*\((?!.*SafeLoader))/i,
+    explanation:
+      "استخدام subprocess مع shell=True أو os.system أو pickle.loads أو yaml.load غير الآمن يتيح تنفيذ أوامر عشوائية على السيرفر (RCE).",
+    fixRecommendation:
+      "استخدم subprocess.run([...], shell=False) مع مصفوفة معاملات، واستبدل yaml.load بـ yaml.safe_load، وتجنب pickle للبيانات غير الموثوقة.",
+  },
+  // ESLint Security - ReDoS & Prototype Pollution
+  {
+    id: "eslint-security-proto-redos",
+    title: "ثغرة تلوث النموذج الأولي أو ReDoS (ESLint Security)",
+    severity: "high",
+    owasp: "OWASP A08:2021",
+    cwe: "CWE-1321",
+    pattern:
+      /(__proto__|constructor\.prototype|new\s+RegExp\s*\(\s*(?:req\.|input|user|query|param))/i,
+    explanation:
+      "التعديل على __proto__ يعرّض التطبيق لتلوث الكائنات (Prototype Pollution)، وبناء RegExp من مدخلات المستخدم يسبب هجوم ReDoS لتجميد السيرفر.",
+    fixRecommendation:
+      "استخدم Object.create(null) أو Map بدلاً من الكائنات العادية للمفاتيح الديناميكية، ولا تمرّر مدخلات المستخدم مباشرة إلى new RegExp().",
+  },
+  // Semgrep OWASP - Weak Cryptography (MD5 / SHA1)
+  {
+    id: "semgrep-weak-crypto",
+    title: "خوارزمية تشفير أو تجزئة ضعيفة (MD5 / SHA1)",
+    severity: "medium",
+    owasp: "OWASP A02:2021",
+    cwe: "CWE-327",
+    pattern:
+      /(createHash\s*\(\s*["'`](md5|sha1)["'`]\s*\)|hashlib\.(md5|sha1)\s*\()/i,
+    explanation:
+      "خوارزميات MD5 وSHA1 مكسورة أمنياً ولا تصلح لتشفير كلمات المرور أو التواقيع الحساسة.",
+    fixRecommendation:
+      "استخدم SHA-256/SHA-512 للتحقق من السلامة، واستخدم Argon2 أو bcrypt أو scrypt لتجزئة كلمات المرور.",
+  },
   // A09:2021 - Logging Sensitive Data
   {
     id: "sensitive-logging",

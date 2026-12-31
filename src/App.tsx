@@ -25,6 +25,10 @@ import {
   Check,
   X,
   PanelRight,
+  Image as ImageIcon,
+  Smartphone,
+  Square,
+  RectangleHorizontal,
 } from "lucide-react";
 import { useLiveChatEngine, LIVE_STUDIO_VOICES } from "./hooks/useLiveChatEngine";
 import {
@@ -68,6 +72,9 @@ const SecurityAuditModal = lazy(() => import("./components/SecurityAuditModal").
 const GitHubInspectorModal = lazy(() => import("./components/GitHubInspectorModal").then((m) => ({ default: m.GitHubInspectorModal })));
 const InteractiveFlowMapModal = lazy(() => import("./components/InteractiveFlowMapModal").then((m) => ({ default: m.InteractiveFlowMapModal })));
 const DeploymentHubModal = lazy(() => import("./components/DeploymentHubModal").then((m) => ({ default: m.DeploymentHubModal })));
+const ImageStudio = lazy(() => import("./components/ImageStudio").then((m) => ({ default: m.ImageStudio })));
+const ResearcherStudio = lazy(() => import("./components/ResearcherStudio").then((m) => ({ default: m.ResearcherStudio })));
+import { AppBuilderStudio } from "./components/AppBuilderStudio";
 const UiUxStudioModal = lazy(() => import("./components/UiUxStudioModal").then((m) => ({ default: m.UiUxStudioModal })));
 const OnboardingGuideModal = lazy(() => import("./components/OnboardingGuideModal").then((m) => ({ default: m.OnboardingGuideModal })));
 const EcosystemLinksModal = lazy(() => import("./components/EcosystemLinksModal").then((m) => ({ default: m.EcosystemLinksModal })));
@@ -169,18 +176,18 @@ export default function App() {
   const [deploymentHubPath, setDeploymentHubPath] = useState<"hosting" | "database" | "accounts">("hosting");
   const [flowMapOpen, setFlowMapOpen] = useState(false);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [imageStudioOpen, setImageStudioOpen] = useState(false);
+  const [researcherOpen, setResearcherOpen] = useState(false);
+  const [appBuilderOpen, setAppBuilderOpen] = useState(false);
+  const [activeStudioSessionId, setActiveStudioSessionId] = useState<string | null>(null);
+  const [activeResearchSessionId, setActiveResearchSessionId] = useState<string | null>(null);
+  const [activeAppSessionId, setActiveAppSessionId] = useState<string | null>(null);
   const [voicePickerOpen, setVoicePickerOpen] = useState(false);
   const plusMenuRef = useRef<HTMLDivElement | null>(null);
   const voicePickerRef = useRef<HTMLDivElement | null>(null);
   const [guideModalOpen, setGuideModalOpen] = useState(false);
   const [ecosystemModalOpen, setEcosystemModalOpen] = useState(false);
-  const [showSplash, setShowSplash] = useState(() => {
-    try {
-      return !sessionStorage.getItem("fgom21_splash_viewed");
-    } catch (_) {
-      return false;
-    }
-  });
+  const [showSplash, setShowSplash] = useState(true);
 
   // Sync document language & RTL/LTR direction from user settings
   useEffect(() => {
@@ -1149,9 +1156,45 @@ export default function App() {
       {/* Sidebar with Chat Sessions */}
       <Sidebar
         sessions={sessions}
-        currentSessionId={currentSessionId}
-        onSelectSession={(id) => setCurrentSessionIdState(id)}
-        onNewChat={handleNewChat}
+        currentSessionId={
+          imageStudioOpen
+            ? activeStudioSessionId
+            : researcherOpen
+            ? activeResearchSessionId
+            : appBuilderOpen
+            ? activeAppSessionId
+            : currentSessionId
+        }
+        onSelectSession={(id) => {
+          const picked = sessions.find((s) => s.id === id);
+          if (picked?.kind === "image") {
+            setResearcherOpen(false);
+            setAppBuilderOpen(false);
+            setActiveStudioSessionId(id);
+            setImageStudioOpen(true);
+          } else if (picked?.kind === "research") {
+            setImageStudioOpen(false);
+            setAppBuilderOpen(false);
+            setActiveResearchSessionId(id);
+            setResearcherOpen(true);
+          } else if (picked?.kind === "app") {
+            setImageStudioOpen(false);
+            setResearcherOpen(false);
+            setActiveAppSessionId(id);
+            setAppBuilderOpen(true);
+          } else {
+            setResearcherOpen(false);
+            setImageStudioOpen(false);
+            setAppBuilderOpen(false);
+            setCurrentSessionIdState(id);
+          }
+        }}
+        onNewChat={() => {
+          setImageStudioOpen(false);
+          setResearcherOpen(false);
+          setAppBuilderOpen(false);
+          handleNewChat();
+        }}
         onDeleteSession={handleDeleteSession}
         onRenameSession={handleRenameSession}
         onClearAllSessions={handleClearAllSessions}
@@ -1172,6 +1215,27 @@ export default function App() {
           setDeploymentHubOpen(true);
         }}
         onOpenUiUx={() => setUiUxModalOpen(true)}
+        onOpenImageStudio={() => {
+          setResearcherOpen(false);
+          setAppBuilderOpen(false);
+          setActiveStudioSessionId(`studio_${Date.now()}`);
+          setImageStudioOpen(true);
+        }}
+        isImageStudioActive={imageStudioOpen}
+        onOpenResearcher={() => {
+          setImageStudioOpen(false);
+          setAppBuilderOpen(false);
+          setActiveResearchSessionId(`research_${Date.now()}`);
+          setResearcherOpen(true);
+        }}
+        isResearcherActive={researcherOpen}
+        onOpenAppBuilder={() => {
+          setImageStudioOpen(false);
+          setResearcherOpen(false);
+          setActiveAppSessionId(`app_${Date.now()}`);
+          setAppBuilderOpen(true);
+        }}
+        isAppBuilderActive={appBuilderOpen}
         onOpenGuide={() => setGuideModalOpen(true)}
         desktopCollapsed={desktopSidebarCollapsed}
         onToggleDesktopCollapse={() => setDesktopSidebarCollapsed((v) => !v)}
@@ -1202,7 +1266,15 @@ export default function App() {
           onSelectModel={(modelId) => setActiveModel(modelId)}
           developerMode={developerMode}
           onToggleDeveloperMode={() => setDeveloperMode(!developerMode)}
-          chatTitle={currentSession?.title || (isEn ? "New Coding Chat" : "محادثة برمجية جديدة")}
+          chatTitle={
+            imageStudioOpen
+              ? isEn ? "FGOM21 Image Studio" : "استوديو FGOM21 للصور"
+              : researcherOpen
+              ? isEn ? "FGOM21 Researcher" : "الباحث الذكي — FGOM21"
+              : appBuilderOpen
+              ? isEn ? "FGOM21 App Builder" : "باني التطبيقات — FGOM21"
+              : currentSession?.title || (isEn ? "New Coding Chat" : "محادثة برمجية جديدة")
+          }
           onExportMarkdown={() => currentSession && exportSessionMarkdown(currentSession)}
           onClearChat={handleClearCurrentChat}
           hasMessages={messages.length > 0}
@@ -1229,6 +1301,120 @@ export default function App() {
           )}
         />
 
+        {/* Workspace Body: Switches smoothly in-place between App Builder (always preloaded/keep-alive), Image Studio, Researcher, & Main Chat */}
+        <AppBuilderStudio
+          isOpen={appBuilderOpen}
+          onClose={() => setAppBuilderOpen(false)}
+          language={uiLang}
+          userSettings={settings}
+          sessionId={activeAppSessionId}
+          initialProject={
+            sessions.find((s) => s.id === activeAppSessionId && s.kind === "app")?.appBuilderData || null
+          }
+          onSaveSession={(appId, title, appBuilderData) => {
+            setActiveAppSessionId(appId);
+            setSessions((prev) => {
+              const now = Date.now();
+              const exists = prev.some((s) => s.id === appId);
+              if (exists) {
+                return prev.map((s) =>
+                  s.id === appId ? { ...s, title, updatedAt: now, kind: "app", appBuilderData } : s
+                );
+              }
+              const newAppSession: ChatSession = {
+                id: appId,
+                title,
+                createdAt: now,
+                updatedAt: now,
+                model: "fgom21-app-builder",
+                developerMode: false,
+                messages: [],
+                kind: "app",
+                appBuilderData,
+              };
+              return [newAppSession, ...prev];
+            });
+          }}
+        />
+        {appBuilderOpen ? null : researcherOpen ? (
+          <Suspense fallback={null}>
+            <ResearcherStudio
+              isOpen={true}
+              onClose={() => setResearcherOpen(false)}
+              language={uiLang}
+              sessionId={activeResearchSessionId}
+              initialData={
+                sessions.find((s) => s.id === activeResearchSessionId && s.kind === "research")?.researchData || null
+              }
+              onSaveSession={(researchId, title, researchData) => {
+                setActiveResearchSessionId(researchId);
+                setSessions((prev) => {
+                  const now = Date.now();
+                  const exists = prev.some((s) => s.id === researchId);
+                  if (exists) {
+                    return prev.map((s) =>
+                      s.id === researchId
+                        ? { ...s, title, updatedAt: now, kind: "research", researchData }
+                        : s
+                    );
+                  }
+                  const newResearchSession: ChatSession = {
+                    id: researchId,
+                    title,
+                    createdAt: now,
+                    updatedAt: now,
+                    model: "fgom21-researcher",
+                    developerMode: false,
+                    messages: [],
+                    kind: "research",
+                    researchData,
+                  };
+                  return [newResearchSession, ...prev];
+                });
+              }}
+            />
+          </Suspense>
+        ) : imageStudioOpen ? (
+          <Suspense fallback={null}>
+            <ImageStudio
+              isOpen={true}
+              onClose={() => setImageStudioOpen(false)}
+              language={uiLang}
+              sessionId={activeStudioSessionId}
+              initialMessages={
+                sessions.find((s) => s.id === activeStudioSessionId && s.kind === "image")?.studioMessages || []
+              }
+              onSaveSession={(studioId, title, studioMessages) => {
+                setActiveStudioSessionId(studioId);
+                setSessions((prev) => {
+                  const now = Date.now();
+                  const exists = prev.some((s) => s.id === studioId);
+                  if (exists) {
+                    return prev.map((s) =>
+                      s.id === studioId
+                        ? { ...s, title: s.title || title, updatedAt: now, kind: "image", studioMessages }
+                        : s
+                    );
+                  }
+                  const newStudioSession: ChatSession = {
+                    id: studioId,
+                    title,
+                    createdAt: now,
+                    updatedAt: now,
+                    model: "fgom21-studio",
+                    developerMode: false,
+                    messages: [],
+                    kind: "image",
+                    studioMessages,
+                  };
+                  return [newStudioSession, ...prev];
+                });
+              }}
+              onNewStudioSession={() => setActiveStudioSessionId(`studio_${Date.now()}`)}
+            />
+          </Suspense>
+        ) : (
+          <>
         {/* Developer Mode Banner Notification */}
         {developerMode && (
           <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 flex items-center justify-between text-xs text-amber-300">
@@ -1273,6 +1459,7 @@ export default function App() {
                     message={message}
                     fontSize={fontSize}
                     language={uiLang}
+                    onOpenImageStudio={undefined}
                     onRunInSandbox={(code, lang) => {
                       if (lang === "css") {
                         setSandboxInitialCode({ html: `<div class="card">اختبار تنسيق CSS</div>`, css: code, js: "" });
@@ -1858,6 +2045,8 @@ export default function App() {
             )}
           </div>
         </div>
+          </>
+        )}
       </main>
 
       <Suspense fallback={null}>

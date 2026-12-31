@@ -46,9 +46,11 @@ import {
   LogOut,
   Sun,
   Moon,
+  ChevronDown,
 } from "lucide-react";
 import { AppSettings, ModelInfo, AIProviderId, CustomApiKeys, ChatSession } from "../types";
 import { AI_PROVIDERS } from "../data/providers";
+import { WORLD_LANGUAGES, getSavedWorldLanguage, saveWorldLanguage } from "../data/languages";
 import { StorySection } from "./StorySection";
 import { BrandLogo, getStoredCustomLogo, setStoredCustomLogo } from "./BrandLogo";
 import {
@@ -100,8 +102,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   );
   const [customSystemPrompt, setCustomSystemPrompt] = useState(settings.customSystemPrompt || "");
 
-  // Active Tab: Keys, Backups, GitHub Repo, Support, Site Policy, or Founder Story
-  const [activeTab, setActiveTab] = useState<"keys" | "backup" | "repo" | "support" | "privacy" | "story">("keys");
+  // Active Tab: Keys, Appearance & Language, Backups, GitHub Repo, Support, Site Policy, or Founder Story
+  const [activeTab, setActiveTab] = useState<"keys" | "appearance" | "backup" | "repo" | "support" | "privacy" | "story">("keys");
+  const [worldLang, setWorldLang] = useState<string>(() => getSavedWorldLanguage() || (settings.language === "en" ? "en" : "ar"));
   const [restoreMode, setRestoreMode] = useState<"merge" | "replace">("merge");
   const [backupFeedback, setBackupFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [generatedCode60, setGeneratedCode60] = useState<string>(() => getSavedRecoveryCode());
@@ -484,6 +487,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
     },
     {
+      id: "appearance" as const,
+      label: isEn ? "Appearance & Language" : "المظهر واللغة",
+      icon: Globe,
+      title: isEn ? "Appearance & Platform Languages" : "المظهر ولغات المنصة",
+      subtitle: isEn
+        ? "Switch between Day/Night themes and pick your preferred language"
+        : "بدّل بين الوضع الصباحي والليلي واختر لغتك المفضلة",
+      badge: "",
+      accent: "text-amber-400 bg-amber-500/10 border-amber-500/20",
+    },
+    {
       id: "backup" as const,
       label: isEn ? "Chat Backups" : "النسخ الاحتياطي",
       icon: HardDrive,
@@ -549,7 +563,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }> = [
     {
       heading: isEn ? "Platform & AI" : "المنصة والذكاء",
-      items: ["keys", "backup"],
+      items: ["keys", "appearance", "backup"],
     },
     {
       heading: isEn ? "Project & Open Source" : "المشروع والمجتمع",
@@ -587,21 +601,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Search Box */}
-          <div className="px-4 pb-4">
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-neutral-900/90 border border-neutral-800 focus-within:border-emerald-500/50 transition-colors">
+          <div className="px-4 pb-5">
+            <div className="settings-search-pill flex items-center gap-2.5 px-3.5 py-2.5 rounded-full bg-neutral-900/90 border border-neutral-800 focus-within:border-emerald-500/50 transition-colors">
               <Search className="w-4 h-4 text-neutral-500 shrink-0" />
               <input
                 type="text"
                 value={settingsSearch}
                 onChange={(e) => setSettingsSearch(e.target.value)}
                 placeholder={isEn ? "Search settings..." : "البحث في الإعدادات..."}
-                className="w-full bg-transparent text-xs text-neutral-100 placeholder-neutral-500 outline-none"
+                className="settings-search-input w-full bg-transparent text-xs text-neutral-100 placeholder-neutral-500 outline-none border-none"
               />
             </div>
           </div>
 
           {/* Grouped Sidebar Navigation */}
-          <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-5">
+          <nav className="flex-1 overflow-y-auto px-3.5 pb-6 space-y-6">
             {sidebarGroups.map((group) => {
               const visibleTabs = group.items
                 .map((id) => modalTabs.find((t) => t.id === id))
@@ -617,8 +631,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               if (visibleTabs.length === 0) return null;
 
               return (
-                <div key={group.heading} className="space-y-1">
-                  <div className="px-3 pb-1 text-[11px] font-bold text-neutral-500">
+                <div key={group.heading} className="space-y-1.5">
+                  <div className="px-3 pb-1 text-[11px] font-extrabold tracking-wide text-neutral-500">
                     {group.heading}
                   </div>
                   {visibleTabs.map((tab) => {
@@ -629,10 +643,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         key={tab.id}
                         type="button"
                         onClick={() => setActiveTab(tab.id)}
-                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                           isActive
-                            ? "bg-neutral-800/90 text-white shadow-xs"
-                            : "text-neutral-400 hover:bg-neutral-900/80 hover:text-neutral-100"
+                            ? "settings-nav-active bg-neutral-800/95 border-neutral-700/80 text-white shadow-sm"
+                            : "border-transparent text-neutral-400 hover:bg-neutral-900/80 hover:text-neutral-100"
                         }`}
                       >
                         <TabIcon className={`w-4 h-4 shrink-0 ${isActive ? "text-emerald-400" : "text-neutral-400"}`} />
@@ -645,78 +659,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             })}
           </nav>
 
-          {/* Sidebar Bottom: Theme Switcher + Language Switcher + Exit */}
-          <div className="p-4 border-t border-neutral-800/80 space-y-3">
-            {/* Day / Night Theme Switcher */}
-            <div className="flex items-center justify-between gap-2 px-1">
-              <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1.5">
-                {theme === "light" ? (
-                  <Sun className="w-3.5 h-3.5 text-amber-500" />
-                ) : (
-                  <Moon className="w-3.5 h-3.5 text-neutral-400" />
-                )}
-                <span>{isEn ? "Appearance" : "المظهر"}</span>
-              </span>
-              <div className="flex items-center rounded-xl bg-neutral-900 border border-neutral-800 p-0.5 text-[11px] font-bold">
-                <button
-                  type="button"
-                  onClick={() => handleToggleTheme("light")}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                    theme === "light"
-                      ? "bg-amber-500/20 text-amber-400 shadow-xs"
-                      : "text-neutral-400 hover:text-neutral-200"
-                  }`}
-                >
-                  <Sun className="w-3 h-3" />
-                  <span>{isEn ? "Day" : "صباحي"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleToggleTheme("dark")}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                    theme === "dark"
-                      ? "bg-emerald-500/20 text-emerald-300 shadow-xs"
-                      : "text-neutral-400 hover:text-neutral-200"
-                  }`}
-                >
-                  <Moon className="w-3 h-3" />
-                  <span>{isEn ? "Night" : "ليلي"}</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 px-1">
-              <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-neutral-500" />
-                <span>{isEn ? "Language" : "اللغة"}</span>
-              </span>
-              <div className="flex items-center rounded-xl bg-neutral-900 border border-neutral-800 p-0.5 text-[11px] font-bold">
-                <button
-                  type="button"
-                  onClick={() => handleToggleLanguage("ar")}
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                    language === "ar"
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : "text-neutral-400 hover:text-neutral-200"
-                  }`}
-                >
-                  عربي
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleToggleLanguage("en")}
-                  className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                    language === "en"
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : "text-neutral-400 hover:text-neutral-200"
-                  }`}
-                >
-                  EN
-                </button>
-              </div>
-            </div>
-
-            {onExitToHome && (
+          {/* Sidebar Bottom: Clean Exit Button Only (Appearance & Language now has its own dedicated tab) */}
+          {onExitToHome && (
+            <div className="p-4 border-t border-neutral-800/80">
               <button
                 type="button"
                 onClick={() => {
@@ -728,8 +673,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <LogOut className="w-3.5 h-3.5 shrink-0" />
                 <span>{isEn ? "Exit to Home Page" : "خروج للصفحة الرئيسية"}</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </aside>
 
         {/* Mobile Slide-Over Sidebar Drawer with Smooth Spring Animation */}
@@ -770,20 +715,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </button>
               </div>
 
-              <div className="p-4 pb-3">
-                <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-neutral-900/90 border border-neutral-800 focus-within:border-emerald-500/50">
+              <div className="p-4 pb-4">
+                <div className="settings-search-pill flex items-center gap-2.5 px-3.5 py-2.5 rounded-full bg-neutral-900/90 border border-neutral-800 focus-within:border-emerald-500/50">
                   <Search className="w-4 h-4 text-neutral-500 shrink-0" />
                   <input
                     type="text"
                     value={settingsSearch}
                     onChange={(e) => setSettingsSearch(e.target.value)}
                     placeholder={isEn ? "Search settings..." : "البحث في الإعدادات..."}
-                    className="w-full bg-transparent text-xs text-neutral-100 placeholder-neutral-500 outline-none"
+                    className="settings-search-input w-full bg-transparent text-xs text-neutral-100 placeholder-neutral-500 outline-none border-none"
                   />
                 </div>
               </div>
 
-              <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-5">
+              <nav className="flex-1 overflow-y-auto px-3.5 pb-6 space-y-6">
                 {sidebarGroups.map((group) => {
                   const visibleTabs = group.items
                     .map((id) => modalTabs.find((t) => t.id === id))
@@ -797,8 +742,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     );
                   if (visibleTabs.length === 0) return null;
                   return (
-                    <div key={group.heading} className="space-y-1">
-                      <div className="px-3 pb-1 text-[11px] font-bold text-neutral-500">
+                    <div key={group.heading} className="space-y-1.5">
+                      <div className="px-3 pb-1 text-[11px] font-extrabold tracking-wide text-neutral-500">
                         {group.heading}
                       </div>
                       {visibleTabs.map((tab) => {
@@ -812,10 +757,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               setActiveTab(tab.id);
                               setMobileSidebarOpen(false);
                             }}
-                            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                               isActive
-                                ? "bg-neutral-800/90 text-white shadow-xs"
-                                : "text-neutral-400 hover:bg-neutral-900/80 hover:text-neutral-100"
+                                ? "settings-nav-active bg-neutral-800/95 border-neutral-700/80 text-white shadow-sm"
+                                : "border-transparent text-neutral-400 hover:bg-neutral-900/80 hover:text-neutral-100"
                             }`}
                           >
                             <TabIcon className={`w-4 h-4 shrink-0 ${isActive ? "text-emerald-400" : "text-neutral-400"}`} />
@@ -829,75 +774,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </nav>
 
               <div className="p-4 border-t border-neutral-800/80 space-y-3">
-                {/* Mobile Day / Night Theme Switcher */}
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1.5">
-                    {theme === "light" ? (
-                      <Sun className="w-3.5 h-3.5 text-amber-500" />
-                    ) : (
-                      <Moon className="w-3.5 h-3.5 text-neutral-400" />
-                    )}
-                    <span>{isEn ? "Appearance" : "المظهر"}</span>
-                  </span>
-                  <div className="flex items-center rounded-xl bg-neutral-900 border border-neutral-800 p-0.5 text-[11px] font-bold">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleTheme("light")}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                        theme === "light"
-                          ? "bg-amber-500/20 text-amber-400 shadow-xs"
-                          : "text-neutral-400 hover:text-neutral-200"
-                      }`}
-                    >
-                      <Sun className="w-3 h-3" />
-                      <span>{isEn ? "Day" : "صباحي"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleTheme("dark")}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                        theme === "dark"
-                          ? "bg-emerald-500/20 text-emerald-300 shadow-xs"
-                          : "text-neutral-400 hover:text-neutral-200"
-                      }`}
-                    >
-                      <Moon className="w-3 h-3" />
-                      <span>{isEn ? "Night" : "ليلي"}</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-neutral-500" />
-                    <span>{isEn ? "Language" : "اللغة"}</span>
-                  </span>
-                  <div className="flex items-center rounded-xl bg-neutral-900 border border-neutral-800 p-0.5 text-[11px] font-bold">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleLanguage("ar")}
-                      className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                        language === "ar"
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : "text-neutral-400 hover:text-neutral-200"
-                      }`}
-                    >
-                      عربي
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleLanguage("en")}
-                      className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                        language === "en"
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : "text-neutral-400 hover:text-neutral-200"
-                      }`}
-                    >
-                      EN
-                    </button>
-                  </div>
-                </div>
-
                 {onExitToHome && (
                   <button
                     type="button"
@@ -920,8 +796,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Main Right/Left Content Column */}
         <div className="flex-1 min-w-0 flex flex-col bg-neutral-950 overflow-hidden">
-          {/* Top Header */}
-          <div className="flex items-center justify-between gap-2.5 px-3.5 sm:px-8 py-3.5 sm:py-4 border-b border-neutral-800/80 bg-neutral-950/95 shrink-0">
+          {/* Top Header — Aligned identically to content cards via max-w-5xl mx-auto */}
+          <div className="border-b border-neutral-800/80 bg-neutral-950/95 shrink-0">
+            <div className="max-w-5xl mx-auto w-full flex items-center justify-between gap-2.5 px-4 sm:px-6 py-3.5 sm:py-4">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               {/* Mobile-Only Sidebar Menu Button */}
               <button
@@ -943,9 +820,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <span className="sm:hidden">{currentTabInfo.label}</span>
                     <span className="hidden sm:inline">{currentTabInfo.title}</span>
                   </h2>
-                  <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-bold rounded-md bg-neutral-900 text-[#00E676] border border-emerald-500/30 shrink-0">
-                    {currentTabInfo.badge}
-                  </span>
+                  {currentTabInfo.badge && (
+                    <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-bold rounded-md bg-neutral-900 text-[#00E676] border border-emerald-500/30 shrink-0">
+                      {currentTabInfo.badge}
+                    </span>
+                  )}
                 </div>
                 <p className="hidden sm:block text-xs text-neutral-400 mt-0.5 leading-relaxed line-clamp-1">
                   {currentTabInfo.subtitle}
@@ -962,11 +841,126 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             >
               <X className="w-4 h-4" />
             </button>
+            </div>
           </div>
 
-          {/* Content Body */}
-          <div className="flex-1 overflow-y-auto pt-7 pb-6 px-4 sm:p-6 lg:p-8 text-sm text-neutral-300">
-            <div className="max-w-4xl mx-auto w-full space-y-6">
+          {/* Content Body — Unified max-w-5xl alignment + pb-28 clearance */}
+          <div className="flex-1 overflow-y-auto pt-6 pb-28 px-4 sm:px-6 text-sm text-neutral-300">
+            <div className="max-w-5xl mx-auto w-full space-y-6">
+          {activeTab === "appearance" && (
+            <div className="space-y-6 animate-in fade-in duration-150">
+              {/* Section 1: Theme Appearance Cards */}
+              <div className="p-5 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-4">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-extrabold text-neutral-100 flex items-center gap-2">
+                    {theme === "light" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-emerald-400" />}
+                    <span>{isEn ? "Platform Theme" : "مظهر المنصة"}</span>
+                  </h3>
+                  <p className="text-xs text-neutral-400">
+                    {isEn
+                      ? "Choose your preferred visual mode across the entire FGOM21 AI workspace."
+                      : "اختر المظهر المريح لعينيك في كامل منصة FGOM21 AI."}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleTheme("dark")}
+                    className={`p-4 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                      theme === "dark"
+                        ? "bg-emerald-500/12 border-emerald-500/50 shadow-sm"
+                        : "bg-neutral-950/70 border-neutral-800 hover:border-neutral-700"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#09090b] border border-neutral-700 flex items-center justify-center shrink-0">
+                        <Moon className="w-5 h-5 text-emerald-400" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-bold text-neutral-100">
+                          {isEn ? "Night Mode (Dark)" : "الوضع الليلي (داكن)"}
+                        </div>
+                        <div className="text-[11px] text-neutral-400">
+                          {isEn ? "Deep obsidian & emerald precision" : "داكن فخم ومريح للبرمجة الطويلة"}
+                        </div>
+                      </div>
+                    </div>
+                    {theme === "dark" && <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleTheme("light")}
+                    className={`p-4 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                      theme === "light"
+                        ? "bg-amber-500/12 border-amber-500/50 shadow-sm"
+                        : "bg-neutral-950/70 border-neutral-800 hover:border-neutral-700"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-white border border-slate-300 flex items-center justify-center shrink-0">
+                        <Sun className="w-5 h-5 text-amber-500" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-bold text-neutral-100">
+                          {isEn ? "Day Mode (Light)" : "الوضع الصباحي (فاتح)"}
+                        </div>
+                        <div className="text-[11px] text-neutral-400">
+                          {isEn ? "Crisp clean paper contrast" : "واجهة نهارية صافية وواضحة"}
+                        </div>
+                      </div>
+                    </div>
+                    {theme === "light" && <CheckCircle2 className="w-5 h-5 text-amber-500 shrink-0" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Section 2: Platform Languages Grid */}
+              <div className="p-5 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-4">
+                <div className="flex items-center justify-center">
+                  <h3 className="text-sm font-extrabold text-neutral-100 flex items-center justify-center gap-2 text-center">
+                    <Globe className="w-4 h-4 text-emerald-400" />
+                    <span>{isEn ? "Platform Language" : "لغة المنصة"}</span>
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5" data-no-translate="true">
+                  {WORLD_LANGUAGES.map((lang) => {
+                    const active = worldLang === lang.code;
+                    return (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        onClick={() => {
+                          setWorldLang(lang.code);
+                          saveWorldLanguage(lang.code);
+                          handleToggleLanguage(lang.uiMode);
+                        }}
+                        className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          active
+                            ? "settings-lang-active bg-emerald-500/15 border-emerald-500/50 text-emerald-300 shadow-xs"
+                            : "bg-neutral-950/60 border-neutral-800 text-neutral-300 hover:border-neutral-700 hover:text-white"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="px-1.5 py-0.5 rounded-md bg-neutral-800/90 text-[10px] font-mono font-bold shrink-0">
+                            {lang.short}
+                          </span>
+                          <div className="truncate text-start">
+                            <div className="text-xs font-bold truncate">{lang.nativeName}</div>
+                            <div className="text-[10px] text-neutral-400 truncate">{lang.englishName}</div>
+                          </div>
+                        </div>
+                        {active && <Check className="w-4 h-4 text-emerald-400 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === "keys" && (
             <>
           {/* Main Request Feature: Choose AI Provider */}
@@ -1439,7 +1433,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <input
                       type="email"
                       required
-                      placeholder={isEn ? "e.g. user@domain.com" : "مثال: user@domain.com"}
+                      placeholder={isEn ? "e.g. user@domain.com" : "user@domain.com"}
+                      dir="ltr"
                       value={ticketContact}
                       onChange={(e) => setTicketContact(e.target.value)}
                       className="w-full bg-neutral-900 border border-neutral-800 rounded-xl p-2.5 text-xs text-neutral-100 placeholder-neutral-600 focus:outline-none focus:border-emerald-500"
@@ -1545,7 +1540,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
               <div className="p-2 rounded-lg bg-black/35 border border-white/[0.06]">
                 <div className="text-neutral-400 text-[10px]">
-                  {isEn ? "Official n8n & VS Code" : "دخول n8n و VS Code الرسمي"}
+                  {isEn ? "App Builder & VS Code" : "باني التطبيقات و VS Code"}
                 </div>
                 <div className="font-bold text-teal-300 mt-0.5">
                   {isEn ? "Isolated & Private" : "معزول وخاص بك 100%"}
@@ -1629,11 +1624,59 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
               <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
+                <Key className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>
+                  {isEn
+                    ? "5. Local API Keys Protection & Server-Side Secret Security"
+                    : "5. حماية مفاتيح API الخاصة بك وأمان مفاتيح الخادم"}
+                </span>
+              </h4>
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
+                {isEn
+                  ? "Any custom API key you configure (Gemini, OpenAI, Anthropic, DeepSeek, OpenRouter, Mistral, or Groq) is stored locally in your browser only and synced securely with App Builder Studio — never saved to external databases. Platform server keys are strictly isolated server-side and never exposed to browsers."
+                  : "أي مفتاح API خاص تضيفه (Gemini أو OpenAI أو Anthropic أو DeepSeek أو OpenRouter أو Mistral أو Groq) يُحفظ محلياً في متصفحك فقط وتتم مزامنته تلقائياً مع استوديو باني التطبيقات دون تخزينه في أي قواعد بيانات خارجية. كما أن مفاتيح الخادم السحابية محمية بالكامل على السيرفر ولا تُكشف أبداً في المتصفح."}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
+                <Shield className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>
+                  {isEn
+                    ? "6. App Builder Studio Sandbox & Instant Project Deletion"
+                    : "6. أمان استوديو باني التطبيقات والمعاينة المعزولة وحذف المشاريع"}
+                </span>
+              </h4>
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
+                {isEn
+                  ? "All App Builder previews (Desktop, Tablet & Mobile) run inside isolated frames with strict security policies. You can delete any project, design system, or session immediately at any time with one click, and switch platform languages instantly with zero ad tracking."
+                  : "تعمل جميع معاينات استوديو باني التطبيقات (كمبيوتر وتابلت وجوال) في بيئة معزولة ومحمية، مع إمكانية حذف أي مشروع أو جلسة بالكامل في أي لحظة بضغطة زر واحدة، وتبديل فوري للغات المنصة بدون أي تتبع إعلاني."}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-amber-400 leading-snug">
+                <Shield className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>
+                  {isEn
+                    ? "7. Strict Content Safety & Ethics Policy (100+ Blocked Rules)"
+                    : "7. سياسة السلامة والأخلاق وحظر المحتوى غير اللائق (+100 قاعدة حماية)"}
+                </span>
+              </h4>
+              <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
+                {isEn
+                  ? "FGOM21 AI enforces over 100 strict safety rules that permanently block explicit/NSFW content, child exploitation, graphic violence, self-harm, terrorism, religious blasphemy, hate speech, illegal drugs, and forged documents. All valid chats stay 100% locally on your device."
+                  : "تطبق منصة FGOM21 AI أكثر من 100 قاعدة حماية صارمة تمنع بشكل قاطع أي محتوى إباحي أو غير لائق، أو استغلال القُصّر، أو العنف والانتحار، أو الإرهاب والتطرف، أو الإساءة للمقدسات الدينية، أو خطاب الكراهية، أو المخدرات وتزوير الوثائق. كما تُحفظ جميع محادثاتك محلياً 100% على جهازك فقط."}
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-emerald-400 leading-snug">
                 <Trash2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>
                   {isEn
-                    ? "5. Export or Erase Your Data Anytime"
-                    : "5. حرية مسح وتصدير البيانات في أي لحظة"}
+                    ? "8. Export or Erase Your Data Anytime"
+                    : "8. حرية مسح وتصدير البيانات في أي لحظة"}
                 </span>
               </h4>
               <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
@@ -1643,13 +1686,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </p>
             </div>
 
-            <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 space-y-1.5">
-              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs leading-snug">
-                <Bot className="w-3.5 h-3.5 shrink-0 mt-0.5 text-neutral-200" />
+            <div className="p-3 rounded-xl bg-neutral-950 border border-amber-500/25 space-y-1.5">
+              <h4 className="font-bold text-neutral-100 flex items-start gap-1.5 text-[11px] sm:text-xs text-amber-300 leading-snug">
+                <Bot className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400" />
                 <span>
                   {isEn
-                    ? "6. Official n8n Automation Sign-In Only"
-                    : "6. تسجيل الدخول الخاص بأتمتة n8n الرسمية فقط"}
+                    ? "9. n8n Automation Service Status (Temporarily Paused)"
+                    : "9. حالة خدمة أتمتة n8n (متوقفة مؤقتاً للصيانة والتطوير)"}
                 </span>
               </h4>
               <p className="text-neutral-400 text-[11px] sm:text-xs leading-relaxed">
@@ -1744,7 +1787,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <span>{isEn ? "Frequently Asked Questions & Technical Policy" : "الأسئلة الشائعة والسياسة التقنية"}</span>
               </h4>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
-                {isEn ? "8 FAQs" : "8 أسئلة"}
+                {isEn ? "10 FAQs" : "10 أسئلة"}
               </span>
             </div>
 
@@ -1752,34 +1795,52 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {[
                 {
                   tag: isEn ? "General" : "عام",
-                  q: isEn ? "Do I need to pay any fees to use the platform?" : "هل أحتاج لدفع أي رسوم لاستخدام المنصة؟",
+                  q: isEn ? "Do I need to pay any fees or create an account to use the platform?" : "هل أحتاج لدفع أي رسوم أو إنشاء حساب لاستخدام المنصة؟",
                   a: isEn
-                    ? "No — the platform is 100% free and runs out of the box with a built-in AI engine. You can optionally add your own API keys to unlock additional models or providers."
-                    : "لا، المنصة مجانية 100% وتعمل افتراضياً بمحرك ذكاء اصطناعي مجاني، ويمكنك إضافة مفتاحك الخاص إن رغبت في استخدام مزودات أو نماذج إضافية متقدمة.",
+                    ? "No — the platform is 100% free with zero login required. It works immediately out of the box with a built-in AI engine, and you can optionally add your own API keys anytime."
+                    : "لا، المنصة مجانية 100% وتعمل فوراً بدون تسجيل دخول وبمحرك ذكاء اصطناعي مدمج، كما يمكنك إضافة مفتاحك الخاص اختيارياً في أي وقت لاستخدام مزودين أو نماذج إضافية.",
                 },
                 {
-                  tag: isEn ? "Privacy" : "الخصوصية",
+                  tag: isEn ? "App Builder" : "باني التطبيقات",
                   q: isEn
-                    ? "Are my API keys or source code stored on your servers?"
-                    : "هل يتم تخزين مفاتيح الـ API أو الأكواد في خوادمكم؟",
+                    ? "How does the interactive App Builder Studio work?"
+                    : "كيف يعمل استوديو باني التطبيقات التفاعلي؟",
                   a: isEn
-                    ? "Never. Your keys and conversations are stored strictly locally on your device via LocalStorage and are never saved in any external database."
-                    : "لا إطلاقاً، مفاتيحك ومحادثاتك تُحفظ محلياً على جهازك فقط عبر (LocalStorage) ولا تُخزّن في أي قواعد بيانات خارجية.",
+                    ? "App Builder Studio lets you generate full responsive websites and apps from a prompt, preview them live across Desktop, Tablet, and Mobile frames, apply DESIGN.md design systems and plugins, export clean code, and delete any project anytime with one click."
+                    : "يتيح لك استوديو باني التطبيقات بناء مواقع وتطبيقات متكاملة بمجرد وصف فكرتك، مع معاينة فورية متجاوبة للكمبيوتر والتابلت والجوال، واستخدام أنظمة التصميم (DESIGN.md) والإضافات الجاهزة، وتصدير كود نظيف أو حذف أي مشروع في أي وقت بضغطة زر.",
+                },
+                {
+                  tag: isEn ? "API Keys" : "مفاتيح API",
+                  q: isEn
+                    ? "How are my custom API keys protected and synced across the platform?"
+                    : "كيف تتم حماية ومزامنة مفاتيح API الخاصة بي داخل المنصة؟",
+                  a: isEn
+                    ? "Your keys (Gemini, OpenAI, Anthropic, DeepSeek, OpenRouter, Mistral, or Groq) are stored strictly locally in your browser (LocalStorage) and automatically synced with App Builder Studio — never saved to external databases. Platform server secrets remain isolated server-side and are never exposed to browsers."
+                    : "مفاتيحك الخاصة (Gemini أو OpenAI أو Anthropic أو DeepSeek أو OpenRouter أو Mistral أو Groq) تُحفظ محلياً على جهازك فقط عبر (LocalStorage) وتتم مزامنتها تلقائياً مع استوديو باني التطبيقات دون تخزينها في أي قواعد بيانات خارجية. أما مفاتيح الخادم السرية فتبقى محمية بالكامل على السيرفر ولا تُكشف أبداً للمتصفح.",
+                },
+                {
+                  tag: isEn ? "Languages" : "اللغات",
+                  q: isEn
+                    ? "How does instant multi-language switching work?"
+                    : "كيف يعمل نظام تبديل اللغات العالمي السريع؟",
+                  a: isEn
+                    ? "You can switch the entire interface smoothly across global languages (Arabic RTL, English, Japanese, German, French, Spanish, Chinese, Hindi, and more) powered by a fast parallel translation engine with smart instant caching and zero ad tracking."
+                    : "يمكنك تبديل لغة واجهة المنصة بالكامل بسلاسة بين لغات عالمية متعددة (العربية، الإنجليزية، اليابانية، الألمانية، الفرنسية، الإسبانية، الصينية وغيرها) عبر محرك ترجمة متوازي سريع مع تخزين ذكي فوري وبدون أي تتبع إعلاني.",
                 },
                 {
                   tag: isEn ? "n8n Automation" : "الأتمتة n8n",
                   q: isEn
-                    ? "Why does a sign-in screen appear inside the n8n Automation section?"
-                    : "لماذا يظهر تسجيل دخول داخل قسم الأتمتة (n8n)؟",
+                    ? "What is the current status of the n8n Automation section?"
+                    : "ما هي حالة قسم الأتمتة (n8n) حالياً؟",
                   a: isEn
-                    ? "The account setup screen inside Automation belongs exclusively to the official n8n workflow engine to protect your workflows. FGOM21 AI itself requires zero login."
-                    : "شاشة إنشاء الحساب في قسم الأتمتة خاصة بأداة n8n الرسمية وتعمل محلياً بالكامل على جهازك لإدارة مسارات الأتمتة والوكيل الخاص بك؛ المنصة نفسها لا تطلب أي حساب.",
+                    ? "The n8n cloud workflow automation service is temporarily paused for maintenance and infrastructure upgrades. Once re-enabled, it runs in an isolated environment while FGOM21 AI itself remains 100% login-free."
+                    : "خدمة أتمتة n8n السحابية متوقفة مؤقتاً حالياً لأعمال الصيانة وتطوير الخادم. وعند إعادة تفعيلها تعمل في بيئة معزولة تماماً، بينما تظل منصة FGOM21 AI نفسها بدون أي تسجيل دخول.",
                 },
                 {
                   tag: isEn ? "Code Studio" : "استوديو الأكواد",
                   q: isEn
-                    ? "How does the embedded official VS Code Studio & its sign-in work?"
-                    : "كيف يعمل استوديو الأكواد (VS Code) الرسمي وتسجيل الدخول بداخله؟",
+                    ? "How does the embedded official VS Code Studio work?"
+                    : "كيف يعمل استوديو الأكواد (VS Code) الرسمي المدمج؟",
                   a: isEn
                     ? "Code Studio runs in a dedicated, isolated official VS Code Web workspace. Any sign-in (such as workspace password, GitHub, or Microsoft account) is handled strictly by VS Code itself and is never stored or accessed by FGOM21 AI."
                     : "يعمل استوديو الأكواد عبر بيئة VS Code الرسمية في مسار مخصص ومعزول بالكامل عن كود المنصة. أي تسجيل دخول يظهر داخله (مثل كلمة مرور المساحة أو ربط حساب GitHub/Microsoft) يخص منصة VS Code الرسمية وحدها ولا تقوم FGOM21 AI بقراءته أو تخزينه نهائياً.",
@@ -1788,7 +1849,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   tag: "GitHub",
                   q: isEn
                     ? "What does the GitHub Repository Inspector offer?"
-                    : "ماذا يقدم مستكشف مستودعات GitHub الجديد؟",
+                    : "ماذا يقدم مستكشف مستودعات GitHub ثلاثي الأبعاد؟",
                   a: isEn
                     ? "It lets you inspect any public repository, browse the file tree and source code, generate a unified AI digest (Repomix-style), and explore the interactive 3D architecture graph and layer diagram."
                     : "يتيح لك فحص أي مستودع عام، تصفح شجرة الملفات وقراءة الأكواد، توليد حزمة موحدة للذكاء الاصطناعي بأسلوب Repomix، واستعراض الخريطة ثلاثية الأبعاد (3D) ومخطط الطبقات.",
@@ -1799,8 +1860,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     ? "How does the OWASP Security & Vulnerability Scanner work?"
                     : "كيف يعمل فاحص الأمان والثغرات البرمجية (OWASP)؟",
                   a: isEn
-                    ? "It audits source code for vulnerabilities (such as SQLi, XSS, and leaked secrets), helps patch them automatically, and inspects external websites and their security headers."
-                    : "يفحص الكود البرمجي لاكتشاف الثغرات (مثل SQLi و XSS وتسريب المفاتيح) ويقوم بتأمين الكود وتعديله تلقائياً داخل المحرر، كما يتيح فحص أمان المواقع الخارجية وترويساتها.",
+                    ? "It audits source code for vulnerabilities (such as SQLi, XSS, and leaked secrets), highlights exact affected lines, helps patch them automatically, and inspects external websites and their security headers."
+                    : "يفحص الكود البرمجي بدقة لاكتشاف الثغرات (مثل SQLi و XSS وتسريب المفاتيح والأسرار) مع تحديد الأسطر المتأثرة وتأمين الكود تلقائياً داخل المحرر، كما يتيح فحص أمان المواقع الخارجية وترويساتها.",
                 },
                 {
                   tag: isEn ? "Deploy & DB" : "النشر والقواعد",
@@ -1809,7 +1870,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     : "كيف تعمل مساحة النشر واستضافة المواقع ومساعد قواعد البيانات؟",
                   a: isEn
                     ? "You can deploy static websites directly using your personal hosting key and get an instant live URL, plus use the Database Assistant to connect and query databases effortlessly."
-                    : "يمكنك رفع مواقعك الثابتة مباشرة عبر مفتاح Netlify الشخصي والحصول على رابط مباشر، بالإضافة لاستخدام مساعد قواعد البيانات لربط واستعلام قواعد البيانات بسهولة.",
+                    : "يمكنك رفع مواقعك الثابتة مباشرة عبر مفتاح الاستضافة الشخصي والحصول على رابط مباشر، بالإضافة لاستخدام مساعد قواعد البيانات لربط واستعلام قواعد البيانات بسهولة.",
                 },
                 {
                   tag: isEn ? "Backups" : "النسخ الاحتياطي",
@@ -1817,8 +1878,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     ? "How can I save my chats or transfer them to another device?"
                     : "كيف يمكنني حفظ محادثاتي أو نقلها إلى جهاز آخر؟",
                   a: isEn
-                    ? "From the Chat Backups tab in Settings, you can export all conversations as JSON or Markdown, or generate an AES-256 encrypted 60-character transfer key to restore them on any other device."
-                    : "من تبويب (النسخ الاحتياطي) في الإعدادات يمكنك تصدير جميع محادثاتك كملف JSON أو Markdown، أو توليد كود استعادة مشفر لنقلها إلى أي متصفح أو جهاز آخر.",
+                    ? "From the Chat Backups tab in Settings, you can export all conversations as JSON or Markdown, or generate and refresh an AES-256 encrypted 60-character transfer key anytime to restore them on any other device."
+                    : "من تبويب (النسخ الاحتياطي) في الإعدادات يمكنك تصدير جميع محادثاتك كملف JSON أو Markdown، أو توليد وتحديث كود استعادة عشوائي مشفّر (AES-256) من 60 خانة في أي وقت لنقلها واستعادتها على أي جهاز آخر.",
                 },
               ].map((item, idx) => {
                 const isExpanded = openFaqIdx === idx;
@@ -1846,9 +1907,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           {item.q}
                         </span>
                       </div>
-                      <span className="text-xs font-mono text-emerald-400 shrink-0 px-1">
-                        {isExpanded ? "−" : "+"}
-                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-emerald-400 shrink-0 transition-transform duration-200 ${
+                          isExpanded ? "rotate-180" : "rotate-0"
+                        }`}
+                      />
                     </button>
                     {isExpanded && (
                       <div className="px-3 pb-3 pt-1 text-[11px] sm:text-xs text-neutral-300 leading-relaxed border-t border-neutral-800/60">
@@ -1910,22 +1973,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         };
 
         const handleGenerateAndSyncCode = async (reuseExisting = false) => {
-          if (sessions.length === 0) {
-            setBackupFeedback({
-              type: "error",
-              text: isEn
-                ? "You have no conversations to back up yet."
-                : "لا توجد محادثات حالياً لإنشاء نسخة احتياطية لها.",
-            });
-            return;
-          }
-
           setIsSyncingCode(true);
           setBackupFeedback(null);
           try {
             const code60 = reuseExisting && generatedCode60.length === 60
               ? generatedCode60
               : generateRecoveryCode60();
+
+            // Always allow generating/rotating a brand-new 60-char key even when 0 chats exist
+            if (sessions.length === 0) {
+              setGeneratedCode60(code60);
+              saveRecoveryCodeLocally(code60);
+              setBackupFeedback({
+                type: "success",
+                text: reuseExisting
+                  ? isEn
+                    ? "Your 60-character key is ready — once you start chatting, click Update to sync your conversations."
+                    : "كود الـ 60 خانة جاهز ومفعّل — بمجرد بدء أي محادثة اضغط «تحديث النسخة» لحفظها سحابياً."
+                  : isEn
+                  ? "Generated a brand-new 60-character recovery key! Keep it safe — it will encrypt your chats whenever you sync."
+                  : "تم توليد وتحديث كود جديد بالكامل (60 خانة)! احفظه في مكان آمن وسيُستخدم لتشفير وحفظ محادثاتك.",
+              });
+              return;
+            }
+
             const encrypted = await encryptSessionsWithCode(sessions, code60);
 
             const res = await fetch("/api/backup/save", {
@@ -1947,9 +2018,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             saveRecoveryCodeLocally(code60);
             setBackupFeedback({
               type: "success",
-              text: isEn
-                ? `Encrypted ${sessions.length} conversation(s) with AES-256! Copy your 60-character key to restore on any device.`
-                : `تم تشفير وحفظ ${sessions.length} محادثة بنجاح! انسخ كود الـ 60 خانة واحتفظ به لتفعيله على أي جهاز جديد.`,
+              text: reuseExisting
+                ? isEn
+                  ? `Updated ${sessions.length} conversation(s) on your current 60-character key!`
+                  : `تم تحديث وحفظ ${sessions.length} محادثة على نفس كود الـ 60 خانة بنجاح!`
+                : isEn
+                ? `Generated a new 60-character key & encrypted ${sessions.length} conversation(s) with AES-256!`
+                : `تم توليد كود جديد وتشفير وحفظ ${sessions.length} محادثة بنجاح! انسخ الكود الجديد واحتفظ به.`,
             });
           } catch (err: any) {
             setBackupFeedback({
@@ -2085,9 +2160,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
-                    disabled={isSyncingCode || sessions.length === 0}
+                    disabled={isSyncingCode}
                     onClick={() => handleGenerateAndSyncCode(false)}
-                    className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer"
+                    className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer shadow-sm shadow-emerald-900/30"
                   >
                     {isSyncingCode ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -2096,7 +2171,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     )}
                     <span>
                       {generatedCode60
-                        ? isEn ? "Generate New 60-Char Key" : "توليد كود جديد (60 خانة)"
+                        ? isEn ? "Refresh & Generate New Key (60)" : "تحديث وتوليد كود جديد (60 خانة)"
                         : isEn ? "Generate 60-Char Backup Key" : "توليد كود 60 خانة وحفظ المحادثات"}
                     </span>
                   </button>
@@ -2104,12 +2179,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {generatedCode60 && (
                     <button
                       type="button"
-                      disabled={isSyncingCode || sessions.length === 0}
+                      disabled={isSyncingCode}
                       onClick={() => handleGenerateAndSyncCode(true)}
                       className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:opacity-40 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition-colors cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                      <span>{isEn ? "Update Existing Key" : "تحديث النسخة على نفس الكود"}</span>
+                      <span>{isEn ? "Sync Chats to Current Key" : "تحديث النسخة على نفس الكود"}</span>
                     </button>
                   )}
                 </div>
@@ -2474,31 +2549,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between px-4 sm:px-8 py-3.5 border-t border-neutral-800/80 bg-neutral-950/95 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs text-neutral-300 transition-colors cursor-pointer"
-          >
-            {isEn ? "Cancel" : "إلغاء"}
-          </button>
+        {/* Sticky Footer — Shown ONLY on editable settings tab ('keys') */}
+        {activeTab === "keys" && (
+          <div className="border-t border-neutral-800/80 bg-neutral-950/95 shrink-0">
+            <div className="max-w-5xl mx-auto w-full flex items-center justify-between px-4 sm:px-6 py-3.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs font-semibold text-neutral-300 transition-colors cursor-pointer"
+              >
+                {isEn ? "Cancel" : "إلغاء"}
+              </button>
 
-          <button
-            type="button"
-            onClick={handleSave}
-            className="flex items-center gap-1.5 px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-all shadow-md shadow-emerald-950/50 cursor-pointer"
-          >
-            {savedSuccess ? (
-              <>
-                <Check className="w-4 h-4" />
-                <span>{isEn ? "Saved Successfully!" : "تم التفعيل والحفظ بنجاح!"}</span>
-              </>
-            ) : (
-              <span>{isEn ? "Save & Apply Settings" : "حفظ وتفعيل الإعدادات"}</span>
-            )}
-          </button>
-        </div>
+              <button
+                type="button"
+                onClick={handleSave}
+                className="flex items-center gap-1.5 px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-all shadow-sm cursor-pointer"
+              >
+                {savedSuccess ? (
+                  <>
+                    <Check className="w-4 h-4" />
+                    <span>{isEn ? "Saved Successfully!" : "تم التفعيل والحفظ بنجاح!"}</span>
+                  </>
+                ) : (
+                  <span>{isEn ? "Save & Apply Settings" : "حفظ وتفعيل الإعدادات"}</span>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
         </div>
       </div>
     </div>

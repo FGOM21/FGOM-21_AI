@@ -24,6 +24,7 @@ import {
   Crosshair,
   Volume2,
   VolumeX,
+  Sparkles,
 } from "lucide-react";
 import { ChatMessage as ChatMessageType, ChatFontSize, LivePermissionRequest, LivePermissionTarget } from "../types";
 import { CodeBlock } from "./CodeBlock";
@@ -37,6 +38,7 @@ interface ChatMessageProps {
   onAuditSecurity?: (code: string, language: string) => void;
   onPermissionAction?: (messageId: string, target: LivePermissionTarget, approved: boolean) => void;
   language?: "ar" | "en";
+  onOpenImageStudio?: () => void;
 }
 
 export const ChatMessage: React.FC<ChatMessageProps> = ({
@@ -47,6 +49,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   onAuditSecurity,
   onPermissionAction,
   language = "ar",
+  onOpenImageStudio,
 }) => {
   const [copied, setCopied] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<{ src: string; name: string; sourceUrl?: string } | null>(null);
@@ -371,12 +374,67 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             </div>
           )}
 
-          {/* Live Research Status Pill */}
+          {/* Live Research / Image Generation Status */}
           {isAssistant && message.researchStatus && !message.research && message.isStreaming && (
-            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs sm:text-sm text-emerald-300">
-              <Loader2 className="w-4 h-4 animate-spin text-emerald-400 shrink-0" />
-              <span>{message.researchStatus}</span>
-            </div>
+            /(?:توليد الصورة|إنشاء الصورة|FGOM21 AI Vision|Creating your image|studio-grade image)/i.test(message.researchStatus) ? (
+              <div
+                className="relative w-full max-w-md aspect-[4/3] rounded-2xl overflow-hidden border border-emerald-500/35 bg-[#070B12] shadow-2xl shadow-emerald-950/40 my-2 select-none"
+                dir={isEn ? "ltr" : "rtl"}
+              >
+                {/* Animated Aurora Glow Orbs */}
+                <div className="absolute -top-12 -left-12 w-48 h-48 rounded-full bg-emerald-500/20 blur-3xl animate-pulse" />
+                <div className="absolute -bottom-14 -right-12 w-52 h-52 rounded-full bg-cyan-500/20 blur-3xl animate-pulse" style={{ animationDelay: "700ms" }} />
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(16,185,129,0.12),transparent_65%)]" />
+
+                {/* Subtle Grid Backdrop */}
+                <div
+                  className="absolute inset-0 opacity-20"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(rgba(16,185,129,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(16,185,129,0.22) 1px, transparent 1px)",
+                    backgroundSize: "28px 28px",
+                  }}
+                />
+
+                {/* Diagonal Studio Shimmer Wave */}
+                <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                  <div className="fgom-vision-shimmer absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-emerald-300/15 to-transparent" />
+                </div>
+
+                {/* Animated AI Scanline */}
+                <div className="fgom-vision-scanline absolute inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_16px_rgba(52,211,153,0.9)] pointer-events-none" />
+
+                {/* Center Studio Badge & Progress */}
+                <div className="relative z-10 h-full flex flex-col items-center justify-center p-6 text-center gap-4">
+                  <div className="relative flex items-center justify-center">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500/25 via-cyan-500/20 to-indigo-500/25 border border-emerald-400/45 flex items-center justify-center shadow-lg shadow-emerald-500/25">
+                      <Sparkles className="w-7 h-7 text-emerald-300 animate-pulse" />
+                    </div>
+                    <span className="absolute -inset-2 rounded-3xl border border-emerald-400/25 animate-ping" style={{ animationDuration: "2.4s" }} />
+                  </div>
+
+                  <div className="space-y-1.5 max-w-xs">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-mono text-emerald-300" dir="ltr">
+                      <ImageIcon className="w-3 h-3" />
+                      <span>FGOM21 AI Vision</span>
+                    </div>
+                    <p className="text-xs sm:text-sm font-semibold text-neutral-100 leading-relaxed">
+                      {message.researchStatus}
+                    </p>
+                  </div>
+
+                  {/* Sleek Indeterminate Progress Bar */}
+                  <div className="w-48 h-1.5 rounded-full bg-neutral-800/90 overflow-hidden border border-neutral-700/60">
+                    <div className="fgom-vision-progress h-full w-1/2 rounded-full bg-gradient-to-r from-emerald-400 via-cyan-300 to-emerald-500" />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs sm:text-sm text-emerald-300">
+                <Loader2 className="w-4 h-4 animate-spin text-emerald-400 shrink-0" />
+                <span>{message.researchStatus}</span>
+              </div>
+            )
           )}
 
           {/* 🌐 Rich Web Search & Website Multi-Angle Visual Results */}
@@ -843,6 +901,38 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                     </code>
                   );
                 },
+                img({ src, alt }: any) {
+                  if (!src) return null;
+                  return (
+                    <div className="group relative my-3 inline-block max-w-full rounded-2xl overflow-hidden border border-neutral-700/70 bg-neutral-950/80 shadow-2xl shadow-black/50">
+                      <img
+                        src={src}
+                        alt={alt || "FGOM21 AI Vision"}
+                        loading="lazy"
+                        onClick={() => setLightboxImage({ src, name: alt || "FGOM21 AI Vision" })}
+                        className="fgom-vision-reveal block max-w-full max-h-[540px] w-auto h-auto object-contain cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.01]"
+                      />
+                      <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImage({ src, name: alt || "FGOM21 AI Vision" })}
+                          title={isEn ? "Zoom" : "تكبير"}
+                          className="p-2 rounded-xl bg-black/70 hover:bg-emerald-600/90 text-white backdrop-blur-md border border-white/15 transition-colors"
+                        >
+                          <Maximize2 className="w-4 h-4" />
+                        </button>
+                        <a
+                          href={src}
+                          download={`FGOM21-AI-Vision-${Date.now()}.jpg`}
+                          title={isEn ? "Download Image" : "حفظ الصورة"}
+                          className="p-2 rounded-xl bg-black/70 hover:bg-emerald-600/90 text-white backdrop-blur-md border border-white/15 transition-colors"
+                        >
+                          <Download className="w-4 h-4" />
+                        </a>
+                      </div>
+                    </div>
+                  );
+                },
                 p({ children }) {
                   return <p className={`mb-4 last:mb-0 leading-inherit font-normal ${alignClass}`} dir={contentDir}>{children}</p>;
                 },
@@ -901,8 +991,20 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
             >
               {message.content
                 .replace(/\[REQUEST_(?:SCREEN|CAMERA|UITARS|N8N|VSCODE|AGENT|GITHUB3D|SECURITY)\]/gi, "")
+                .replace(/\[OPEN_IMAGE_STUDIO\]/g, "")
                 .trim()}
             </ReactMarkdown>
+
+            {isAssistant && message.content.includes("[OPEN_IMAGE_STUDIO]") && onOpenImageStudio && (
+              <button
+                type="button"
+                onClick={onOpenImageStudio}
+                className="mt-3 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white hover:bg-neutral-200 text-neutral-950 text-sm font-bold shadow-lg transition-all active:scale-95 cursor-pointer not-prose"
+              >
+                <ImageIcon className="w-4 h-4" />
+                <span>{isEn ? "Open FGOM21 Image Studio" : "افتح استوديو FGOM21 للصور"}</span>
+              </button>
+            )}
 
             {/* Pulsing indicator when streaming */}
             {message.isStreaming && (
@@ -1055,48 +1157,6 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                   </>
                 )}
               </button>
-
-              {/* Native Voice Audio Player Button */}
-              <button
-                type="button"
-                onClick={handleToggleAudio}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-neutral-800/80 text-neutral-400 hover:text-emerald-400 transition-colors font-sans cursor-pointer"
-                title={isEn ? "Listen to AI response" : "الاستماع للرد بالصوت المباشر"}
-              >
-                {isPlayingAudio ? (
-                  <>
-                    <VolumeX className="w-4 h-4 text-emerald-400 animate-pulse" />
-                    <span className="text-emerald-400 font-medium">{isEn ? "Stop Audio" : "إيقاف الصوت 🔊"}</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-4 h-4" />
-                    <span>{isEn ? "Listen to Audio" : "قراءة صوتية 🔊"}</span>
-                  </>
-                )}
-              </button>
-
-              {/* Export Branded PDF Report Button */}
-              <button
-                type="button"
-                onClick={handleExportPdf}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-neutral-800/80 text-neutral-400 hover:text-emerald-400 transition-colors font-sans cursor-pointer"
-                title={isEn ? "Export this response as a branded PDF report" : "تصدير الرد كملف PDF احترافي"}
-              >
-                <Download className="w-4 h-4" />
-                <span>{isEn ? "Export PDF" : "تصدير PDF"}</span>
-              </button>
-
-              {onRegenerate && (
-                <button
-                  type="button"
-                  onClick={onRegenerate}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-neutral-800/80 text-neutral-400 hover:text-neutral-200 transition-colors font-sans"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>{isEn ? "Regenerate" : "إعادة التوليد"}</span>
-                </button>
-              )}
             </div>
           )}
         </div>

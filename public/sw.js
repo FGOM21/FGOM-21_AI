@@ -1,4 +1,4 @@
-// FGOM21 AI v2.0 Service Worker (Zero-Database & Privacy-First)
+// FGOM21 AI v2.1 Service Worker (Zero-Database & Privacy-First)
 const CACHE_NAME = 'fgom21-ai-shell-v3';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
