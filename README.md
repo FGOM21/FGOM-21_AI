@@ -1,21 +1,21 @@
 <div align="center">
 
-<!-- Official 3D Launch Banner for FGOM21 AI v2.0 -->
+<!-- Official 3D Launch Banner for FGOM21 AI v2.1 -->
 <p align="center">
-  <img src="./public/fgom21-v2-banner.jpg" alt="FGOM21 AI v2.0 3D Banner" width="100%" />
+  <img src="./public/fgom21-v2-banner.jpg" alt="FGOM21 AI v2.1 3D Banner" width="100%" />
 </p>
 
 <br />
 
 <!-- Dynamic Typing Banner -->
 <a href="https://github.com/FGOM21/FGOM-21_AI">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&duration=3200&pause=900&color=10B981&center=true&vCenter=true&width=720&lines=FGOM21+AI+v2.0+%E2%80%94+Full+Technical+Documentation;Live+Voice+%E2%80%A2+Screen+Share+%E2%80%A2+Visual+Web+Search;Standalone+UI%2FUX+Studio+%E2%80%A2+VS+Code+%E2%80%A2+GitHub+3D;Zero-Database+Architecture+%E2%80%A2+Zero-Storage+Support" alt="FGOM21 AI Typing SVG" />
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=21&duration=3200&pause=900&color=10B981&center=true&vCenter=true&width=720&lines=FGOM21+AI+v2.1+%E2%80%94+Full+Technical+Documentation;App+Builder+Studio+%E2%80%A2+12-Language+Turbo+Engine;Live+Voice+%E2%80%A2+Screen+Share+%E2%80%A2+Visual+Web+Search;Standalone+UI%2FUX+Studio+%E2%80%A2+VS+Code+%E2%80%A2+GitHub+3D;Zero-Database+Privacy+%E2%80%A2+AES-256+Encrypted+Transfer" alt="FGOM21 AI Typing SVG" />
 </a>
 
 <!-- Project Badges -->
 <p align="center">
   <a href="https://github.com/FGOM21/FGOM-21_AI/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=for-the-badge" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/Version-v2.0-06B6D4?style=for-the-badge" alt="v2.0" />
+  <img src="https://img.shields.io/badge/Version-v2.1-06B6D4?style=for-the-badge" alt="v2.1" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Node.js-Express-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
@@ -42,20 +42,21 @@
 
 ### 1. Project Overview
 
-**FGOM21 AI (v2.0)** is an open-source, bilingual (**Arabic RTL & English LTR**) AI software engineering, multimodal streaming, and visual UI/UX design platform created by **Mohammed Yousef (`FGOM21`)**.
+**FGOM21 AI (v2.1)** is an open-source, multi-language (**12 Global Languages including Native Arabic RTL & English LTR**) AI workspace, interactive App Builder, multimodal streaming, and visual UI/UX design platform created by **Mohammed Yousef (`FGOM21`)** — Web Developer, Programmer & Cybersecurity Enthusiast.
 
-Unlike fragmented tools that force users to switch between chat apps, IDEs, design tools, and deployment dashboards, **FGOM21 AI** unifies the entire software creation lifecycle into one fast, zero-login web platform built on **Zero-Database & Zero-Storage privacy principles**.
+Unlike fragmented tools that force users to switch between chat apps, IDEs, design tools, and deployment dashboards, **FGOM21 AI** unifies the entire digital creation lifecycle into one fast, zero-login web platform built on **Zero-Database & Zero-Storage privacy principles**.
 
 ---
 
-### 1.1 What's New in v2.0
+### 1.1 What's New in v2.1
 
-- **Standalone UI / UX Design Studio (`/suika-studio/`):** Embedded bilingual (Arabic & English) vector & artboard studio powered by WebAssembly (`PathKit`).
-- **Separated Hosting & Database Workspaces:** Split into two dedicated standalone full-screen pages (**Project Hosting & Deployment** + **Database Assistant**).
-- **Zero-Storage Support System:** Instant Nodemailer SMTP delivery + branded HTML customer receipt with **zero visitor data stored on disk**.
-- **Full Day & Night Mode (`Light / Dark`):** Instant theme switching across both the Landing Page and Settings.
-- **5 Standalone HTML Info Pages (`/pages/`):** Dedicated pages for `Live AI`, `Dev Studio`, `UI / UX Studio`, `Privacy & Security`, and `About`.
-- **Upgraded Workspace UX:** Collapsible desktop sidebar with illuminated tool icons, GPU-optimized 60fps 3D welcome visuals (zero typing lag), mobile UX polish, and a 4-column footer with official X, Threads & GitHub links.
+- **Interactive App Builder Studio (0ms Instant Keep-Alive):** Build full responsive websites and apps from prompts with live Desktop, Tablet & Mobile previews, `DESIGN.md` design systems, interactive templates, plugins, and instant project deletion.
+- **Ultra-Fast Parallel 12-Language Engine:** Instant switching across 12 world languages with parallel server translation chunks and smart `0ms` repeat caching.
+- **Multi-Provider API Key Live Sync (BYOK):** Connect your own keys (`Gemini`, `OpenAI`, `Anthropic`, `DeepSeek`, `OpenRouter`, `Mistral`, `Groq`) — stored strictly locally in your browser and synced live with App Builder Studio.
+- **Fluid Motion UI & Smooth JS Scroll:** Physics-based spring language dropdown, animated active section tracking, and custom `requestAnimationFrame` quintic smooth scrolling.
+- **Instant 60-Char AES-256 Backup Key Rotation:** Generate, refresh, and sync encrypted 60-character transfer keys anytime to move conversations across devices with zero accounts.
+- **Hardened Production & Render Secret Files Support:** Automatic loading of `/etc/secrets/.env` on hosted deployments, updated `node:22-slim` Docker image, and `0`-error TypeScript audit fixes.
+- **Service Status Transparency:** Clearly marks `n8n` cloud automation as **temporarily paused** for maintenance and upgrades.
 
 ---
 
@@ -229,24 +230,25 @@ SUPPORT_ADMIN_EMAIL=your_email@gmail.com
 
 <div dir="rtl">
 
-## 🌍 التوثيق العربي — تفاصيل مشروع FGOM21 AI (الإصدار v2.0)
+## 🌍 التوثيق العربي — تفاصيل مشروع FGOM21 AI (الإصدار v2.1)
 
 ### 1. نظرة شاملة على المشروع
 
-منصة **FGOM21 AI (الإصدار v2.0)** هي منصة مفتوحة المصدر ثنائية اللغة (**عربي RTL وإنجليزي LTR**) لهندسة البرمجيات والذكاء الاصطناعي وتصميم الواجهات، من تطوير **محمد يوسف (`FGOM21`)** والمعتمدة ضمن منظومة العمل الحر في المملكة العربية السعودية.
+منصة **FGOM21 AI (الإصدار v2.1)** هي منصة مفتوحة المصدر متعددة اللغات (**12 لغة عالمية مع دعم عربي RTL أصيل**) لبناء التطبيقات، والذكاء الاصطناعي، والبرمجة، وتصميم الواجهات، من تطوير **محمد يوسف (`FGOM21`)** — مطور ويب ومبرمج وهاوي أمن سيبراني من المملكة العربية السعودية.
 
 تجمع المنصة كامل دورة بناء المشاريع الرقمية في مكان واحد بدون تسجيل دخول وبمعمارية **انعدام قواعد البيانات (`Zero-Database`)** و**انعدام التخزين للدعم الفني (`Zero-Storage`)**.
 
 ---
 
-### 1.1 أبرز ما تمت إضافته جديداً في الإصدار v2.0
+### 1.1 أبرز ما تمت إضافته وتطويره في الإصدار v2.1
 
-- **استوديو تصميم `UI / UX` المستقل (`/suika-studio/`):** بيئة تصميم واجهات ولوحات عمل مدمجة بالكامل باللغتين العربية والإنجليزية عبر WebAssembly (`PathKit`).
-- **فصل النشر عن قواعد البيانات بالكامل:** صفحتان مستقلتان تماماً — صفحة لـ **نشر واستضافة المشاريع** وصفحة مستقلة لـ **مساعد قواعد البيانات**.
-- **نظام دعم فني بدون تخزين (`Zero-Storage`):** إرسال فوري بالبريد المشفّر مع إيصال تأكيد رسمي للعميل دون حفظ أي بيانات للزوار على الخادم.
-- **الوضع الصباحي والليلي الكامل:** تبديل سلس بين الوضع الفاتح والداكن في الصفحة الرئيسية وداخل الإعدادات.
-- **5 صفحات تعريفية مستقلة (`/pages/`):** صفحات مخصصة لـ البث المباشر لايف، بيئة المطورين، استوديو `UI / UX`، الخصوصية والأمان، وعن المنصة والمؤسس.
-- **تحسينات شاملة لتجربة الاستخدام:** قائمة جانبية قابلة للطي بأيقونات مضيئة، خلفية ثلاثية الأبعاد سلسة `60fps` بدون أي تعليق أثناء الكتابة، تحسينات شاملة للجوال، وفوتر منظم من 4 أقسام مع روابط التواصل (`X` و `Threads` و `GitHub`).
+- **استوديو باني التطبيقات التفاعلي (فتح فوري 0ms):** بناء مواقع وتطبيقات متكاملة بالذكاء الاصطناعي مع معاينة فورية للكمبيوتر والتابلت والجوال، أنظمة تصميم (`DESIGN.md`)، إضافات وقوالب جاهزة، وحذف فوري للمشاريع في أي وقت.
+- **محرك الترجمة العالمية الفورية (12 لغة):** تبديل سريع جداً بين 12 لغة عالمية بمحرك ترجمة متوازي وتخزين ذكي فوري.
+- **مزامنة فورية لمفاتيح API الخاصة:** ربط مفاتيحك من `Gemini` و `OpenAI` و `Anthropic` و `DeepSeek` و `OpenRouter` و `Mistral` و `Groq` محلياً في متصفحك مع مزامنة تلقائية لباني التطبيقات.
+- **تحديثات الواجهة والأنيميشن:** حركة فيزيائية ناعمة لقائمة اللغات، نزول انسيابي مخصص بـ JavaScript لأقسام الصفحة، وخلفية Aurora Mesh متعددة الطبقات.
+- **تحديث فوري لكود النسخ الاحتياطي المشفّر (60 خانة AES-256):** إمكانية توليد وتجديد كود الاستعادة في أي وقت لنقل محادثاتك لأي جهاز آخر بدون حساب.
+- **دعم الملفات السرية (`Render Secret Files`) و Docker المُحسّن:** قراءة تلقائية لملفات `/etc/secrets/.env` على الخادم وفحص أمان TypeScript كامل بدون أخطاء.
+- **شفافية حالة الخدمات:** توضيح حالة قسم أتمتة `n8n` (متوقف مؤقتاً حالياً لأعمال الصيانة والتطوير).
 
 ---
 
@@ -306,6 +308,6 @@ node dist/server.cjs
 
 <br />
 
-<sub><strong>FGOM21 AI • v2.0</strong> — Crafted by Mohammed Yousef (FGOM21) • Open-Source under MIT License</sub>
+<sub><strong>FGOM21 AI • v2.1</strong> — Crafted by Mohammed Yousef (FGOM21) • Open-Source under MIT License</sub>
 
 </div>
