@@ -1,4 +1,4 @@
-# FGOM21 AI
+# 
 
 <p align="center">
   <img src="./public/fgom21-v2.1-banner.jpg" alt="FGOM21 AI v2.1 banner" width="100%" />
