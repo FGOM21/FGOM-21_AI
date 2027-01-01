@@ -278,6 +278,8 @@ const platformContentSecurityPolicy = {
       "http://127.0.0.1:5175",
       "http://localhost:7456",
       "http://127.0.0.1:7456",
+      "https://fgom21-app-builder.onrender.com",
+      "https://*.onrender.com",
       "https://fgom-21-n8n.onrender.com",
       "https://fgom21-vscode-studio.onrender.com",
       "https://fgom21-n8n-engine-3hjm.onrender.com",
@@ -285,6 +287,7 @@ const platformContentSecurityPolicy = {
       "https://www.youtube.com",
       "https://www.youtube-nocookie.com",
       "blob:",
+      ...(process.env.OPENDESIGN_WEB_URL ? [process.env.OPENDESIGN_WEB_URL.trim().replace(/\/+$/, "")] : []),
     ],
   },
 };
