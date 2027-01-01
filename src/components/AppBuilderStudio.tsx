@@ -137,6 +137,7 @@ export const AppBuilderStudio: React.FC<AppBuilderStudioProps> = ({
   const isEn = language === "en";
   const [openDesignUrl, setOpenDesignUrl] = useState<string | null>(() => getInitialCachedStudioUrl());
   const [checking, setChecking] = useState(() => !getInitialCachedStudioUrl());
+  const [iframeLoaded, setIframeLoaded] = useState(false);
   const [worldLang, setWorldLang] = useState<string>(() => getSavedWorldLanguage() || language);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const hasSyncedOnceRef = useRef(false);
@@ -241,16 +242,30 @@ export const AppBuilderStudio: React.FC<AppBuilderStudioProps> = ({
       <div
         className={
           isOpen
-            ? "flex-1 w-full h-full flex flex-col overflow-hidden bg-[#07090B]"
+            ? "relative flex-1 w-full h-full flex flex-col overflow-hidden bg-[#07090B]"
             : "hidden"
         }
         aria-hidden={!isOpen}
       >
+        {isOpen && !iframeLoaded && (
+          <div
+            dir={isEn ? "ltr" : "rtl"}
+            className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[#07090B] text-white transition-opacity duration-300"
+          >
+            <div className="flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
+              <Loader2 className="w-6 h-6 text-emerald-400 animate-spin" />
+            </div>
+            <p className="text-xs font-semibold text-zinc-400">
+              {isEn ? "Opening FGOM21 App Builder..." : "جاري فتح باني التطبيقات..."}
+            </p>
+          </div>
+        )}
         <iframe
           ref={iframeRef}
           key={studioSrc}
           src={studioSrc}
           onLoad={() => {
+            setIframeLoaded(true);
             hasSyncedOnceRef.current = true;
             pushProviderToStudio(false);
           }}

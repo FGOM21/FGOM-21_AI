@@ -397,6 +397,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   useEffect(() => {
+    // Silent background pre-wake for App Builder Studio while visitor browses the landing page
+    fetch("/api/opendesign/status").catch(() => {});
+  }, []);
+
+  useEffect(() => {
     const ids = ["features", "achievements", "analytics", "compare"];
     const handleScrollSpy = () => {
       const scrollPos = window.scrollY + 140;

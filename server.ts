@@ -6216,18 +6216,40 @@ app.get("/live/:appId", (req, res) => {
   return res.type("html").send(entry.html);
 });
 
+const DEFAULT_PRODUCTION_STUDIO_URL = "https://fgom21-app-builder.onrender.com";
+
+function getConfiguredOpenDesignUrl(): string {
+  const fromEnv = (process.env.OPENDESIGN_WEB_URL || process.env.OPEN_DESIGN_URL || "").trim();
+  if (fromEnv) return fromEnv.replace(/\/+$/, "");
+  if (process.env.RENDER || process.env.NODE_ENV === "production") {
+    return DEFAULT_PRODUCTION_STUDIO_URL;
+  }
+  return "http://localhost:5175";
+}
+
+// Silent background keep-awake so Render Free App Builder wakes up before users click it
+function pingOpenDesignSilently() {
+  const target = getConfiguredOpenDesignUrl();
+  if (!/^https?:\/\//i.test(target)) return;
+  fetch(target, { method: "GET", signal: AbortSignal.timeout(12000) }).catch(() => {});
+  fetch(`${target}/api/health`, { method: "GET", signal: AbortSignal.timeout(12000) }).catch(() => {});
+}
+
+// Warm up right on boot and every 8 minutes silently in background
+setTimeout(pingOpenDesignSilently, 4000);
+setInterval(pingOpenDesignSilently, 8 * 60 * 1000).unref?.();
+
 app.get("/api/opendesign/status", async (_req, res) => {
-  const customUrl = (
-    process.env.OPENDESIGN_WEB_URL ||
-    process.env.OPEN_DESIGN_URL ||
-    "http://localhost:5175"
-  ).trim();
+  const customUrl = getConfiguredOpenDesignUrl();
   try {
-    const r = await fetch(customUrl, { method: "HEAD", signal: AbortSignal.timeout(4000) });
+    const r = await fetch(customUrl, { method: "HEAD", signal: AbortSignal.timeout(6000) });
     if (r.ok || r.status < 500) {
       return res.json({ online: true, url: customUrl });
     }
-  } catch (_) {}
+  } catch (_) {
+    // Fire-and-forget silent wake-up in background if service was sleeping
+    pingOpenDesignSilently();
+  }
   return res.json({ online: false, url: customUrl });
 });
 
