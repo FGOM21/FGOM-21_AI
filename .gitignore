@@ -7,7 +7,8 @@ coverage/
 .env*
 !.env.example
 .data/
-data/
+/data/
+!src/data/
 .vscode/
 security-engines/
 __pycache__/
