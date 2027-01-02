@@ -207,6 +207,98 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const [savedSuccess, setSavedSuccess] = useState(false);
 
+  // Live @earendil-works/pi-ai Model Catalog & OpenRouter OAuth PKCE State
+  const [piCatalog, setPiCatalog] = useState<{
+    engine: string;
+    version: string;
+    totalModels: number;
+    providers: Record<
+      string,
+      {
+        id: string;
+        modelCount: number;
+        defaultModel: string;
+        models: Array<{ id: string; name: string; nameEn?: string; tag: string; tagEn: string; reasoning?: boolean }>;
+      }
+    >;
+  } | null>(null);
+  const [modelSearchQuery, setModelSearchQuery] = useState("");
+  const [isConnectingOAuth, setIsConnectingOAuth] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || piCatalog) return;
+    fetch("/api/pi-ai/catalog")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && data.providers) setPiCatalog(data);
+      })
+      .catch(() => {});
+  }, [isOpen, piCatalog]);
+
+  // Handle OpenRouter OAuth PKCE callback if returning with ?or_oauth=1&code=...
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const isOrOAuth = params.get("or_oauth") === "1";
+    if (!code || !isOrOAuth) return;
+    const verifier = sessionStorage.getItem("fgom21_or_pkce_verifier") || "";
+    if (!verifier) return;
+    sessionStorage.removeItem("fgom21_or_pkce_verifier");
+    setIsConnectingOAuth(true);
+    fetch("/api/auth/openrouter/exchange", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, codeVerifier: verifier }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.ok && data?.key) {
+          const nextKeys = { ...(settings.apiKeys || {}), openrouter: data.key };
+          setApiKeys(nextKeys);
+          setSelectedProvider("openrouter");
+          onSaveSettings({
+            ...settings,
+            selectedProvider: "openrouter",
+            apiKeys: nextKeys,
+          });
+          setTestResult({
+            ok: true,
+            message: isEn
+              ? "Connected OpenRouter via OAuth successfully! Key saved locally in your browser."
+              : "تم ربط OpenRouter بضغطة زر عبر OAuth بنجاح! حُفظ المفتاح محلياً في متصفحك فقط.",
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        setIsConnectingOAuth(false);
+        const cleanUrl = `${window.location.origin}${window.location.pathname}${window.location.hash || ""}`;
+        window.history.replaceState({}, document.title, cleanUrl);
+      });
+  }, []);
+
+  const handleOpenRouterOAuth = async () => {
+    try {
+      setIsConnectingOAuth(true);
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      const verifier = btoa(String.fromCharCode(...bytes))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+      sessionStorage.setItem("fgom21_or_pkce_verifier", verifier);
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+      const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+      const callbackUrl = `${window.location.origin}/?or_oauth=1#app`;
+      window.location.href = `https://openrouter.ai/auth?callback_url=${encodeURIComponent(callbackUrl)}&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256`;
+    } catch {
+      setIsConnectingOAuth(false);
+    }
+  };
+
   // Support Ticket Form State
   const [ticketName, setTicketName] = useState("");
   const [ticketSubject, setTicketSubject] = useState("مشكلة تقنية في تشغيل الكود");
@@ -1132,6 +1224,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {/* API Key Input Field */}
+                {selectedProvider === "openrouter" && (
+                  <div className="p-3 rounded-xl bg-gradient-to-l from-emerald-500/10 to-cyan-500/10 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-extrabold text-emerald-300 flex items-center gap-1.5">
+                        <Zap className="w-3.5 h-3.5" />
+                        <span>{isEn ? "1-Click Quick Connect (OAuth)" : "ربط سريع بضغطة زر (OAuth)"}</span>
+                      </div>
+                      <p className="text-[11px] text-neutral-400">
+                        {isEn
+                          ? "Sign in with OpenRouter directly — no manual key copying needed."
+                          : "اربط حساب OpenRouter تلقائياً بضغطة زر بدون نسخ مفاتيح يدوياً."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleOpenRouterOAuth}
+                      disabled={isConnectingOAuth}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-extrabold text-xs transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1.5 disabled:opacity-60"
+                    >
+                      {isConnectingOAuth ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Globe className="w-3.5 h-3.5" />
+                      )}
+                      <span>{isEn ? "Connect OpenRouter" : "ربط OpenRouter تلقائياً"}</span>
+                    </button>
+                  </div>
+                )}
+
                 <div className="relative flex items-center">
                   <input
                     type={showKey ? "text" : "password"}
@@ -1229,53 +1350,99 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 )}
 
-                {/* Select Specific Model for this provider */}
-                <div className="space-y-2 pt-2.5 border-t border-neutral-800/80">
-                  <label className="block text-xs font-semibold text-neutral-300">
-                    {isEn ? "Preferred model for this provider:" : "النموذج المفضل لهذا المزود:"}
-                  </label>
-                  <div className="grid grid-cols-1 gap-2" dir={isEn ? "ltr" : "rtl"}>
-                    {currentProviderDef.availableModels.map((m) => {
-                      const isSelectedModel = (activeCustomModel || currentProviderDef.defaultModel) === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => setActiveCustomModel(m.id)}
-                          className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border ${isEn ? "text-left" : "text-right"} transition-all cursor-pointer active:scale-[0.99] ${
-                            isSelectedModel
-                              ? "bg-emerald-500/12 border-emerald-500/60 text-neutral-100 shadow-xs shadow-emerald-950/40"
-                              : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                              className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                                isSelectedModel ? "border-emerald-400 bg-emerald-500/20" : "border-neutral-600"
-                              }`}
-                            >
-                              {isSelectedModel && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
+                {/* Select Specific Model for this provider (Powered by live @earendil-works/pi-ai catalog) */}
+                {(() => {
+                  const liveProvider = piCatalog?.providers?.[selectedProvider];
+                  const dynamicList =
+                    liveProvider && liveProvider.models.length > 0
+                      ? liveProvider.models
+                      : currentProviderDef.availableModels;
+                  const filteredList = modelSearchQuery.trim()
+                    ? dynamicList.filter(
+                        (m) =>
+                          m.id.toLowerCase().includes(modelSearchQuery.trim().toLowerCase()) ||
+                          m.name.toLowerCase().includes(modelSearchQuery.trim().toLowerCase())
+                      )
+                    : dynamicList;
+                  const effectiveDefault = liveProvider?.defaultModel || currentProviderDef.defaultModel;
+                  return (
+                    <div className="space-y-2.5 pt-2.5 border-t border-neutral-800/80">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="block text-xs font-semibold text-neutral-300">
+                          {isEn ? "Preferred model for this provider:" : "النموذج المفضل لهذا المزود:"}
+                        </label>
+                        {piCatalog && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-bold text-emerald-300">
+                            <Sparkles className="w-2.5 h-2.5" />
+                            <span>
+                              {isEn
+                                ? `Live pi-ai v${piCatalog.version} • ${liveProvider?.modelCount || dynamicList.length} models`
+                                : `محدّث تلقائياً via pi-ai • ${liveProvider?.modelCount || dynamicList.length} نموذج`}
                             </span>
-                            <span className="text-xs font-bold truncate font-sans">
-                              {isEn && m.nameEn ? m.nameEn : m.name}
-                            </span>
-                          </div>
-                          {(isEn ? m.tagEn || m.tag : m.tag) && (
-                            <span
-                              className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 whitespace-nowrap ${
+                          </span>
+                        )}
+                      </div>
+
+                      {dynamicList.length > 5 && (
+                        <div className="relative">
+                          <Search className={`w-3.5 h-3.5 text-neutral-500 absolute top-1/2 -translate-y-1/2 ${isEn ? "left-3" : "right-3"}`} />
+                          <input
+                            type="text"
+                            value={modelSearchQuery}
+                            onChange={(e) => setModelSearchQuery(e.target.value)}
+                            placeholder={isEn ? "Search live models (e.g. gpt-5, claude, flash)..." : "ابحث في النماذج المحدثة (مثل flash, claude, gpt)..."}
+                            className={`w-full bg-neutral-900 border border-neutral-800 rounded-xl py-1.5 text-xs text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-emerald-500/60 ${isEn ? "pl-8 pr-3" : "pr-8 pl-3"}`}
+                          />
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto pr-0.5" dir={isEn ? "ltr" : "rtl"}>
+                        {filteredList.map((m) => {
+                          const isSelectedModel = (activeCustomModel || effectiveDefault) === m.id;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => setActiveCustomModel(m.id)}
+                              className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border ${isEn ? "text-left" : "text-right"} transition-all cursor-pointer active:scale-[0.99] ${
                                 isSelectedModel
-                                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                  : "bg-neutral-800 text-neutral-400"
+                                  ? "bg-emerald-500/12 border-emerald-500/60 text-neutral-100 shadow-xs shadow-emerald-950/40"
+                                  : "bg-neutral-900/80 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200"
                               }`}
                             >
-                              {isEn && m.tagEn ? m.tagEn : m.tag}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                                    isSelectedModel ? "border-emerald-400 bg-emerald-500/20" : "border-neutral-600"
+                                  }`}
+                                >
+                                  {isSelectedModel && <span className="w-2 h-2 rounded-full bg-emerald-400" />}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold truncate font-sans">
+                                    {isEn && m.nameEn ? m.nameEn : m.name}
+                                  </div>
+                                  <div className="text-[10px] text-neutral-500 font-mono truncate">{m.id}</div>
+                                </div>
+                              </div>
+                              {(isEn ? m.tagEn || m.tag : m.tag) && (
+                                <span
+                                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold shrink-0 whitespace-nowrap ${
+                                    isSelectedModel
+                                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                      : "bg-neutral-800 text-neutral-400"
+                                  }`}
+                                >
+                                  {isEn && m.tagEn ? m.tagEn : m.tag}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

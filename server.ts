@@ -20,6 +20,7 @@ import { runUnifiedSecurityObservatory } from "./server/securityObservatory.ts";
 import { runWebResearch, extractFirstPublicUrl, shouldAutoRunWebSearch } from "./server/webResearch.ts";
 import { registerLiveEngineRoutes, attachLiveEngineWebSocket } from "./server/liveEngine.ts";
 import { processSupportTicketWithNodemailer, getSupportMailerStatus } from "./server/supportMailer.ts";
+import { getPiAiCatalog, streamWithPiAi } from "./server/piAiEngine.ts";
 
 dotenv.config();
 
@@ -278,6 +279,12 @@ const platformContentSecurityPolicy = {
       "http://127.0.0.1:5175",
       "http://localhost:7456",
       "http://127.0.0.1:7456",
+      "https://fgom21ai.com",
+      "https://studio.fgom21ai.com",
+      "https://n8n.fgom21ai.com",
+      "https://*.fgom21ai.com",
+      "https://*.sslip.io",
+      "http://*.sslip.io",
       "https://fgom21-app-builder.onrender.com",
       "https://*.onrender.com",
       "https://fgom-21-n8n.onrender.com",
@@ -2811,6 +2818,46 @@ app.get("/api/models", (req, res) => {
     models: MODELS,
     defaultModel: "llama-3.1-8b",
   });
+});
+
+// Unified @earendil-works/pi-ai Live Model Catalog Endpoint
+app.get("/api/pi-ai/catalog", async (_req, res) => {
+  try {
+    const catalog = await getPiAiCatalog();
+    return res.json(catalog);
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || "Failed to load pi-ai catalog" });
+  }
+});
+
+// OpenRouter OAuth PKCE code-to-key exchange (kept server-side for security)
+app.post("/api/auth/openrouter/exchange", async (req, res) => {
+  try {
+    const code = String(req.body?.code || "").trim();
+    const codeVerifier = String(req.body?.codeVerifier || "").trim();
+    if (!code || !codeVerifier) {
+      return res.status(400).json({ ok: false, error: "Missing OAuth authorization code or verifier." });
+    }
+    const resp = await fetch("https://openrouter.ai/api/v1/auth/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code,
+        code_verifier: codeVerifier,
+        code_challenge_method: "S256",
+      }),
+    });
+    const data = (await resp.json().catch(() => ({}))) as any;
+    if (!resp.ok || !data?.key) {
+      return res.status(400).json({
+        ok: false,
+        error: data?.error?.message || data?.message || "Failed to exchange OpenRouter OAuth code.",
+      });
+    }
+    return res.json({ ok: true, key: data.key });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err?.message || "OAuth exchange error." });
+  }
 });
 
 // Analyze files summary endpoint
@@ -6219,7 +6266,7 @@ app.get("/live/:appId", (req, res) => {
   return res.type("html").send(entry.html);
 });
 
-const DEFAULT_PRODUCTION_STUDIO_URL = "https://fgom21-app-builder.onrender.com";
+const DEFAULT_PRODUCTION_STUDIO_URL = "https://studio.fgom21ai.com";
 
 function getConfiguredOpenDesignUrl(): string {
   const fromEnv = (process.env.OPENDESIGN_WEB_URL || process.env.OPEN_DESIGN_URL || "").trim();
@@ -7653,8 +7700,39 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
 
     const trimmedKey = typeof apiKey === "string" ? apiKey.trim() : "";
 
-    // 1. Custom User Provider with their own API Key
+    // 1. Custom User Provider with their own API Key — Unified @earendil-works/pi-ai Engine first
     if (trimmedKey && provider !== "builtin") {
+      // Try unified @earendil-works/pi-ai streaming for all supported text providers (non-Cloudflare, non-image-attachment)
+      const hasImageAttachment = Array.isArray(files) && files.some((f: any) => f?.dataUrl);
+      if (provider !== "cloudflare" && !hasImageAttachment) {
+        const abortController = new AbortController();
+        req.on("close", () => abortController.abort());
+        try {
+          const piResult = await streamWithPiAi({
+            provider,
+            modelId: customModel || undefined,
+            apiKey: trimmedKey,
+            systemPrompt,
+            messages: messagesWithFiles.map((m: any) => ({
+              role: String(m.role || "user"),
+              content: String(m.content || ""),
+            })),
+            temperature: developerMode ? 0.2 : 0.7,
+            signal: abortController.signal,
+            onText: (textChunk, modelLabel) => {
+              res.write(`data: ${JSON.stringify({ text: textChunk, modelUsed: modelLabel })}\n\n`);
+            },
+          });
+          if (piResult.ok && piResult.sentAny) {
+            res.write("data: [DONE]\n\n");
+            res.end();
+            return;
+          }
+        } catch (piErr: any) {
+          console.warn("[pi-ai] falling back to legacy provider adapter:", piErr?.message || piErr);
+        }
+      }
+
       if (provider === "gemini") {
         const targetModel = customModel || "gemini-3.8-flash";
         await callUserGeminiStream(
