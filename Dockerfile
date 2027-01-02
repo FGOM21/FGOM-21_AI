@@ -13,6 +13,9 @@ RUN npm run build
 FROM node:22-slim AS runner
 WORKDIR /app
 
+# Install curl for Coolify / Docker HTTP healthchecks
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
 ENV NODE_ENV=production
 ENV PORT=3001
 
