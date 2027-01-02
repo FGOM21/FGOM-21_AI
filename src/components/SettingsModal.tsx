@@ -1371,16 +1371,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <label className="block text-xs font-semibold text-neutral-300">
                           {isEn ? "Preferred model for this provider:" : "النموذج المفضل لهذا المزود:"}
                         </label>
-                        {piCatalog && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-bold text-emerald-300">
-                            <Sparkles className="w-2.5 h-2.5" />
-                            <span>
-                              {isEn
-                                ? `Live pi-ai v${piCatalog.version} • ${liveProvider?.modelCount || dynamicList.length} models`
-                                : `محدّث تلقائياً via pi-ai • ${liveProvider?.modelCount || dynamicList.length} نموذج`}
-                            </span>
-                          </span>
-                        )}
                       </div>
 
                       {dynamicList.length > 5 && (

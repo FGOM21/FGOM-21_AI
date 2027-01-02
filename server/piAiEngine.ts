@@ -242,7 +242,7 @@ export async function streamWithPiAi(params: PiStreamParams): Promise<{
     messages: contextMessages,
   };
 
-  const modelLabel = `${model.name || model.id} (pi-ai • ${params.provider})`;
+  const modelLabel = `${model.name || model.id} (${params.provider})`;
   let sentAny = false;
 
   const eventStream = collection.streamSimple(model, context, {
