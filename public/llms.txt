@@ -6,16 +6,16 @@ FGOM21 AI unifies multi-provider AI chat, real-time Live Voice & Screen/Camera a
 
 ## Platform Guides
 
-- [FGOM21 AI Platform Home](https://fgom21-ai-7jgc.onrender.com/): Main bilingual landing page and zero-login AI workspace.
-- [Live Voice & Visual Web Search](https://fgom21-ai-7jgc.onrender.com/pages/live-ai.html): Real-time 4-voice conversational AI, screen sharing, camera vision, and automatic image/YouTube web search.
-- [Developer Studio (VS Code, GitHub 3D & n8n)](https://fgom21-ai-7jgc.onrender.com/pages/dev-studio.html): Integrated code studio, 3D GitHub repository explorer, n8n automation, and OWASP security auditing.
-- [Standalone UI / UX Design Studio](https://fgom21-ai-7jgc.onrender.com/pages/ui-ux-studio.html): Bilingual Arabic & English vector and artboard studio powered by WebAssembly.
-- [Privacy, Security & Zero-Storage Policy](https://fgom21-ai-7jgc.onrender.com/pages/privacy-security.html): Zero-Database architecture, LocalStorage-only chat history, and Zero-Storage email-only support tickets.
-- [About FGOM21 AI & Founder](https://fgom21-ai-7jgc.onrender.com/pages/about.html): Background on founder Mohammed Yousef (FGOM21), Saudi Freelance certification, and official community channels.
+- [FGOM21 AI Platform Home](https://fgom21ai.com/): Main bilingual landing page and zero-login AI workspace.
+- [Live Voice & Visual Web Search](https://fgom21ai.com/pages/live-ai.html): Real-time 4-voice conversational AI, screen sharing, camera vision, and automatic image/YouTube web search.
+- [Developer Studio (VS Code, GitHub 3D & n8n)](https://fgom21ai.com/pages/dev-studio.html): Integrated code studio, 3D GitHub repository explorer, n8n automation, and OWASP security auditing.
+- [Standalone UI / UX Design Studio](https://fgom21ai.com/pages/ui-ux-studio.html): Bilingual Arabic & English vector and artboard studio powered by WebAssembly.
+- [Privacy, Security & Zero-Storage Policy](https://fgom21ai.com/pages/privacy-security.html): Zero-Database architecture, LocalStorage-only chat history, and Zero-Storage email-only support tickets.
+- [About FGOM21 AI & Founder](https://fgom21ai.com/pages/about.html): Background on founder Mohammed Yousef (FGOM21), Saudi Freelance certification, and official community channels.
 
 ## Source & Community
 
 - [GitHub Repository (MIT License)](https://github.com/FGOM21/FGOM-21_AI): Full open-source codebase, v2.1 documentation, and release history.
-- [Sitemap](https://fgom21-ai-7jgc.onrender.com/sitemap.xml): XML sitemap indexing all platform pages.
+- [Sitemap](https://fgom21ai.com/sitemap.xml): XML sitemap indexing all platform pages.
 - [X (@FGOM2030)](https://x.com/FGOM2030): Official founder updates and release announcements.
 - [Threads (@he.lp6609)](https://www.threads.com/@he.lp6609): Community discussions and previews.

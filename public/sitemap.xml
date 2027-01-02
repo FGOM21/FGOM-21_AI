@@ -3,41 +3,41 @@
   xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
   xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
-    <loc>https://fgom21-ai-7jgc.onrender.com/</loc>
+    <loc>https://fgom21ai.com/</loc>
     <lastmod>2026-12-31</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
     <image:image>
-      <image:loc>https://fgom21-ai-7jgc.onrender.com/fgom21-v2-banner.jpg</image:loc>
+      <image:loc>https://fgom21ai.com/fgom21-v2-banner.jpg</image:loc>
       <image:title>FGOM21 AI v2.1 — AI Engineering, App Builder &amp; Live Studio</image:title>
     </image:image>
   </url>
   <url>
-    <loc>https://fgom21-ai-7jgc.onrender.com/pages/live-ai.html</loc>
+    <loc>https://fgom21ai.com/pages/live-ai.html</loc>
     <lastmod>2026-12-31</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fgom21-ai-7jgc.onrender.com/pages/dev-studio.html</loc>
+    <loc>https://fgom21ai.com/pages/dev-studio.html</loc>
     <lastmod>2026-12-31</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fgom21-ai-7jgc.onrender.com/pages/ui-ux-studio.html</loc>
+    <loc>https://fgom21ai.com/pages/ui-ux-studio.html</loc>
     <lastmod>2026-12-31</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fgom21-ai-7jgc.onrender.com/pages/privacy-security.html</loc>
+    <loc>https://fgom21ai.com/pages/privacy-security.html</loc>
     <lastmod>2026-12-31</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://fgom21-ai-7jgc.onrender.com/pages/about.html</loc>
+    <loc>https://fgom21ai.com/pages/about.html</loc>
     <lastmod>2026-12-31</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>

@@ -19,4 +19,4 @@ Disallow: /vscode/
 Disallow: /n8n/
 Disallow: /FGOM21-AI/
 
-Sitemap: https://fgom21-ai-7jgc.onrender.com/sitemap.xml
+Sitemap: https://fgom21ai.com/sitemap.xml

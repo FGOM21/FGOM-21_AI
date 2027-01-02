@@ -75,7 +75,7 @@ app.get("/robots.txt", (_req, res) => {
       return res.sendFile(filePath);
     }
   }
-  return res.type("text/plain").send("User-agent: *\nAllow: /\nSitemap: https://fgom21-ai-7jgc.onrender.com/sitemap.xml\n");
+  return res.type("text/plain").send("User-agent: *\nAllow: /\nSitemap: https://fgom21ai.com/sitemap.xml\n");
 });
 
 // Serve Agentic Resource Discovery (ARD) manifest with strict application/json
@@ -408,7 +408,7 @@ function isOriginAllowed(req: express.Request): boolean {
   if (!origin) return true; // Same-origin navigations or direct local tools
   const allowedRaw =
     process.env.ALLOWED_ORIGINS ||
-    "https://fgom21-ai-7jgc.onrender.com,http://localhost:3001,http://localhost:5173,http://127.0.0.1:3001";
+    "https://fgom21ai.com,http://localhost:3001,http://localhost:5173,http://127.0.0.1:3001";
   const allowed = allowedRaw
     .split(",")
     .map((s) => s.trim().replace(/\/+$/, "").toLowerCase())
@@ -664,7 +664,7 @@ for (const route of PROXY_ROUTES) {
 
 // 🛡️ Strict API Origin/CORS Guard + Built-in Fallback Rate Limiter
 const DEFAULT_ALLOWED_ORIGINS = [
-  "https://fgom21-ai-7jgc.onrender.com",
+  "https://fgom21ai.com",
   ...(process.env.APP_URL ? [process.env.APP_URL.trim().replace(/\/$/, "")] : []),
   ...(process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim().replace(/\/$/, "")).filter(Boolean)
@@ -7641,7 +7641,7 @@ app.post("/api/chat/stream", arcjetSecurityMiddleware, async (req, res) => {
           systemPrompt,
           messages: messagesWithFiles,
           extraHeaders: {
-            "HTTP-Referer": "https://fgom21-ai-7jgc.onrender.com",
+            "HTTP-Referer": "https://fgom21ai.com",
             "X-Title": "FGOM21 AI",
           },
         })
